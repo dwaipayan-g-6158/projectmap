@@ -13,6 +13,7 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### New Features
+- `codegraph_explore` now reads your project's documentation (Markdown, text, reStructuredText and AsciiDoc files): answers include the doc sections that mention the code you asked about, plain-English "why" questions can be answered from your design notes, and naming a doc file such as `README.md` returns its text; `codegraph status` shows how many doc files are indexed, `CODEGRAPH_EXPLORE_DOCS=0` turns it off, and an existing project picks the docs up on its next `codegraph index`.
 
 - `codegraph_explore` and `codegraph_node` now show the doc comment written above each function and class, so answers include why the code exists; explore adds it only in room the code leaves, and `CODEGRAPH_EXPLORE_DOC_COMMENTS=0` turns it off.
 
