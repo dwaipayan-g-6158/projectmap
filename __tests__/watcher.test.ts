@@ -520,12 +520,28 @@ describe('FileWatcher', () => {
       // gate must drop it before scheduling sync. (It must exist on disk:
       // a VANISHED non-source path is the deleted-directory shape, which
       // deliberately schedules a sync — #1285.)
-      fs.writeFileSync(path.join(testDir, 'src', 'readme.md'), '# docs\n');
-      __emitWatchEventForTests(testDir, 'src/readme.md');
+      fs.writeFileSync(path.join(testDir, 'src', 'logo.png'), 'not source');
+      __emitWatchEventForTests(testDir, 'src/logo.png');
 
       // Wait a bit longer than debounce — sync should NOT trigger.
       await new Promise((r) => setTimeout(r, 400));
       expect(syncFn).not.toHaveBeenCalled();
+
+      watcher.stop();
+    });
+
+    it('a prose file change schedules a sync, for the doc index', async () => {
+      const syncFn = vi.fn().mockResolvedValue({ filesChanged: 0, durationMs: 0 });
+      const watcher = newWatcher(syncFn, { debounceMs: 100 });
+      watcher.start();
+      await watcher.waitUntilReady();
+
+      fs.writeFileSync(path.join(testDir, 'src', 'readme.md'), '# docs\n');
+      __emitWatchEventForTests(testDir, 'src/readme.md');
+
+      await new Promise((r) => setTimeout(r, 400));
+      expect(syncFn).toHaveBeenCalled();
+      expect(JSON.stringify(syncFn.mock.calls)).toContain('src/readme.md');
 
       watcher.stop();
     });
