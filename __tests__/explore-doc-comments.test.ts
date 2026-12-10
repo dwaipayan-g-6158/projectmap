@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import CodeGraph from '../src/index';
-import { ToolHandler } from '../src/mcp/tools';
+import { ToolHandler, NODE_DOCSTRING_MAX_CHARS } from '../src/mcp/tools';
 
 let dir: string;
 let cg: CodeGraph;
@@ -172,4 +172,43 @@ describe('doc comments never cost a line of code', () => {
       expect([...off].filter((l) => !on.has(l))).toEqual([]);
     });
   }
+});
+
+describe('codegraph_node shows the full docstring', () => {
+  let d: string;
+  let g: CodeGraph;
+  const sentence = (n: number) => Array.from({ length: n }, (_, i) => `Reason number ${i} for this design.`).join(' ');
+  const medium = sentence(18) + ' MEDIUM_END_SENTENCE.';
+  const long = sentence(95) + ' LONG_END_SENTENCE.';
+  const node = async (symbol: string) =>
+    (await new ToolHandler(g).execute('codegraph_node', { symbol })).content?.[0]?.text ?? '';
+
+  beforeAll(async () => {
+    d = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-nodedoc-'));
+    fs.mkdirSync(path.join(d, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'src', 'long-doc.ts'), [
+      '/**', ` * ${medium}`, ' */', 'export function mediumDoc() {', '  return 1;', '}', '',
+      '/**', ` * ${long}`, ' */', 'export function longDoc() {', '  return 2;', '}', '',
+    ].join('\n'));
+    g = CodeGraph.initSync(d);
+    await g.indexAll();
+  }, 180_000);
+  afterAll(() => {
+    g?.close();
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+
+  it('shows a 600-char docstring whole', async () => {
+    expect(medium.length).toBeGreaterThan(500);
+    expect(await node('mediumDoc')).toContain('MEDIUM_END_SENTENCE.');
+  });
+
+  it('caps a 3000-char docstring at 2000 chars with an ellipsis', async () => {
+    expect(NODE_DOCSTRING_MAX_CHARS).toBe(2000);
+    expect(long.length).toBeGreaterThan(3000);
+    const out = await node('longDoc');
+    expect(out).toContain(long.slice(0, 100));
+    expect(out).not.toContain('LONG_END_SENTENCE.');
+    expect(out).toContain('…');
+  });
 });

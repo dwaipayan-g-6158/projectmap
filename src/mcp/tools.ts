@@ -1103,6 +1103,9 @@ const FILE_SECTION_PREFIX = '**`';
 // at the very end. This bracketed token never occurs in rendered source or a
 // file path, so the final string-replace can't collide.
 const SUMMARY_SENTINEL = '[[codegraph-explore-summary]]';
+/** Longest docstring `codegraph_node` prints before cutting it with an ellipsis. */
+export const NODE_DOCSTRING_MAX_CHARS = 2000;
+
 function fileSectionHeader(filePath: string, suffix: string): string {
   return suffix
     ? `${FILE_SECTION_PREFIX}${filePath}\`** — ${suffix}`
@@ -9791,9 +9794,12 @@ export class ToolHandler {
       lines.push(`**Signature:** \`${node.signature}\``);
     }
 
-    // Only include docstring if it's short and useful
-    if (node.docstring && node.docstring.length < 200) {
-      lines.push('', node.docstring);
+    // The docstring is often the only place the code says why it exists, so it
+    // is shown whole up to a cap that keeps a generated API doc from flooding.
+    if (node.docstring?.trim()) {
+      lines.push('', node.docstring.length > NODE_DOCSTRING_MAX_CHARS
+        ? `${node.docstring.slice(0, NODE_DOCSTRING_MAX_CHARS)}…`
+        : node.docstring);
     }
 
     if (outline) {
