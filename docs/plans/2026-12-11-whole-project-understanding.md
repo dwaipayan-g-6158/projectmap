@@ -120,7 +120,7 @@ This rule comes from the repo: a half-connected feature is worse than none. Phas
    - The full `npm test` run passes.
 
 ### Phase 6: Optional AI-written summaries (off by default)
-1. A setting turns it on: `CODEGRAPH_SUMMARIES=1` plus a provider key. The default model is the latest Claude.
+1. A setting turns it on: `CODEGRAPH_SUMMARIES=1` plus a provider key. The default model is the smallest current Claude (Haiku): summarizing a file is a reading task, and indexing a whole project makes cost per file the main constraint. A setting lets the user pick a larger model.
 2. Summaries are written per directory and per file and stored in `summaries(target, kind, text, source_hash, model)`. They are regenerated only when `source_hash` changes, which keeps cost predictable.
 3. explore labels them **"Summary (AI-generated, may be wrong)"**, keeps them out of every exact-name path, and places them in the Project structure and Docs blocks only.
 4. The command `codegraph summarize [--dry-run]` prints the estimated token cost before spending anything.
