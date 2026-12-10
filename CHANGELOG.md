@@ -14,6 +14,8 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### New Features
 
+- `codegraph_explore` and `codegraph_node` now show the doc comment written above each function and class, so answers include why the code exists; explore adds it only in room the code leaves, and `CODEGRAPH_EXPLORE_DOC_COMMENTS=0` turns it off.
+
 - Svelte components are now read by the native engine, with the same results as before.
 - Vue single-file components are now read by the native engine, with the same results as before.
 - Astro components are now read by the native engine, with the same results as before.
