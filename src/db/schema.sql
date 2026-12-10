@@ -115,6 +115,36 @@ CREATE TABLE IF NOT EXISTS object_members (
     FOREIGN KEY (owner) REFERENCES nodes(id) ON DELETE CASCADE
 );
 
+-- Prose files (markdown, text, rst, adoc): kept apart from files/nodes so the
+-- code graph is unchanged by them. A section is a heading's span of lines; its
+-- text is re-read from disk when shown. Mentions are the code-like names a
+-- section writes in backticks, matched by name at query time.
+-- Migration v18 adds these to existing databases.
+CREATE TABLE IF NOT EXISTS doc_files (
+    path TEXT PRIMARY KEY,
+    content_hash TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    mtime_ms INTEGER NOT NULL,
+    indexed_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS doc_sections (
+    id INTEGER PRIMARY KEY,
+    file_path TEXT NOT NULL REFERENCES doc_files(path) ON DELETE CASCADE,
+    heading_path TEXT NOT NULL,
+    start_line INTEGER NOT NULL,
+    end_line INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_doc_sections_file ON doc_sections(file_path);
+CREATE TABLE IF NOT EXISTS doc_mentions (
+    section_id INTEGER NOT NULL REFERENCES doc_sections(id) ON DELETE CASCADE,
+    token TEXT NOT NULL,
+    tail TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_doc_mentions_section ON doc_mentions(section_id);
+CREATE INDEX IF NOT EXISTS idx_doc_mentions_token ON doc_mentions(token);
+CREATE INDEX IF NOT EXISTS idx_doc_mentions_tail ON doc_mentions(tail);
+
 -- =============================================================================
 -- Indexes for Query Performance
 -- =============================================================================
@@ -158,6 +188,18 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS object_members_ad AFTER DELETE ON object_members BEGIN
     INSERT INTO object_members_fts(object_members_fts, rowid, names) VALUES ('delete', OLD.id, OLD.names);
+END;
+
+-- The words of each doc section (heading and text). Contentless: the text is
+-- not stored twice; a section's row goes when the section does.
+CREATE VIRTUAL TABLE IF NOT EXISTS doc_sections_fts USING fts5(
+    heading_path,
+    body,
+    content='',
+    contentless_delete=1
+);
+CREATE TRIGGER IF NOT EXISTS doc_sections_ad AFTER DELETE ON doc_sections BEGIN
+    DELETE FROM doc_sections_fts WHERE rowid = OLD.id;
 END;
 
 -- Triggers to keep FTS index in sync

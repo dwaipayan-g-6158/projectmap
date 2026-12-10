@@ -10,7 +10,7 @@ import { referenceNameTail, MEMBER_TAIL_SQL, MODULE_PARKED_SQL } from './referen
 /**
  * Current schema version
  */
-export const CURRENT_SCHEMA_VERSION = 17;
+export const CURRENT_SCHEMA_VERSION = 18;
 
 /**
  * Migration definition
@@ -350,6 +350,57 @@ const migrations: Migration[] = [
           CREATE TRIGGER IF NOT EXISTS object_members_ad AFTER DELETE ON object_members BEGIN
             INSERT INTO object_members_fts(object_members_fts, rowid, names) VALUES ('delete', OLD.id, OLD.names);
           END;
+        `);
+      } catch {
+        // No FTS5 in this build.
+      }
+    },
+  },
+  {
+    version: 18,
+    description: 'Add the doc index: prose files, their heading sections, the names they mention',
+    up: (db) => {
+      // DDL only. The tables start empty; the next index or sync fills them.
+      // Keep the definitions in lockstep with schema.sql.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS doc_files (
+            path TEXT PRIMARY KEY,
+            content_hash TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            mtime_ms INTEGER NOT NULL,
+            indexed_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS doc_sections (
+            id INTEGER PRIMARY KEY,
+            file_path TEXT NOT NULL REFERENCES doc_files(path) ON DELETE CASCADE,
+            heading_path TEXT NOT NULL,
+            start_line INTEGER NOT NULL,
+            end_line INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_doc_sections_file ON doc_sections(file_path);
+        CREATE TABLE IF NOT EXISTS doc_mentions (
+            section_id INTEGER NOT NULL REFERENCES doc_sections(id) ON DELETE CASCADE,
+            token TEXT NOT NULL,
+            tail TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_doc_mentions_section ON doc_mentions(section_id);
+        CREATE INDEX IF NOT EXISTS idx_doc_mentions_token ON doc_mentions(token);
+        CREATE INDEX IF NOT EXISTS idx_doc_mentions_tail ON doc_mentions(tail);
+      `);
+      // The text index, where this build of SQLite has FTS5. Without it the
+      // sections and mentions are stored and only the word search is missing.
+      try {
+        db.exec(`
+        CREATE VIRTUAL TABLE IF NOT EXISTS doc_sections_fts USING fts5(
+            heading_path,
+            body,
+            content='',
+            contentless_delete=1
+        );
+        CREATE TRIGGER IF NOT EXISTS doc_sections_ad AFTER DELETE ON doc_sections BEGIN
+            DELETE FROM doc_sections_fts WHERE rowid = OLD.id;
+        END;
         `);
       } catch {
         // No FTS5 in this build.
