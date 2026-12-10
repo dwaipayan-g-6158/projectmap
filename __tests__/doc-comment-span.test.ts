@@ -112,3 +112,20 @@ describe('widenPartsToDocComments', () => {
     expect(out.spent).toBe(0);
   });
 });
+
+describe('leadingDocCommentStart only takes the comment the docstring came from', () => {
+  it('ignores a # line that is not the stored docstring (commented-out code above a body docstring)', () => {
+    const lines = L('# old_total = compute_legacy(rows)  # disabled 2023\ndef settle_ledger(rows):\n    """Settle the ledger."""\n    return 0');
+    expect(leadingDocCommentStart(lines, { startLine: 2, docstring: 'Settle the ledger.' })).toBe(2);
+  });
+
+  it('takes a whole plain /* */ block, not just its closing line', () => {
+    const lines = L('/*\n  Plain block comment explaining reconcileBatch.\n*/\nexport function reconcileBatch(n: number) {\n  return n;\n}');
+    expect(leadingDocCommentStart(lines, { startLine: 4, docstring: 'Plain block comment explaining reconcileBatch.' })).toBe(1);
+  });
+
+  it('takes nothing when a plain block has no opening within the cap', () => {
+    const lines = L(['  text'].concat(Array(45).fill('  more text'), ['*/', 'function f() {}']).join('\n'));
+    expect(leadingDocCommentStart(lines, { startLine: lines.length, docstring: 'more text' })).toBe(lines.length);
+  });
+});

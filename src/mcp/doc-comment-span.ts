@@ -34,12 +34,43 @@ export function leadingDocCommentStart(
     if (startLine - ln > MAX_DOC_COMMENT_LINES) return startLine;
     const text = (lines[ln - 1] ?? '').trim();
     if (text === '') break;
+    // The close of a block comment: the lines inside need not start with `*`,
+    // so take everything up to the line that opens it, or nothing.
+    if (text.endsWith('*/') && !text.includes('/*')) {
+      let open = 0;
+      for (let k = ln - 1; k >= 1 && startLine - k <= MAX_DOC_COMMENT_LINES; k--) {
+        if ((lines[k - 1] ?? '').includes('/*')) { open = k; break; }
+      }
+      if (open === 0) return startLine;
+      first = open;
+      ln = open;
+      continue;
+    }
     if (COMMENT_LINE.test(text)) { first = ln; continue; }
     if (ATTRIBUTE_LINE.test(text)) continue;
     break;
   }
   if (first === 0 || startLine - first > MAX_DOC_COMMENT_LINES) return startLine;
+  // Only the comment the docstring was read from: a body docstring (Python)
+  // sets `docstring` too, and the line above may be commented-out code.
+  if (!isStoredDocstring(lines, first, startLine, node.docstring)) return startLine;
   return first;
+}
+
+const squash = (s: string): string => s.replace(/\s+/g, ' ').trim();
+
+/** Whether the first line of text in `[first, startLine)` is part of the stored docstring. */
+function isStoredDocstring(lines: readonly string[], first: number, startLine: number, docstring: string): boolean {
+  const doc = squash(docstring);
+  for (let ln = first; ln < startLine; ln++) {
+    const raw = (lines[ln - 1] ?? '').trim();
+    if (ATTRIBUTE_LINE.test(raw)) continue;
+    const text = squash(raw
+      .replace(/^(\/\*+|\*\/|\*+|\/\/+|#+|--)/, '')
+      .replace(/\*+\/$/, ''));
+    if (text) return doc.includes(text);
+  }
+  return false;
 }
 
 type DocDef = { startLine: number; docstring?: string | null };

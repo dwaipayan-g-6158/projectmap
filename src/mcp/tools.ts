@@ -167,7 +167,7 @@ function wslSharedIndexGuidance(err: WslSharedIndexError): string {
 export { PathRefusalError } from '../errors';
 import { PathRefusalError } from '../errors';
 import { fileDrift } from '../graph/file-drift';
-import { leadingDocCommentStart, widenPartsToDocComments } from './doc-comment-span';
+import { widenPartsToDocComments } from './doc-comment-span';
 import { resolve as resolvePath, relative as relativePath, dirname } from 'path';
 
 /** Maximum output length to prevent context bloat (characters) */
@@ -6204,6 +6204,8 @@ export class ToolHandler {
       fingerprint: string;
     };
     let suppressedFallback: SuppressedFallback | null = null;
+    /** Doc-comment widenings, run after every file has its code (see below the loop). */
+    const docCommentJobs: Array<(room: number) => number> = [];
     // Reservation carry-forward (CG-21). A reservation is a promise the render
     // loop has to KEEP, not a cap it may quietly under-use: a file that cannot
     // spend what it was given — thin matched-symbol set, unreadable, drifted off
@@ -6971,18 +6973,10 @@ export class ToolHandler {
           if (n.startLine <= coveredUntil) continue;
           if (bodyIds.has(n.id)) {
             const end = n.endLine;
-            // The doc comment above a chosen body, paid from what the bodies
-            // left under `bodyCap`: chosen after the code, so it never costs a body.
-            let start = n.startLine;
-            const docStart = leadingDocCommentStart(fileLines, n);
-            if (docStart < start && docStart > coveredUntil) {
-              const extra = renderedSpanCost(docStart, start - 1);
-              if (bodyChars + extra <= bodyCap) { start = docStart; bodyChars += extra; }
-            }
-            const body = fileLines.slice(start - 1, end).join('\n');
+            const body = fileLines.slice(n.startLine - 1, end).join('\n');
             skel.push({
-              range: { start, end },
-              text: withLineNumbers ? numberSourceLines(body, start) : body,
+              range: { start: n.startLine, end },
+              text: withLineNumbers ? numberSourceLines(body, n.startLine) : body,
             });
             coveredUntil = end;
           } else if (bodyWindows.has(n.id)) {
@@ -8228,40 +8222,6 @@ export class ToolHandler {
         diag?.recordSkip(filePath, 'budget-clusters');
         continue;
       }
-      // Doc comments go in last, into room the chosen code left: under this
-      // file's allowance, under the ceiling, and past what the files below are
-      // owed in full, so a comment never costs this file or another one a line
-      // of code. Skipped when the session already holds part of the file, so the
-      // dedup record stays exactly what was sent.
-      if (served.length === 0) {
-        const sectionCostNow = costOfSection(fileHeader, assembled.text);
-        const room = Math.min(
-          allowance - assembled.text.length,
-          renderCeiling - totalChars - sectionCostNow,
-          budget.maxOutputChars - totalChars - sectionCostNow - owedInFullBelow(fileIndex),
-        );
-        if (room > 0) {
-          const order = [...chosenNow].sort((a, b) => a - b);
-          const flat = order.flatMap((i) => renderedClusters.get(i)!.parts);
-          const widened = widenPartsToDocComments(flat, fileIndexNodes, fileLines, room, renderSpan);
-          if (widened.spent > 0) {
-            const saved = new Map(order.map((i) => [i, renderedClusters.get(i)!] as const));
-            let k = 0;
-            for (const i of order) {
-              const sec = saved.get(i)!;
-              renderedClusters.set(i, { ...sec, parts: widened.parts.slice(k, k + sec.parts.length) });
-              k += sec.parts.length;
-            }
-            const next = assembleSection(chosenNow);
-            if (next.text.length - assembled.text.length <= room
-                && totalChars + costOfSection(fileHeader, next.text) <= renderCeiling) {
-              assembled = next;
-            } else {
-              for (const [i, sec] of saved) renderedClusters.set(i, sec);
-            }
-          }
-        }
-      }
       const fileSection = assembled.text;
       const sectionRanges = assembled.ranges;
       const coveredRanges = assembled.covered;
@@ -8289,6 +8249,33 @@ export class ToolHandler {
         fullBody: sectionText(fullClusterParts),
         fullRanges: fullClusterParts.map((p) => p.range),
       });
+      // The doc comments above this section's symbols, offered to the pass
+      // after the loop: run then, they can only spend what no file claimed.
+      // Not offered when the session already holds part of the file, so the
+      // dedup record stays exactly what was sent.
+      if (served.length === 0 && fileSection.length > 0) {
+        const bodyIdx = lines.length - 3;
+        const finalChosen = new Set(chosenNow);
+        const shown = assembled;
+        docCommentJobs.push((room) => {
+          if (lines[bodyIdx] !== shown.text) return 0;
+          const order = [...finalChosen].sort((x, y) => x - y);
+          const flat = order.flatMap((i) => renderedClusters.get(i)!.parts);
+          const widened = widenPartsToDocComments(flat, fileIndexNodes, fileLines, room, renderSpan);
+          if (widened.spent === 0) return 0;
+          let k = 0;
+          for (const i of order) {
+            const sec = renderedClusters.get(i)!;
+            renderedClusters.set(i, { ...sec, parts: widened.parts.slice(k, k + sec.parts.length) });
+            k += sec.parts.length;
+          }
+          const next = assembleSection(finalChosen);
+          const added = next.text.length - shown.text.length;
+          if (added <= 0 || added > room) return 0;
+          lines[bodyIdx] = next.text;
+          return added;
+        });
+      }
     }
 
     // Anti-abandonment restore (CG-18). Dedup withheld everything and nothing new
@@ -8319,6 +8306,17 @@ export class ToolHandler {
         diag?.recordRender(restore.filePath, 'clusters', restore.sourceChars, false);
         diag?.recordDedup(restore.filePath, 0, []);
       }
+    }
+
+    // Doc comments go in last, in rank order, into what is left under the
+    // answer's budget once every file has its code: nothing they spend was
+    // promised to a file, so a comment never costs any file a line of code.
+    for (const job of docCommentJobs) {
+      const room = Math.min(budget.maxOutputChars, renderCeiling) - totalChars;
+      if (room <= 0) break;
+      const added = job(room);
+      totalChars += added;
+      sourceSpent += added;
     }
 
     // The back-reference convention, stated once where the verbatim guarantee is

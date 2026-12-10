@@ -212,3 +212,76 @@ describe('codegraph_node shows the full docstring', () => {
     expect(out).toContain('…');
   });
 });
+
+describe('doc comments never cost a lower-ranked file its code (final review finding 1)', () => {
+  let d: string;
+  beforeAll(async () => {
+    d = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-docrank-'));
+    fs.mkdirSync(path.join(d, 'src'));
+    const doc = (n: string) => ['/**', ...Array.from({ length: 30 }, (_, i) => ` * Reason ${i} why ${n} exists, a long explanatory sentence about design.`), ' */'].join('\n');
+    const filler = (p: string, k: number) => Array.from({ length: k }, (_, i) => `export function ${p}Filler${i}(x: number) {\n  const y = x + ${i};\n  return y * 2;\n}\n`).join('\n');
+    const a = [filler('a', 80)];
+    for (let i = 0; i < 6; i++) {
+      a.push(doc(`processOrder${i}`));
+      a.push(`export function processOrder${i}(o: number) {\n  const v = o + ${i};\n  return validateOrder${i}(v);\n}\n`);
+    }
+    a.push(filler('a2', 80));
+    fs.writeFileSync(path.join(d, 'src', 'orders.ts'), a.join('\n'));
+    const b = ["import { x } from './orders';", filler('b', 40)];
+    for (let i = 0; i < 6; i++) {
+      b.push(`export function validateOrder${i}(v: number) {\n${Array.from({ length: 40 }, (_, j) => `  const s${j} = v * ${j} + ${i}; // validate step ${j} of the order pipeline`).join('\n')}\n  return s1;\n}\n`);
+    }
+    b.push(filler('b2', 40));
+    fs.writeFileSync(path.join(d, 'src', 'validate.ts'), b.join('\n'));
+    for (let f = 0; f < 8; f++) {
+      const c = ["import { x } from './orders';"];
+      for (let i = 0; i < 5; i++) {
+        c.push(`export function validateOrderStep${f}_${i}(v: number) {\n${Array.from({ length: 30 }, (_, j) => `  const s${j} = v * ${j} + ${i}; // validate order step ${j}`).join('\n')}\n  return validateOrder${i % 6}(s1);\n}\n`);
+      }
+      fs.writeFileSync(path.join(d, 'src', `vstep${f}.ts`), c.join('\n'));
+    }
+    for (let f = 0; f < 4; f++) {
+      fs.writeFileSync(path.join(d, 'src', `other${f}.ts`), `${filler(`o${f}`, 60)}\nexport function orderHelper${f}(v:number){ return validateOrder0(v); }\n`);
+    }
+    const g = CodeGraph.initSync(d);
+    await g.indexAll();
+    g.close();
+  }, 180_000);
+  afterAll(() => fs.rmSync(d, { recursive: true, force: true }));
+
+  for (const query of [
+    'processOrder validateOrder pipeline steps',
+    'how does order processing validate orders',
+    'processOrder0 validateOrder0',
+    'how is an order validated before processing',
+    'order validate',
+  ]) {
+    it(`"${query}": every line shown without comments is still shown with them`, async () => {
+      const off = shownLines(await exploreFixture(d, query, false));
+      const on = shownLines(await exploreFixture(d, query, true));
+      expect(off.size).toBeGreaterThan(0);
+      expect([...off].filter((l) => !on.has(l))).toEqual([]);
+    });
+  }
+});
+
+describe('explore shows the whole comment that documents the symbol (final review finding 3)', () => {
+  let p: string;
+  beforeAll(async () => {
+    p = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-docprobe-'));
+    fs.mkdirSync(path.join(p, 'src'));
+    const pyF = Array.from({ length: 120 }, (_, i) => `def pf_${i}(x):\n    y = x + ${i}\n    return y\n`).join('\n');
+    fs.writeFileSync(path.join(p, 'src', 'jobs.py'), `${pyF}\n\n# old_total = compute_legacy(rows)  # disabled 2023\ndef settle_ledger(rows):\n    """Settle the ledger."""\n    total = 0\n    for r in rows:\n        total += r\n    return total\n\n${pyF.replace(/pf_/g, 'pg_')}`);
+    const tsF = Array.from({ length: 120 }, (_, i) => `export function tf${i}(x: number) {\n  const y = x + ${i};\n  return y;\n}\n`).join('\n');
+    fs.writeFileSync(path.join(p, 'src', 'blk.ts'), `${tsF}\n\n/*\n  Plain block comment explaining reconcileBatch.\n*/\nexport function reconcileBatch(n: number) {\n  const a = n + 1;\n  const b = a * 2;\n  return b;\n}\n\n${tsF.replace(/tf/g, 'tg')}`);
+    const g = CodeGraph.initSync(p);
+    await g.indexAll();
+    g.close();
+  }, 180_000);
+  afterAll(() => fs.rmSync(p, { recursive: true, force: true }));
+
+  it('shows a whole plain /* */ block above a function', async () => {
+    const out = await exploreFixture(p, 'reconcileBatch', true);
+    expect(out).toMatch(/^\d+\t {2}Plain block comment explaining reconcileBatch\.$/m);
+  });
+});
