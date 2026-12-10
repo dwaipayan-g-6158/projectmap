@@ -92,6 +92,8 @@ export interface ExploreEmission {
   sourceBytes: number;
   /** Total chars of the response the agent received. */
   responseBytes: number;
+  /** The output budget the answer was built to (internal: the Docs block spends what it left). */
+  budgetChars?: number;
 }
 
 /** A recorded call: an emission plus where it fell in the session. */

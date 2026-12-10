@@ -2436,6 +2436,11 @@ export class CodeGraph {
   /**
    * Get statistics about the knowledge graph
    */
+  /** Reads the doc index (prose files and their sections). */
+  getDocStore(): DocStore {
+    return new DocStore(this.db.getDb());
+  }
+
   /**
    * The doc index: prose files (markdown, text, rst, adoc) and their sections,
    * and how many prose files were skipped for size at the last full pass.

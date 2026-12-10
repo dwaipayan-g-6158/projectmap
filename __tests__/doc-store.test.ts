@@ -87,6 +87,15 @@ describe('DocStore', () => {
     expect(s.listFiles()[0]!.contentHash).toBe('h2');
   });
 
+  it('skips excluded files before the limit', () => {
+    const s = new DocStore(db.getDb());
+    s.replaceFile(file('CHANGELOG.md'), Array.from({ length: 30 }, (_, i) => sec('v' + i, i * 2 + 1, i * 2 + 2, ['foo'])), Array.from({ length: 30 }, () => 'daemon foo'));
+    s.replaceFile(file('README.md'), [sec('Usage', 1, 2, ['foo'])], ['daemon foo']);
+    const notLog = (p: string) => p === 'CHANGELOG.md';
+    expect(s.sectionsMentioning(['foo'], [], 5, notLog).map((r) => r.filePath)).toEqual(['README.md']);
+    expect(s.searchSections(['daemon'], 5, notLog).map((r) => r.filePath)).toEqual(['README.md']);
+  });
+
   it('handles many names in one lookup', () => {
     const s = new DocStore(db.getDb());
     s.replaceFile(file('a.md'), [sec('A', 1, 2, ['n1499'])], ['x']);

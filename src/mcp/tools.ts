@@ -168,6 +168,8 @@ export { PathRefusalError } from '../errors';
 import { PathRefusalError } from '../errors';
 import { fileDrift } from '../graph/file-drift';
 import { widenPartsToDocComments } from './doc-comment-span';
+import { DOCS_LEAN_MAX_ENTRIES, DOCS_MAX_ENTRIES, docsCap, findDocEntries, isProseQuery, renderDocsBlock } from './explore-docs';
+import type { DocSectionRow } from '../docs/doc-store';
 import { resolve as resolvePath, relative as relativePath, dirname } from 'path';
 
 /** Maximum output length to prevent context bloat (characters) */
@@ -3647,7 +3649,7 @@ export class ToolHandler {
       case 'codegraph_callers': return await this.handleCallers(args);
       case 'codegraph_callees': return await this.handleCallees(args);
       case 'codegraph_impact': return await this.handleImpact(args);
-      case 'codegraph_explore': return await this.handleExplore(args);
+      case 'codegraph_explore': return await this.exploreWithDocs(args);
       case 'codegraph_node': return await this.handleNode(args);
       case 'codegraph_files': return await this.handleFiles(args);
       default: return this.errorResult(`Unknown tool: ${toolName}`);
@@ -4740,7 +4742,69 @@ export class ToolHandler {
     }
   }
 
-  private async handleExplore(args: Record<string, unknown>, namedSizing = true): Promise<ToolResult> {
+  /**
+   * codegraph_explore with the project's documentation: the answer as
+   * handleExplore builds it, plus a Docs block of the prose sections that
+   * mention what the query names (or match its words), spending only what the
+   * code left under the answer's budget. A question with nothing written like
+   * code sets the block's share aside first. `CODEGRAPH_EXPLORE_DOCS=0`, an
+   * index without the doc tables, or no matching section: the answer as before.
+   */
+  private async exploreWithDocs(args: Record<string, unknown>): Promise<ToolResult> {
+    if (process.env.CODEGRAPH_EXPLORE_DOCS === '0' || typeof args.query !== 'string') return this.handleExplore(args);
+    let entries: DocSectionRow[] = [];
+    let projectRoot = '';
+    let tierChars = 0;
+    try {
+      const cg = this.getCodeGraph(args.projectPath as string | undefined);
+      const store = cg.getDocStore();
+      if (store.available()) {
+        entries = findDocEntries(store, args.query, DOCS_MAX_ENTRIES);
+        projectRoot = cg.getProjectRoot();
+        let fileCount = Infinity;
+        try { fileCount = cg.getStats().fileCount; } catch { /* the largest tier, as handleExplore falls back */ }
+        tierChars = cappedExploreBudget(getExploreOutputBudget(fileCount), process.env.CODEGRAPH_EXPLORE_MAX_CHARS).maxOutputChars;
+      }
+    } catch {
+      entries = [];
+    }
+    if (entries.length === 0) return this.handleExplore(args);
+    const reserve = isProseQuery(args.query) ? docsCap(tierChars) : 0;
+    const result = await this.handleExplore(args, true, reserve);
+    try {
+      return this.withDocsBlock(result, entries, projectRoot, tierChars, reserve);
+    } catch {
+      return result;
+    }
+  }
+
+  /** Insert the Docs block after Flow and before the source, in what the answer left of its budget. */
+  private withDocsBlock(result: ToolResult, entries: DocSectionRow[], projectRoot: string, tierChars: number, reserve: number): ToolResult {
+    const first = result.content?.[0];
+    if (result.isError || !first || typeof first.text !== 'string') return result;
+    const text = first.text;
+    const emission = result[EXPLORE_EMISSION_KEY];
+    const budgetChars = (emission?.budgetChars ?? tierChars - reserve) + reserve;
+    const room = Math.min(docsCap(budgetChars), budgetChars - text.length);
+    if (room <= 0) return result;
+    const block = renderDocsBlock(entries, projectRoot, room, budgetChars < LEAN_FRAME_BELOW_CHARS ? DOCS_LEAN_MAX_ENTRIES : DOCS_MAX_ENTRIES);
+    if (!block) return result;
+    let next: string;
+    const source = text.indexOf('\n**Source Code**');
+    if (source >= 0) {
+      next = text.slice(0, source + 1) + block + '\n' + text.slice(source + 1);
+    } else if (text.startsWith('No relevant code found')) {
+      const nl = text.indexOf('\n');
+      next = nl < 0 ? text + '\n\n' + block : text.slice(0, nl) + '\n\n' + block + text.slice(nl);
+    } else {
+      next = text + '\n\n' + block;
+    }
+    const out: ToolResult = { ...result, content: [{ ...first, text: next }, ...(result.content ?? []).slice(1)] };
+    if (emission) out[EXPLORE_EMISSION_KEY] = { ...emission, responseBytes: next.length };
+    return out;
+  }
+
+  private async handleExplore(args: Record<string, unknown>, namedSizing = true, docsReserve = 0): Promise<ToolResult> {
     const rawQuery = this.validateString(args.query, 'query');
     if (typeof rawQuery !== 'string') return rawQuery;
     // One normalization point so the flow-builder, relevance search, and
@@ -4765,6 +4829,8 @@ export class ToolHandler {
       budget = getExploreOutputBudget(Infinity);
     }
     budget = cappedExploreBudget(budget, process.env.CODEGRAPH_EXPLORE_MAX_CHARS);
+    // A question in words with matching docs: their share is set aside first.
+    if (docsReserve > 0) budget = { ...budget, maxOutputChars: budget.maxOutputChars - docsReserve };
     let maxFiles = clamp((args.maxFiles as number) || budget.defaultMaxFiles, 1, 20);
 
     // File paths named in the query become PINNED files: guaranteed admission,
@@ -5056,7 +5122,7 @@ export class ToolHandler {
       // Still an explore call, so it is still recorded: an empty answer spends a
       // call against the tier budget even though it emits no source.
       return { ...this.textResult(empty), [EXPLORE_EMISSION_KEY]: {
-        projectRoot, query, files: [], sourceBytes: 0, responseBytes: empty.length,
+        projectRoot, query, files: [], sourceBytes: 0, responseBytes: empty.length, budgetChars: budget.maxOutputChars,
       } };
     }
 
@@ -8599,6 +8665,7 @@ export class ToolHandler {
       files: emittedFiles,
       sourceBytes,
       responseBytes: finalText.length,
+      budgetChars: budget.maxOutputChars,
     };
     return result;
   }
@@ -8690,6 +8757,7 @@ export class ToolHandler {
       files,
       sourceBytes: files.reduce((sum, f) => sum + f.bytes, 0),
       responseBytes: answer.text.length,
+      budgetChars: budget.maxOutputChars,
     };
     return result;
   }

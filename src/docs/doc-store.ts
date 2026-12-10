@@ -89,7 +89,7 @@ export class DocStore {
   }
 
   /** Sections mentioning any of `tokens` exactly, or a name whose tail is one of `tails`; most distinct matches first. */
-  sectionsMentioning(tokens: string[], tails: string[], limit: number): DocSectionRow[] {
+  sectionsMentioning(tokens: string[], tails: string[], limit: number, exclude?: (filePath: string) => boolean): DocSectionRow[] {
     if (!this.available() || limit <= 0) return [];
     const matched = new Map<number, Set<string>>();
     const collect = (column: 'token' | 'tail', values: string[]) => {
@@ -107,7 +107,7 @@ export class DocStore {
     collect('token', tokens);
     collect('tail', tails);
     if (matched.size === 0) return [];
-    const rows = this.rowsById([...matched.keys()]);
+    const rows = this.rowsById([...matched.keys()]).filter((r) => !exclude?.(r.filePath));
     rows.sort((a, b) => matched.get(b.id)!.size - matched.get(a.id)!.size
       || (a.filePath < b.filePath ? -1 : a.filePath > b.filePath ? 1 : 0)
       || a.startLine - b.startLine);
@@ -124,14 +124,22 @@ export class DocStore {
   }
 
   /** Best text matches for any of `words`, heading matches weighted up. */
-  searchSections(words: string[], limit: number): DocSectionRow[] {
+  searchSections(words: string[], limit: number, exclude?: (filePath: string) => boolean): DocSectionRow[] {
     if (limit <= 0 || !this.available() || !this.ftsAvailable()) return [];
     const terms = new Set<string>();
     for (const w of words) for (const m of w.matchAll(FTS_WORD)) terms.add(m[0].toLowerCase());
     if (terms.size === 0) return [];
     const match = [...terms].map((t) => `"${t}"`).join(' OR ');
     try {
-      return this.db.prepare(`SELECT ${SECTION_COLUMNS} FROM doc_sections_fts f JOIN doc_sections s ON s.id = f.rowid JOIN doc_files d ON d.path = s.file_path WHERE doc_sections_fts MATCH ? ORDER BY bm25(doc_sections_fts, 5.0, 1.0) LIMIT ?`).all(match, limit) as unknown as DocSectionRow[];
+      // Read past excluded files: a changelog can hold every top hit.
+      const stmt = this.db.prepare(`SELECT ${SECTION_COLUMNS} FROM doc_sections_fts f JOIN doc_sections s ON s.id = f.rowid JOIN doc_files d ON d.path = s.file_path WHERE doc_sections_fts MATCH ? ORDER BY bm25(doc_sections_fts, 5.0, 1.0)`);
+      const out: DocSectionRow[] = [];
+      for (const row of stmt.iterate(match) as Iterable<DocSectionRow>) {
+        if (exclude?.(row.filePath)) continue;
+        out.push(row);
+        if (out.length >= limit) break;
+      }
+      return out;
     } catch {
       return [];
     }
