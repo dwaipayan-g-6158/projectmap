@@ -145,3 +145,78 @@ export function renderDocsBlock(entries: DocSectionRow[], projectRoot: string, r
   }
   return parts.length === 0 ? '' : [DOCS_HEADER, '', ...parts, ''].join('\n');
 }
+
+export interface NamedDocFile { path: string; start?: number; end?: number }
+
+const FILE_KNOWN_UPPER = /^[A-Z][A-Z0-9_-]*$/;
+
+/**
+ * Doc files a query names: a token equal to an indexed doc path (optionally
+ * `:N` or `:N-M`), or a file name that matches one doc file (or the one at the
+ * project root). The rest of the query is handed back for the code search.
+ */
+export function extractDocFileMentions(rawQuery: string, store: DocStore): { files: NamedDocFile[]; strippedQuery: string } {
+  const files: NamedDocFile[] = [];
+  const kept: string[] = [];
+  for (const tok of rawQuery.split(/\s+/)) {
+    if (!tok) continue;
+    const clean = tok.replace(/^[`'"(\[]+|[`'"),\];?!]+$/g, '').replace(/\\/g, '/').replace(/^\.\//, '');
+    const m = /^(.+?)(?::(\d+)(?:-(\d+))?)?$/.exec(clean);
+    const want = m?.[1] ?? '';
+    const looksLikeFile = want.includes('.') || want.includes('/') || FILE_KNOWN_UPPER.test(want);
+    let found: string | undefined;
+    if (want && looksLikeFile) {
+      found = store.fileByPath(want)?.path;
+      if (!found && !want.includes('/')) {
+        const byName = store.filesByBasename(want);
+        found = byName.length === 1 ? byName[0]!.path : byName.find((f) => !f.path.includes('/'))?.path;
+      }
+    }
+    if (found && !files.some((f) => f.path === found)) {
+      const start = m?.[2] ? Number(m[2]) : undefined;
+      const end = m?.[3] ? Number(m[3]) : start;
+      files.push({ path: found, start, end: m?.[2] ? end : undefined });
+    } else if (!found) {
+      kept.push(tok);
+    }
+  }
+  return { files, strippedQuery: kept.join(' ').trim() };
+}
+
+const FENCE_LANG: Record<string, string> = { markdown: 'markdown', rst: 'rst', adoc: 'asciidoc', text: 'text' };
+
+/**
+ * A doc file's text, line-numbered like code, in at most `room` characters.
+ * Cut at a line, with where it continues; '' when not even its header fits.
+ */
+export function renderDocFile(projectRoot: string, file: NamedDocFile, kind: string, room: number): string {
+  let text: string;
+  try {
+    const full = path.join(projectRoot, file.path);
+    if (fs.statSync(full).size > DOC_MAX_BYTES) return '';
+    text = fs.readFileSync(full, 'utf8');
+  } catch {
+    return '';
+  }
+  const lines = text.split(/\r?\n/);
+  if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+  const first = Math.min(Math.max(file.start ?? 1, 1), lines.length);
+  const last = Math.min(Math.max(file.end ?? lines.length, first), lines.length);
+  const head = ['**`' + file.path + '`** (documentation)', '', '```' + (FENCE_LANG[kind] ?? 'text')];
+  const NOTE_ROOM = 160;
+  let used = head.join('\n').length + 5;
+  const body: string[] = [];
+  let ln = first;
+  for (; ln <= last; ln++) {
+    const line = ln + '\t' + (lines[ln - 1] ?? '');
+    if (used + line.length + 1 + (ln < last ? NOTE_ROOM : 0) > room) break;
+    body.push(line);
+    used += line.length + 1;
+  }
+  if (body.length === 0) return '';
+  const out = [...head, ...body, '```'];
+  if (ln <= last) {
+    out.push('', 'File continues at line ' + ln + '; ask codegraph_explore for "' + file.path + ':' + ln + '-' + Math.min(last, ln + body.length - 1) + '" to see more.');
+  }
+  return out.join('\n');
+}

@@ -168,8 +168,8 @@ export { PathRefusalError } from '../errors';
 import { PathRefusalError } from '../errors';
 import { fileDrift } from '../graph/file-drift';
 import { widenPartsToDocComments } from './doc-comment-span';
-import { DOCS_LEAN_MAX_ENTRIES, DOCS_MAX_ENTRIES, docsCap, findDocEntries, isProseQuery, renderDocsBlock } from './explore-docs';
-import type { DocSectionRow } from '../docs/doc-store';
+import { DOCS_LEAN_MAX_ENTRIES, DOCS_MAX_ENTRIES, docsCap, extractDocFileMentions, findDocEntries, isProseQuery, renderDocFile, renderDocsBlock, type NamedDocFile } from './explore-docs';
+import type { DocSectionRow, DocStore } from '../docs/doc-store';
 import { resolve as resolvePath, relative as relativePath, dirname } from 'path';
 
 /** Maximum output length to prevent context bloat (characters) */
@@ -4755,18 +4755,27 @@ export class ToolHandler {
     let entries: DocSectionRow[] = [];
     let projectRoot = '';
     let tierChars = 0;
+    let store: DocStore | null = null;
+    let named: { files: NamedDocFile[]; strippedQuery: string } = { files: [], strippedQuery: args.query };
     try {
       const cg = this.getCodeGraph(args.projectPath as string | undefined);
-      const store = cg.getDocStore();
-      if (store.available()) {
-        entries = findDocEntries(store, args.query, DOCS_MAX_ENTRIES);
+      const docs = cg.getDocStore();
+      if (docs.available()) {
+        store = docs;
         projectRoot = cg.getProjectRoot();
         let fileCount = Infinity;
         try { fileCount = cg.getStats().fileCount; } catch { /* the largest tier, as handleExplore falls back */ }
         tierChars = cappedExploreBudget(getExploreOutputBudget(fileCount), process.env.CODEGRAPH_EXPLORE_MAX_CHARS).maxOutputChars;
+        named = extractDocFileMentions(args.query, docs);
+        entries = findDocEntries(docs, named.strippedQuery, DOCS_MAX_ENTRIES);
       }
     } catch {
       entries = [];
+    }
+    if (store && named.files.length > 0) {
+      try {
+        return await this.exploreNamedDocFiles(args, store, named, entries, projectRoot, tierChars);
+      } catch { /* fall through to the answer as before */ }
     }
     if (entries.length === 0) return this.handleExplore(args);
     const result = await this.handleExplore(args);
@@ -4775,6 +4784,51 @@ export class ToolHandler {
     } catch {
       return result;
     }
+  }
+
+  /**
+   * A query that names doc files (`README.md`, `docs/arch.md:40-80`): their
+   * text, line-numbered like code. Alone, they share the answer's budget; with
+   * other words, the rest of the query is answered as usual and the files take
+   * the headroom under its hard ceiling, up to 40% of the budget, so no code
+   * is cut for them.
+   */
+  private async exploreNamedDocFiles(
+    args: Record<string, unknown>,
+    store: DocStore,
+    named: { files: NamedDocFile[]; strippedQuery: string },
+    entries: DocSectionRow[],
+    projectRoot: string,
+    tierChars: number,
+  ): Promise<ToolResult> {
+    const ceiling = Math.min(Math.round(tierChars * 1.5), 25000);
+    const kindOf = (p: string) => store.fileByPath(p)?.kind ?? 'text';
+    const render = (room: number) => {
+      const per = Math.floor(room / named.files.length);
+      return named.files.map((f) => renderDocFile(projectRoot, f, kindOf(f.path), per)).filter(Boolean).join('\n\n');
+    };
+    if (named.strippedQuery === '') {
+      const text = render(tierChars);
+      if (text) return this.textResult(text);
+      return this.handleExplore(args);
+    }
+    const rest = { ...args, query: named.strippedQuery };
+    let result = await this.handleExplore(rest);
+    if (entries.length > 0) {
+      try { result = this.withDocsBlock(result, entries, projectRoot, tierChars, isProseQuery(named.strippedQuery)); } catch { /* keep the answer */ }
+    }
+    const first = result.content?.[0];
+    if (result.isError || !first || typeof first.text !== 'string') return result;
+    const room = Math.min(Math.round(tierChars * 0.4), ceiling - first.text.length);
+    const docs = room > 0 ? render(room) : '';
+    if (!docs) return result;
+    const text = first.text;
+    const source = text.indexOf('\n**Source Code**');
+    const next = source >= 0 ? text.slice(0, source + 1) + docs + '\n\n' + text.slice(source + 1) : text + '\n\n' + docs;
+    const out: ToolResult = { ...result, content: [{ ...first, text: next }, ...(result.content ?? []).slice(1)] };
+    const emission = result[EXPLORE_EMISSION_KEY];
+    if (emission) out[EXPLORE_EMISSION_KEY] = { ...emission, responseBytes: next.length };
+    return out;
   }
 
   /**
@@ -9014,6 +9068,19 @@ export class ToolHandler {
           };
         }
       }
+    }
+    // A doc file (README.md, docs/arch.md:40-80): its text, numbered like code.
+    if (!resolved && process.env.CODEGRAPH_EXPLORE_DOCS !== '0') {
+      try {
+        const store = cg.getDocStore();
+        const doc = store.available() ? extractDocFileMentions(fileArg, store).files[0] : undefined;
+        if (doc) {
+          const start = doc.start ?? opts.offset;
+          const end = doc.end ?? (opts.limit !== undefined && start !== undefined ? start + opts.limit - 1 : undefined);
+          const text = renderDocFile(cg.getProjectRoot(), { path: doc.path, start, end }, store.fileByPath(doc.path)?.kind ?? 'text', 20000);
+          if (text) return this.textResult(text);
+        }
+      } catch { /* fall through to the code-file answer */ }
     }
     if (!resolved && candidates.length > 1) {
       return this.textResult(
