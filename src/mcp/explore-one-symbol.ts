@@ -28,6 +28,7 @@ import {
 } from '../graph/symbol-references';
 import type { CallSiteRow } from '../graph/traversal';
 import type { UnresolvedReference } from '../types';
+import { leadingDocCommentStart } from './doc-comment-span';
 
 /**
  * Words a one-symbol question carries besides the name — what is asked about
@@ -663,15 +664,23 @@ function definitionSource(
 ): { text: string; note: string | null; cut: boolean; shownFrom: number; shownTo: number } {
   const end = Math.min(def.endLine ?? def.startLine, lines.length);
   const start = Math.max(1, Math.min(def.startLine, end));
+  // The doc comment above the definition, shown only when the definition still
+  // renders whole with it: a comment never turns a whole body into a cut one.
+  const docStart = Math.max(1, Math.min(leadingDocCommentStart(lines, def), start));
   const numbered = (from: number, to: number) => {
     const rows: string[] = [];
     for (let ln = from; ln <= to; ln++) rows.push(`${ln}\t${lines[ln - 1] ?? ''}`);
     return rows.join('\n');
   };
   if (end - start <= 2) {
-    const from = Math.max(1, start - 2);
+    const padded = Math.max(1, start - 2);
+    const from = docStart < padded && numbered(docStart, Math.min(lines.length, end + 2)).length <= budget ? docStart : padded;
     const to = Math.min(lines.length, end + 2);
     return { text: numbered(from, to), note: null, cut: false, shownFrom: from, shownTo: to };
+  }
+  if (docStart < start) {
+    const withDoc = numbered(docStart, end);
+    if (withDoc.length <= budget) return { text: withDoc, note: null, cut: false, shownFrom: docStart, shownTo: end };
   }
   const whole = numbered(start, end);
   if (whole.length <= budget) return { text: whole, note: null, cut: false, shownFrom: start, shownTo: end };

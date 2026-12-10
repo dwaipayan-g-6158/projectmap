@@ -167,6 +167,7 @@ function wslSharedIndexGuidance(err: WslSharedIndexError): string {
 export { PathRefusalError } from '../errors';
 import { PathRefusalError } from '../errors';
 import { fileDrift } from '../graph/file-drift';
+import { leadingDocCommentStart, widenPartsToDocComments } from './doc-comment-span';
 import { resolve as resolvePath, relative as relativePath, dirname } from 'path';
 
 /** Maximum output length to prevent context bloat (characters) */
@@ -6967,10 +6968,18 @@ export class ToolHandler {
           if (n.startLine <= coveredUntil) continue;
           if (bodyIds.has(n.id)) {
             const end = n.endLine;
-            const body = fileLines.slice(n.startLine - 1, end).join('\n');
+            // The doc comment above a chosen body, paid from what the bodies
+            // left under `bodyCap`: chosen after the code, so it never costs a body.
+            let start = n.startLine;
+            const docStart = leadingDocCommentStart(fileLines, n);
+            if (docStart < start && docStart > coveredUntil) {
+              const extra = renderedSpanCost(docStart, start - 1);
+              if (bodyChars + extra <= bodyCap) { start = docStart; bodyChars += extra; }
+            }
+            const body = fileLines.slice(start - 1, end).join('\n');
             skel.push({
-              range: { start: n.startLine, end },
-              text: withLineNumbers ? numberSourceLines(body, n.startLine) : body,
+              range: { start, end },
+              text: withLineNumbers ? numberSourceLines(body, start) : body,
             });
             coveredUntil = end;
           } else if (bodyWindows.has(n.id)) {
@@ -8215,6 +8224,40 @@ export class ToolHandler {
         anyFileTrimmed = true;
         diag?.recordSkip(filePath, 'budget-clusters');
         continue;
+      }
+      // Doc comments go in last, into room the chosen code left: under this
+      // file's allowance, under the ceiling, and past what the files below are
+      // owed in full, so a comment never costs this file or another one a line
+      // of code. Skipped when the session already holds part of the file, so the
+      // dedup record stays exactly what was sent.
+      if (served.length === 0) {
+        const sectionCostNow = costOfSection(fileHeader, assembled.text);
+        const room = Math.min(
+          allowance - assembled.text.length,
+          renderCeiling - totalChars - sectionCostNow,
+          budget.maxOutputChars - totalChars - sectionCostNow - owedInFullBelow(fileIndex),
+        );
+        if (room > 0) {
+          const order = [...chosenNow].sort((a, b) => a - b);
+          const flat = order.flatMap((i) => renderedClusters.get(i)!.parts);
+          const widened = widenPartsToDocComments(flat, fileIndexNodes, fileLines, room, renderSpan);
+          if (widened.spent > 0) {
+            const saved = new Map(order.map((i) => [i, renderedClusters.get(i)!] as const));
+            let k = 0;
+            for (const i of order) {
+              const sec = saved.get(i)!;
+              renderedClusters.set(i, { ...sec, parts: widened.parts.slice(k, k + sec.parts.length) });
+              k += sec.parts.length;
+            }
+            const next = assembleSection(chosenNow);
+            if (next.text.length - assembled.text.length <= room
+                && totalChars + costOfSection(fileHeader, next.text) <= renderCeiling) {
+              assembled = next;
+            } else {
+              for (const [i, sec] of saved) renderedClusters.set(i, sec);
+            }
+          }
+        }
       }
       const fileSection = assembled.text;
       const sectionRanges = assembled.ranges;
