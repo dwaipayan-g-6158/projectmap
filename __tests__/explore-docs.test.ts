@@ -151,7 +151,7 @@ describe('Docs block', () => {
 });
 
 describe('code is never displaced', () => {
-  for (const q of ['chargeCustomer', 'chargeCustomer applyCharge', 'chargeCustomer applyCharge refund', 'refund applyCharge']) {
+  for (const q of ['chargeCustomer', 'chargeCustomer applyCharge', 'chargeCustomer applyCharge refund', 'refund applyCharge', 'how does billing charge a customer', 'why is there a daemon']) {
     it('every code line of "' + q + '" without docs is still shown with docs', async () => {
       const without = shownLines(await explore(q, off));
       const withDocs = shownLines(await explore(q));

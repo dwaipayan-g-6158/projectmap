@@ -4769,23 +4769,28 @@ export class ToolHandler {
       entries = [];
     }
     if (entries.length === 0) return this.handleExplore(args);
-    const reserve = isProseQuery(args.query) ? docsCap(tierChars) : 0;
-    const result = await this.handleExplore(args, true, reserve);
+    const result = await this.handleExplore(args);
     try {
-      return this.withDocsBlock(result, entries, projectRoot, tierChars, reserve);
+      return this.withDocsBlock(result, entries, projectRoot, tierChars, isProseQuery(args.query));
     } catch {
       return result;
     }
   }
 
-  /** Insert the Docs block after Flow and before the source, in what the answer left of its budget. */
-  private withDocsBlock(result: ToolResult, entries: DocSectionRow[], projectRoot: string, tierChars: number, reserve: number): ToolResult {
+  /**
+   * Insert the Docs block after Flow and before the source. A code query's
+   * block spends only what the answer left of its budget; a question in words
+   * may also spend the headroom every answer keeps under its hard ceiling. The
+   * code is never cut for it.
+   */
+  private withDocsBlock(result: ToolResult, entries: DocSectionRow[], projectRoot: string, tierChars: number, prose: boolean): ToolResult {
     const first = result.content?.[0];
     if (result.isError || !first || typeof first.text !== 'string') return result;
     const text = first.text;
     const emission = result[EXPLORE_EMISSION_KEY];
-    const budgetChars = (emission?.budgetChars ?? tierChars - reserve) + reserve;
-    const room = Math.min(docsCap(budgetChars), budgetChars - text.length);
+    const budgetChars = emission?.budgetChars ?? tierChars;
+    const limit = prose ? Math.min(Math.round(budgetChars * 1.5), 25000) : budgetChars;
+    const room = Math.min(docsCap(budgetChars), limit - text.length);
     if (room <= 0) return result;
     const block = renderDocsBlock(entries, projectRoot, room, budgetChars < LEAN_FRAME_BELOW_CHARS ? DOCS_LEAN_MAX_ENTRIES : DOCS_MAX_ENTRIES);
     if (!block) return result;
@@ -4804,7 +4809,7 @@ export class ToolHandler {
     return out;
   }
 
-  private async handleExplore(args: Record<string, unknown>, namedSizing = true, docsReserve = 0): Promise<ToolResult> {
+  private async handleExplore(args: Record<string, unknown>, namedSizing = true): Promise<ToolResult> {
     const rawQuery = this.validateString(args.query, 'query');
     if (typeof rawQuery !== 'string') return rawQuery;
     // One normalization point so the flow-builder, relevance search, and
@@ -4829,8 +4834,6 @@ export class ToolHandler {
       budget = getExploreOutputBudget(Infinity);
     }
     budget = cappedExploreBudget(budget, process.env.CODEGRAPH_EXPLORE_MAX_CHARS);
-    // A question in words with matching docs: their share is set aside first.
-    if (docsReserve > 0) budget = { ...budget, maxOutputChars: budget.maxOutputChars - docsReserve };
     let maxFiles = clamp((args.maxFiles as number) || budget.defaultMaxFiles, 1, 20);
 
     // File paths named in the query become PINNED files: guaranteed admission,
