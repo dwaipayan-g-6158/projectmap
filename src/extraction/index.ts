@@ -2032,6 +2032,17 @@ export function scanDirectory(
 }
 
 /**
+ * Every project file `accept` takes, under the same ignore rules as the
+ * source scan: `git ls-files` in a git repo, else the .gitignore-aware walk.
+ * The doc index lists prose files with it.
+ */
+export function scanProjectFiles(rootDir: string, accept: (relativePath: string) => boolean): string[] {
+  const gitFiles = getGitVisibleFiles(rootDir);
+  if (gitFiles) return [...gitFiles].filter(accept);
+  return scanDirectoryWalk(rootDir, undefined, undefined, accept);
+}
+
+/**
  * Async variant of scanDirectory that yields to the event loop periodically,
  * allowing worker threads to receive and render progress messages.
  */
@@ -2095,7 +2106,8 @@ export async function scanDirectoryAsync(
 function scanDirectoryWalk(
   rootDir: string,
   onProgress?: (current: number, file: string) => void,
-  stats?: ScanSkipStats
+  stats?: ScanSkipStats,
+  accept?: (relativePath: string) => boolean
 ): string[] {
   const files: string[] = [];
   let count = 0;
@@ -2195,7 +2207,7 @@ function scanDirectoryWalk(
             }
           } else if (stat.isFile()) {
             if (!isIgnored(fullPath, false, active)) {
-              if (isSourceFile(relativePath, overrides, rootDir)) {
+              if (accept ? accept(relativePath) : isSourceFile(relativePath, overrides, rootDir)) {
                 files.push(relativePath);
                 count++;
                 onProgress?.(count, relativePath);
@@ -2216,7 +2228,7 @@ function scanDirectoryWalk(
         }
       } else if (entry.isFile()) {
         if (!isIgnored(fullPath, false, active)) {
-          if (isSourceFile(relativePath, overrides, rootDir)) {
+          if (accept ? accept(relativePath) : isSourceFile(relativePath, overrides, rootDir)) {
             files.push(relativePath);
             count++;
             onProgress?.(count, relativePath);

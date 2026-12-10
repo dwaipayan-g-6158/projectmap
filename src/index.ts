@@ -33,6 +33,7 @@ import {
 import { DatabaseConnection, getDatabasePath, removeDatabaseFiles } from './db';
 import { WalCheckpointValve, resolveWalValveMb } from './db/wal-valve';
 import { logWarn } from './errors';
+import { DocStore } from './docs/doc-store';
 import { QueryBuilder, type DeprioritizedPathMatcher, type ObjectMemberScanBudget } from './db/queries';
 import { importPathKeys, moduleReferenceKeys } from './db/reference-tail';
 import {
@@ -977,6 +978,9 @@ export class CodeGraph {
             }
           }
         } catch { /* metadata is advisory — never fail an index over it */ }
+
+        // Prose files go to the doc index, apart from the code graph.
+        if (result.success) this.reconcileDocIndex();
 
         // The time covers the whole run, like the totals above. The
         // orchestrator's covers extraction alone, and the summary printed it
@@ -1981,6 +1985,8 @@ export class CodeGraph {
         // The config files this sync's resolution read join the snapshot, and
         // a changed one is recorded as it is now (#2977).
         this.stampModuleConfigSnapshotIfMoved();
+        // Prose files: every one on a full sync, the named ones on a scoped one.
+        this.reconcileDocIndex(fullReconcile ? undefined : options.paths);
         // The whole sync, as for indexAll: resolution and linking included (#2334).
         result.durationMs = Date.now() - startedAt;
         return result;
@@ -2430,6 +2436,27 @@ export class CodeGraph {
   /**
    * Get statistics about the knowledge graph
    */
+  /**
+   * The doc index: prose files (markdown, text, rst, adoc) and their sections,
+   * and how many prose files were skipped for size at the last full pass.
+   */
+  getDocStats(): { files: number; sections: number; oversize: number } {
+    const counts = new DocStore(this.db.getDb()).counts();
+    let oversize = 0;
+    try { oversize = Number(this.queries.getMetadata('doc_files_oversize') ?? 0) || 0; } catch { /* advisory */ }
+    return { ...counts, oversize };
+  }
+
+  /** Bring the doc index in line with disk; never fails the index or sync it runs in. */
+  private reconcileDocIndex(paths?: string[]): void {
+    try {
+      const result = engine().reconcileDocs(this.projectRoot, new DocStore(this.db.getDb()), paths ? { paths } : {});
+      if (!paths) this.queries.setMetadata('doc_files_oversize', String(result.oversize));
+    } catch (error) {
+      logWarn('Could not update the doc index', { error: String(error) });
+    }
+  }
+
   getStats(): GraphStats {
     const stats = this.queries.getStats();
     stats.dbSizeBytes = this.db.getSize();

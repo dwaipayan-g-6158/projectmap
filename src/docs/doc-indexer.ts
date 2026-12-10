@@ -1,0 +1,72 @@
+/**
+ * Brings the doc index in line with the prose files on disk: a full reconcile
+ * after an index or a full sync, or just the given paths after a scoped sync.
+ * Indexing-only: reached through `engine()`.
+ */
+import * as fs from 'fs';
+import * as path from 'path';
+import { buildScopeIgnore, hashContent, scanProjectFiles } from '../extraction';
+import { loadExtensionOverrides } from '../project-config';
+import { readRegularFileSync } from '../file-limits';
+import { DOC_MAX_BYTES, docKindOf, isDocumentFile, looksBinary } from './doc-files';
+import { splitDocSections } from './doc-sections';
+import type { DocStore } from './doc-store';
+
+export interface DocReconcileResult { indexed: number; removed: number; oversize: number; unchanged: number }
+
+export function reconcileDocs(rootDir: string, store: DocStore, opts: { paths?: string[] } = {}): DocReconcileResult {
+  const result: DocReconcileResult = { indexed: 0, removed: 0, oversize: 0, unchanged: 0 };
+  if (!store.available()) return result;
+  const overrides = loadExtensionOverrides(rootDir);
+  const scope = buildScopeIgnore(rootDir);
+  const accept = (rel: string) => isDocumentFile(rel, overrides, rootDir) && !scope.ignores(rel);
+  const known = new Map(store.listFiles().map((f) => [f.path, f]));
+
+  const remove = (rel: string) => {
+    if (known.has(rel)) { store.deleteFile(rel); result.removed++; }
+  };
+
+  let candidates: string[];
+  if (opts.paths) {
+    candidates = [];
+    for (const raw of opts.paths) {
+      const rel = raw.replace(/\\/g, '/');
+      if (!isDocumentFile(rel, overrides, rootDir)) continue;
+      if (accept(rel) && fs.existsSync(path.join(rootDir, rel))) candidates.push(rel);
+      else remove(rel);
+    }
+  } else {
+    candidates = scanProjectFiles(rootDir, accept);
+    const seen = new Set(candidates);
+    for (const rel of known.keys()) if (!seen.has(rel)) remove(rel);
+  }
+
+  for (const rel of candidates) {
+    const full = path.join(rootDir, rel);
+    let stat: fs.Stats;
+    try { stat = fs.statSync(full); } catch { remove(rel); continue; }
+    if (!stat.isFile()) { remove(rel); continue; }
+    if (stat.size > DOC_MAX_BYTES) { result.oversize++; remove(rel); continue; }
+    const mtimeMs = Math.floor(stat.mtimeMs);
+    const prior = known.get(rel);
+    if (prior && prior.size === stat.size && prior.mtimeMs === mtimeMs) { result.unchanged++; continue; }
+    let buf: Buffer;
+    try { buf = readRegularFileSync(full); } catch { continue; }
+    if (looksBinary(buf)) { remove(rel); continue; }
+    const text = buf.toString('utf8');
+    const contentHash = hashContent(text);
+    const kind = docKindOf(rel);
+    const file = { path: rel, contentHash, kind, size: stat.size, mtimeMs };
+    if (prior && prior.contentHash === contentHash) {
+      store.touchFile(file);
+      result.unchanged++;
+      continue;
+    }
+    const sections = splitDocSections(text, kind);
+    const lines = text.split(/\r?\n/);
+    const bodies = sections.map((s) => lines.slice(s.startLine - 1, s.endLine).join('\n'));
+    store.replaceFile(file, sections, bodies);
+    result.indexed++;
+  }
+  return result;
+}

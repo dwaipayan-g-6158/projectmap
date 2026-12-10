@@ -70,6 +70,12 @@ export class DocStore {
     })();
   }
 
+  /** Record a new size and mtime for a file whose content did not change. */
+  touchFile(file: DocFileRow): void {
+    if (!this.available()) return;
+    this.db.prepare('UPDATE doc_files SET size = ?, mtime_ms = ? WHERE path = ?').run(file.size, file.mtimeMs, file.path);
+  }
+
   deleteFile(path: string): void {
     if (!this.available()) return;
     this.db.transaction(() => this.deleteRows(path))();

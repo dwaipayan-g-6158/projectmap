@@ -1381,6 +1381,8 @@ program
       // Files found against files that yielded symbols: a language can be
       // listed with its full count and have nothing in the graph.
       const coverage = cg.getLanguageCoverage();
+      // Prose files (markdown, text, rst, adoc), kept apart from the code graph.
+      const docStats = cg.getDocStats();
 
       // Reached by every output mode below. A grammar that can't load leaves no
       // row and no zero to count, only files the index doesn't have yet, so
@@ -1409,6 +1411,9 @@ program
           fileCount: stats.fileCount,
           nodeCount: stats.nodeCount,
           edgeCount: stats.edgeCount,
+          docFiles: docStats.files,
+          docSections: docStats.sections,
+          docOversize: docStats.oversize,
           dbSizeBytes: stats.dbSizeBytes,
           walSizeBytes: stats.walSizeBytes,
           backend,
@@ -1489,6 +1494,7 @@ program
       console.log(`  Files:     ${formatNumber(stats.fileCount)}`);
       console.log(`  Nodes:     ${formatNumber(stats.nodeCount)}`);
       console.log(`  Edges:     ${formatNumber(stats.edgeCount)}`);
+      console.log(`  Docs:      ${formatNumber(docStats.files)} files, ${formatNumber(docStats.sections)} sections${docStats.oversize > 0 ? ` (${formatNumber(docStats.oversize)} over 2 MB skipped)` : ''}`);
       console.log(`  DB Size:   ${(stats.dbSizeBytes / 1024 / 1024).toFixed(2)} MB`);
       // Surface the WAL sidecar (#1431): a WAL that dwarfs the DB at rest is
       // the killed-session leak — invisible before this line, it only showed

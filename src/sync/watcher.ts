@@ -36,6 +36,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { isSourceFile, buildScopeIgnore, type ScopeIgnore } from '../extraction';
+import { isDocumentFile } from '../docs/doc-files';
 import { loadExtensionOverrides, PROJECT_CONFIG_FILENAME } from '../project-config';
 import { LockUnavailableError, logDebug, logWarn } from '../errors';
 import { escapesRoot, normalizePath } from '../utils';
@@ -675,7 +676,9 @@ export class FileWatcher {
       this.refreshScope(rel);
       return;
     }
-    if (!isSourceFile(rel, loadExtensionOverrides(this.projectRoot), this.projectRoot)) {
+    const overrides = loadExtensionOverrides(this.projectRoot);
+    // A prose file goes to the doc index, which the same sync updates.
+    if (!isSourceFile(rel, overrides, this.projectRoot) && !isDocumentFile(rel, overrides, this.projectRoot)) {
       this.maybeScheduleForRemovedDir(rel);
       return;
     }
