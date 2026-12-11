@@ -16,7 +16,11 @@ import { mentionTail, type DocSection } from './doc-sections';
 export const DOC_INDEX_VERSION = 2;
 
 export interface DocFileRow { path: string; contentHash: string; kind: DocKind; size: number; mtimeMs: number }
-export interface DocSectionRow { id: number; filePath: string; headingPath: string; startLine: number; endLine: number; kind: DocKind; contentHash: string }
+export interface DocSectionRow {
+  id: number; filePath: string; headingPath: string; startLine: number; endLine: number; kind: DocKind; contentHash: string;
+  /** A config section's key paths, attached for rendering: its file is never opened to answer. */
+  keys?: string[];
+}
 
 const BATCH = 500;
 const SECTION_COLUMNS = 's.id AS id, s.file_path AS filePath, s.heading_path AS headingPath, s.start_line AS startLine, s.end_line AS endLine, d.kind AS kind, d.content_hash AS contentHash';
@@ -86,6 +90,13 @@ export class DocStore {
   deleteFile(path: string): void {
     if (!this.available()) return;
     this.db.transaction(() => this.deleteRows(path))();
+  }
+
+  /** A section's stored mentions (a config section's key paths), sorted. */
+  mentionsOf(sectionId: number): string[] {
+    if (!this.available()) return [];
+    const rows = this.db.prepare('SELECT DISTINCT token FROM doc_mentions WHERE section_id = ? ORDER BY token').all(sectionId) as Array<{ token: string }>;
+    return rows.map((r) => r.token);
   }
 
   /** Every doc row, for a doc index rebuilt from scratch (a new doc index version). */

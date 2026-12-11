@@ -7,7 +7,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
-import { DOC_MAX_BYTES, isReferenceDoc } from '../docs/doc-files';
+import { DOC_MAX_BYTES, isProseDocPath, isReferenceDoc } from '../docs/doc-files';
 import { mentionTail, splitDocSections } from '../docs/doc-sections';
 import type { DocSectionRow, DocStore } from '../docs/doc-store';
 import { validatePathWithinRoot } from '../utils';
@@ -74,15 +74,22 @@ export function docLookup(query: string): { tokens: string[]; tails: string[]; w
  */
 export function findDocEntries(store: DocStore, query: string, limit: number): DocSectionRow[] {
   const { tokens, tails, words } = docLookup(query);
-  let rows = isProseQuery(query) ? [] : store.sectionsMentioning(tokens, tails, limit * 4, isReferenceDoc);
-  if (rows.length === 0) rows = store.searchSections(words, limit * 4, isReferenceDoc);
+  const lookup = (exclude: (p: string) => boolean): DocSectionRow[] => {
+    let found = isProseQuery(query) ? [] : store.sectionsMentioning(tokens, tails, limit * 4, exclude);
+    if (found.length === 0) found = store.searchSections(words, limit * 4, exclude);
+    return found;
+  };
+  // Prose first: config and other text files (fixtures, CSV, SQL) fill the
+  // block only when no prose section matched.
+  let rows = lookup((p) => isReferenceDoc(p) || !isProseDocPath(p));
+  if (rows.length === 0) rows = lookup(isReferenceDoc);
   const perFile = new Map<string, number>();
   const out: DocSectionRow[] = [];
   for (const r of rows) {
     const n = perFile.get(r.filePath) ?? 0;
     if (n >= PER_FILE) continue;
     perFile.set(r.filePath, n + 1);
-    out.push(r);
+    out.push(r.kind === 'config' ? { ...r, keys: store.mentionsOf(r.id) } : r);
     if (out.length >= limit) break;
   }
   return out;
@@ -139,6 +146,13 @@ export function renderDocsBlock(entries: DocSectionRow[], projectRoot: string, r
   let used = DOCS_HEADER.length + 3;
   for (const row of entries) {
     if (parts.length >= maxEntries) break;
+    if (row.kind === 'config') {
+      const entry = configEntry(row);
+      if (used + entry.length + 1 > room) break;
+      parts.push(entry);
+      used += entry.length + 1;
+      continue;
+    }
     const sec = currentSection(projectRoot, row);
     if (!sec) continue;
     const label = sec.headingPath || path.posix.basename(row.filePath);
@@ -156,6 +170,21 @@ export function renderDocsBlock(entries: DocSectionRow[], projectRoot: string, r
   return parts.length === 0 ? '' : [DOCS_HEADER, '', ...parts, ''].join('\n');
 }
 
+/** A config section from its stored key paths: the file is never opened, so no value can be shown. */
+function configEntry(row: DocSectionRow): string {
+  const label = row.headingPath || path.posix.basename(row.filePath);
+  const head = '- `' + label + '` — `' + row.filePath + ':' + row.startLine + '-' + row.endLine + '`';
+  const keys: string[] = [];
+  let chars = 0;
+  for (const k of row.keys ?? []) {
+    if (chars + k.length > EXCERPT_CHARS) break;
+    keys.push(k);
+    chars += k.length + 2;
+  }
+  const more = (row.keys?.length ?? 0) - keys.length;
+  return keys.length === 0 ? head : head + '\n  keys: ' + keys.join(', ') + (more > 0 ? ', …and ' + more + ' more' : '');
+}
+
 export interface NamedDocFile { path: string; start?: number; end?: number }
 
 const FILE_KNOWN_UPPER = /^[A-Z][A-Z0-9_-]*$/;
@@ -165,7 +194,11 @@ const FILE_KNOWN_UPPER = /^[A-Z][A-Z0-9_-]*$/;
  * `:N` or `:N-M`), or a file name that matches one doc file (or the one at the
  * project root). The rest of the query is handed back for the code search.
  */
-export function extractDocFileMentions(rawQuery: string, store: DocStore): { files: NamedDocFile[]; strippedQuery: string } {
+export function extractDocFileMentions(
+  rawQuery: string,
+  store: DocStore,
+  hasCodeFile: (p: string) => boolean = () => false,
+): { files: NamedDocFile[]; strippedQuery: string } {
   const files: NamedDocFile[] = [];
   const kept: string[] = [];
   for (const tok of rawQuery.split(/\s+/)) {
@@ -182,6 +215,8 @@ export function extractDocFileMentions(rawQuery: string, store: DocStore): { fil
         found = byName.length === 1 ? byName[0]!.path : byName.find((f) => !f.path.includes('/'))?.path;
       }
     }
+    // A file the code index has (YAML) is the code index's to answer.
+    if (found && hasCodeFile(found)) found = undefined;
     if (found && !files.some((f) => f.path === found)) {
       const start = m?.[2] ? Number(m[2]) : undefined;
       const end = m?.[3] ? Number(m[3]) : start;
@@ -199,9 +234,10 @@ const FENCE_LANG: Record<string, string> = { markdown: 'markdown', rst: 'rst', a
  * A doc file's text, line-numbered like code, in at most `room` characters.
  * Cut at a line, with where it continues; '' when not even its header fits.
  */
-export function renderDocFile(projectRoot: string, file: NamedDocFile, kind: string, room: number): string {
-  // A config file is never opened to answer: its lines hold values.
-  if (kind === 'config') return '';
+export function renderDocFile(projectRoot: string, file: NamedDocFile, kind: string, room: number, store?: DocStore): string {
+  // A config file is never opened to answer: its lines hold values. Its
+  // outline comes from the stored key paths.
+  if (kind === 'config') return store ? renderConfigOutline(store, file, room) : '';
   let text: string;
   try {
     // Never through a link that leaves the project (#527).
@@ -233,4 +269,23 @@ export function renderDocFile(projectRoot: string, file: NamedDocFile, kind: str
     out.push('', 'File continues at line ' + ln + '; ask codegraph_explore for "' + file.path + ':' + ln + '-' + Math.min(last, ln + body.length - 1) + '" to see more.');
   }
   return out.join('\n');
+}
+
+/** A config file as its key outline, from the doc index alone: `line\tsection: key paths`. */
+function renderConfigOutline(store: DocStore, file: NamedDocFile, room: number): string {
+  const first = file.start ?? 1;
+  const last = file.end ?? Number.MAX_SAFE_INTEGER;
+  const head = ['**`' + file.path + '`** (config: key names only)', ''];
+  let used = head.join('\n').length;
+  const body: string[] = [];
+  for (const s of store.sectionsOf(file.path)) {
+    if (s.endLine < first || s.startLine > last) continue;
+    const keys = store.mentionsOf(s.id).filter((k) => k !== s.headingPath);
+    const label = s.headingPath || path.posix.basename(file.path);
+    const line = s.startLine + '\t' + label + (keys.length > 0 ? ': ' + keys.join(', ') : '');
+    if (used + line.length + 1 > room) break;
+    body.push(line);
+    used += line.length + 1;
+  }
+  return body.length === 0 ? '' : [...head, ...body].join('\n');
 }

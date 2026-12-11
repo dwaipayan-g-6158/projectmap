@@ -4782,7 +4782,7 @@ export class ToolHandler {
           }
           return tierCache;
         };
-        named = extractDocFileMentions(args.query, docs);
+        named = extractDocFileMentions(args.query, docs, (p) => cg.getFile(p) !== null);
         entries = findDocEntries(docs, named.strippedQuery, DOCS_MAX_ENTRIES);
       }
     } catch {
@@ -4861,7 +4861,7 @@ export class ToolHandler {
     const kindOf = (p: string) => store.fileByPath(p)?.kind ?? 'text';
     const render = (room: number) => {
       const per = Math.floor(room / named.files.length);
-      return named.files.map((f) => renderDocFile(projectRoot, f, kindOf(f.path), per)).filter(Boolean).join('\n\n');
+      return named.files.map((f) => renderDocFile(projectRoot, f, kindOf(f.path), per, store)).filter(Boolean).join('\n\n');
     };
     if (named.strippedQuery === '') {
       const text = render(tierChars);
@@ -9138,11 +9138,11 @@ export class ToolHandler {
     if (!resolved && process.env.CODEGRAPH_EXPLORE_DOCS !== '0') {
       try {
         const store = cg.getDocStore();
-        const doc = store.available() ? extractDocFileMentions(fileArg, store).files[0] : undefined;
+        const doc = store.available() ? extractDocFileMentions(fileArg, store, (p) => cg.getFile(p) !== null).files[0] : undefined;
         if (doc) {
           const start = doc.start ?? opts.offset;
           const end = doc.end ?? (opts.limit !== undefined && start !== undefined ? start + opts.limit - 1 : undefined);
-          const text = renderDocFile(cg.getProjectRoot(), { path: doc.path, start, end }, store.fileByPath(doc.path)?.kind ?? 'text', 20000);
+          const text = renderDocFile(cg.getProjectRoot(), { path: doc.path, start, end }, store.fileByPath(doc.path)?.kind ?? 'text', 20000, store);
           if (text) return this.textResult(text);
         }
       } catch { /* fall through to the code-file answer */ }
