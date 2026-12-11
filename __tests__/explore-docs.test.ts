@@ -60,6 +60,9 @@ const README = [
   '## Deploy',
   'Ship it.',
   '',
+  '## Commands',
+  '- ' + BT + 'serve' + BT + ', ' + BT + 'daemon' + BT + ', ' + BT + 'status' + BT,
+  '',
 ].join('\n');
 
 beforeAll(async () => {
@@ -88,6 +91,8 @@ beforeAll(async () => {
     filler(1000),
   ].join('\n'));
   fs.writeFileSync(path.join(dir, 'README.md'), README);
+  fs.writeFileSync(path.join(dir, 'docs', 'storage.md'), '# Storage\n\nThe built-in node:sqlite module is the only backend, so there is no native build step.\n');
+  fs.writeFileSync(path.join(dir, 'docs', 'nodes.md'), '# Node backend\n\n' + 'A node backend stores each node; every node backend has a node id and node kind. '.repeat(10) + '\n');
   fs.writeFileSync(path.join(dir, 'docs', 'daemon.md'), '# Why a daemon\n\nWe keep a long-lived daemon so queries stay warm across sessions.\n');
   fs.writeFileSync(path.join(dir, 'CHANGELOG.md'), Array.from({ length: 20 }, (_, i) => '## 1.' + i + '\n- Fixed ' + BT + 'chargeCustomer' + BT + ' again.\n').join('\n'));
   cg = CodeGraph.initSync(dir);
@@ -127,6 +132,18 @@ describe('Docs block', () => {
     expect(res.isError).toBeFalsy();
     expect(docsBlock(out)).toContain('docs/daemon.md:1-');
     expect(docsBlock(out)).toContain('long-lived daemon');
+  });
+
+  it('a question in words ranks the doc about it above a list that names the word', async () => {
+    const docs = docsBlock(await explore('why is there a daemon'));
+    const first = docs.split('\n').find((l) => l.startsWith('- '));
+    expect(first).toContain('docs/daemon.md:1-');
+  });
+
+  it('a question in words ranks the section holding all its words first', async () => {
+    const docs = docsBlock(await explore('why is node:sqlite the only backend'));
+    const first = docs.split('\n').find((l) => l.startsWith('- '));
+    expect(first).toContain('docs/storage.md:1-');
   });
 
   it('never tells the agent to Read', async () => {

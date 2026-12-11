@@ -96,6 +96,13 @@ describe('DocStore', () => {
     expect(s.searchSections(['daemon'], 5, notLog).map((r) => r.filePath)).toEqual(['README.md']);
   });
 
+  it('ranks sections holding every word above those repeating one', () => {
+    const s = new DocStore(db.getDb());
+    s.replaceFile(file('a.md'), [sec('Noise', 1, 2)], ['node backend node backend node node node backend node']);
+    s.replaceFile(file('b.md'), [sec('Storage', 1, 2)], ['node:sqlite is the only backend']);
+    expect(s.searchSections(['node', 'sqlite', 'backend'], 5).map((r) => r.filePath)).toEqual(['b.md', 'a.md']);
+  });
+
   it('handles many names in one lookup', () => {
     const s = new DocStore(db.getDb());
     s.replaceFile(file('a.md'), [sec('A', 1, 2, ['n1499'])], ['x']);

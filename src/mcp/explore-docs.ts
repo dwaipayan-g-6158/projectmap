@@ -65,10 +65,15 @@ export function docLookup(query: string): { tokens: string[]; tails: string[]; w
   return { tokens: [...tokens], tails: [...tails], words: [...words] };
 }
 
-/** Sections that mention the query's names, else that match its words; never a changelog or licence. */
+/**
+ * Sections that mention the query's names, else that match its words; never a
+ * changelog or licence. A question in words has no names: a list that writes
+ * one of its words in backticks is not what it asks about, so it goes
+ * straight to the word search, which weights headings up.
+ */
 export function findDocEntries(store: DocStore, query: string, limit: number): DocSectionRow[] {
   const { tokens, tails, words } = docLookup(query);
-  let rows = store.sectionsMentioning(tokens, tails, limit * 4, isReferenceDoc);
+  let rows = isProseQuery(query) ? [] : store.sectionsMentioning(tokens, tails, limit * 4, isReferenceDoc);
   if (rows.length === 0) rows = store.searchSections(words, limit * 4, isReferenceDoc);
   const perFile = new Map<string, number>();
   const out: DocSectionRow[] = [];

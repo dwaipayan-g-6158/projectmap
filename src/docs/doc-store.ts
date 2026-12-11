@@ -129,15 +129,22 @@ export class DocStore {
     const terms = new Set<string>();
     for (const w of words) for (const m of w.matchAll(FTS_WORD)) terms.add(m[0].toLowerCase());
     if (terms.size === 0) return [];
-    const match = [...terms].map((t) => `"${t}"`).join(' OR ');
+    const quoted = [...terms].map((t) => `"${t}"`);
     try {
       // Read past excluded files: a changelog can hold every top hit.
       const stmt = this.db.prepare(`SELECT ${SECTION_COLUMNS} FROM doc_sections_fts f JOIN doc_sections s ON s.id = f.rowid JOIN doc_files d ON d.path = s.file_path WHERE doc_sections_fts MATCH ? ORDER BY bm25(doc_sections_fts, 5.0, 1.0)`);
       const out: DocSectionRow[] = [];
-      for (const row of stmt.iterate(match) as Iterable<DocSectionRow>) {
-        if (exclude?.(row.filePath)) continue;
-        out.push(row);
-        if (out.length >= limit) break;
+      const seen = new Set<number>();
+      // Sections holding every word first, then any word: a section that
+      // repeats one common word must not outrank the one about all of them.
+      const passes = quoted.length > 1 ? [quoted.join(' AND '), quoted.join(' OR ')] : [quoted.join(' OR ')];
+      for (const match of passes) {
+        for (const row of stmt.iterate(match) as Iterable<DocSectionRow>) {
+          if (seen.has(row.id) || exclude?.(row.filePath)) continue;
+          seen.add(row.id);
+          out.push(row);
+          if (out.length >= limit) return out;
+        }
       }
       return out;
     } catch {
