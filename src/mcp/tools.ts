@@ -169,6 +169,7 @@ import { PathRefusalError } from '../errors';
 import { fileDrift } from '../graph/file-drift';
 import { widenPartsToDocComments } from './doc-comment-span';
 import { DOCS_LEAN_MAX_ENTRIES, DOCS_MAX_ENTRIES, docsCap, extractDocFileMentions, findDocEntries, isProseQuery, renderDocFile, renderDocsBlock, type NamedDocFile } from './explore-docs';
+import { buildStructureSection, isStructureQuery } from './explore-structure';
 import type { DocSectionRow, DocStore } from '../docs/doc-store';
 import { resolve as resolvePath, relative as relativePath, dirname } from 'path';
 
@@ -4751,6 +4752,12 @@ export class ToolHandler {
    * index without the doc tables, or no matching section: the answer as before.
    */
   private async exploreWithDocs(args: Record<string, unknown>): Promise<ToolResult> {
+    if (typeof args.query === 'string' && process.env.CODEGRAPH_EXPLORE_STRUCTURE !== '0' && isStructureQuery(args.query)) {
+      try {
+        const answered = await this.exploreWithStructure(args, args.query);
+        if (answered) return answered;
+      } catch { /* answer as before */ }
+    }
     if (process.env.CODEGRAPH_EXPLORE_DOCS === '0' || typeof args.query !== 'string') return this.handleExplore(args);
     let entries: DocSectionRow[] = [];
     let projectRoot = '';
@@ -4793,6 +4800,45 @@ export class ToolHandler {
     } catch {
       return result;
     }
+  }
+
+  /**
+   * A question about how the project is laid out ("architecture overview"):
+   * the Project structure section first, then the answer as handleExplore
+   * builds it, held to the budget less the section, so the total stays inside
+   * the tier. Such a query names no symbol, so the code it gives up is word
+   * matches, never a named definition. The Docs block, if any, then takes the
+   * headroom left under the hard ceiling, measured on the whole text. Null
+   * when the project has no structure worth a section: answer as before.
+   */
+  private async exploreWithStructure(args: Record<string, unknown>, query: string): Promise<ToolResult | null> {
+    const cg = this.getCodeGraph(args.projectPath as string | undefined);
+    const projectRoot = cg.getProjectRoot();
+    const stats = cg.getStats();
+    const docs = cg.getDocStore();
+    const store = docs.available() ? docs : null;
+    const section = buildStructureSection(cg, projectRoot, store, stats);
+    if (!section) return null;
+    const tier = cappedExploreBudget(getExploreOutputBudget(stats.fileCount), process.env.CODEGRAPH_EXPLORE_MAX_CHARS).maxOutputChars;
+    let result = await this.handleExplore(args, true, { heldToChars: tier - section.length - 2, stats });
+    const first = result.content?.[0];
+    if (result.isError || !first || typeof first.text !== 'string') return result;
+    const text = first.text;
+    const nl = text.indexOf('\n');
+    const next = text.startsWith('**Exploration:') && nl >= 0
+      ? text.slice(0, nl) + '\n\n' + section + text.slice(nl)
+      : section + '\n\n' + text;
+    const emission = result[EXPLORE_EMISSION_KEY];
+    const out: ToolResult = { ...result, content: [{ ...first, text: next }, ...(result.content ?? []).slice(1)] };
+    if (emission) out[EXPLORE_EMISSION_KEY] = { ...emission, responseBytes: next.length };
+    result = out;
+    if (store && process.env.CODEGRAPH_EXPLORE_DOCS !== '0') {
+      try {
+        const entries = findDocEntries(store, query, DOCS_MAX_ENTRIES);
+        if (entries.length > 0) result = this.withDocsBlock(result, entries, projectRoot, () => tier, true);
+      } catch { /* keep the answer */ }
+    }
+    return result;
   }
 
   /**
@@ -4872,7 +4918,11 @@ export class ToolHandler {
     return out;
   }
 
-  private async handleExplore(args: Record<string, unknown>, namedSizing = true): Promise<ToolResult> {
+  private async handleExplore(
+    args: Record<string, unknown>,
+    namedSizing = true,
+    held?: { heldToChars: number; stats: ReturnType<CodeGraph['getStats']> },
+  ): Promise<ToolResult> {
     const rawQuery = this.validateString(args.query, 'query');
     if (typeof rawQuery !== 'string') return rawQuery;
     // One normalization point so the flow-builder, relevance search, and
@@ -4889,7 +4939,7 @@ export class ToolHandler {
     let indexedFileCount = -1;
     let indexedNodeCount = -1;
     try {
-      const stats = cg.getStats();
+      const stats = held?.stats ?? cg.getStats();
       indexedFileCount = stats.fileCount;
       indexedNodeCount = stats.nodeCount;
       budget = getExploreOutputBudget(indexedFileCount);
@@ -4897,6 +4947,11 @@ export class ToolHandler {
       budget = getExploreOutputBudget(Infinity);
     }
     budget = cappedExploreBudget(budget, process.env.CODEGRAPH_EXPLORE_MAX_CHARS);
+    // A structure query's code gives up the room its Project structure section takes.
+    if (held) {
+      const chars = Math.max(MIN_EXPLORE_CAP_CHARS, held.heldToChars);
+      if (chars < budget.maxOutputChars) budget = heldTo(budget, chars);
+    }
     let maxFiles = clamp((args.maxFiles as number) || budget.defaultMaxFiles, 1, 20);
 
     // File paths named in the query become PINNED files: guaranteed admission,
