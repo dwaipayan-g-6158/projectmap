@@ -1,0 +1,162 @@
+/**
+ * One summarize run: a call per changed file, then per directory above it,
+ * deepest first. Each summary is stored the moment it arrives, so an
+ * interrupted run loses nothing it paid for. Never loaded by index, sync, the
+ * watcher, the daemon or MCP.
+ */
+import { createHash } from 'crypto';
+import * as path from 'path';
+import type { SummaryStore, SummaryRow } from './summary-store';
+import type { SummaryInput } from './select';
+
+export interface SummaryClient {
+  summarize(req: { system: string; user: string }): Promise<{ text: string | null; stopReason: string; inputTokens: number; outputTokens: number }>;
+}
+export interface SummarizeOptions { model: string; dryRun: boolean; force: boolean; concurrency: number }
+export interface SummarizeReport {
+  planned: { files: number; dirs: number; estInputTokens: number; estOutputTokens: number };
+  written: number;
+  unchanged: number;
+  failed: Array<{ target: string; stopReason: string }>;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export const SUMMARY_SYSTEM_PROMPT =
+  'You describe one part of a software project for a developer who is new to it. ' +
+  'In at most three sentences, say what the given file or directory is for and why it exists in the project. ' +
+  'Use only the text you are given; if it does not say, describe only what it shows. ' +
+  'Write plain prose: no markdown, no lists, no headings, no code.';
+
+const EST_OUTPUT_PER_ITEM = 150;
+const EST_PROMPT_OVERHEAD = 100;
+const EST_PER_CHILD = 100;
+const MAX_SUMMARY_CHARS = 400;
+
+/** The directory a path sits in; '.' is the project root. */
+export function parentDir(p: string): string {
+  const d = path.posix.dirname(p);
+  return d === '' ? '.' : d;
+}
+
+const depth = (d: string) => (d === '.' ? 0 : d.split('/').length);
+
+/** A directory's hash: a sha1 of its children's sorted `name:hash` lines. */
+export function dirSourceHash(children: Array<{ name: string; hash: string }>): string {
+  const lines = children.map((c) => c.name + ':' + c.hash).sort();
+  return createHash('sha1').update(lines.join('\n')).digest('hex');
+}
+
+/** Untrusted model output as one plain line, capped. */
+export function sanitizeSummary(text: string): string {
+  let s = text
+    .replace(/```[\w-]*/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[`*]/g, '')
+    .replace(/[#>]/g, ' ')
+    .replace(/(^|\s)_+([^_\s][^_]*?)_+(?=\s|$|[.,;:!?])/g, '$1$2')
+    .replace(/(^|\n)\s*(?:[-+]|\d+[.)])\s+/g, '$1')
+    .replace(/[\u0000-\u001f\u007f\s]+/g, ' ')
+    .trim();
+  if (s.length > MAX_SUMMARY_CHARS) {
+    const cut = s.slice(0, MAX_SUMMARY_CHARS - 1);
+    const space = cut.lastIndexOf(' ');
+    s = (space > MAX_SUMMARY_CHARS / 2 ? cut.slice(0, space) : cut).trimEnd() + '…';
+  }
+  return s;
+}
+
+/** Every directory a set of files sits in, the root included, deepest first. */
+function directoriesOf(paths: string[]): string[] {
+  const out = new Set<string>();
+  for (const p of paths) {
+    for (let d = parentDir(p); ; d = parentDir(d)) {
+      out.add(d);
+      if (d === '.') break;
+    }
+  }
+  return [...out].sort((a, b) => depth(b) - depth(a) || a.localeCompare(b));
+}
+
+/** The children (files, then directories) whose rows a directory is built from. */
+function childRows(dir: string, store: SummaryStore, files: Set<string>, dirs: Set<string>): SummaryRow[] {
+  return store.all().filter((r) => r.target !== '.' && parentDir(r.target) === dir && (r.kind === 'file' ? files.has(r.target) : dirs.has(r.target)));
+}
+
+const nameOf = (r: SummaryRow) => path.posix.basename(r.target) + (r.kind === 'dir' ? '/' : '');
+
+export async function runSummaries(
+  inputs: SummaryInput[], skippedNames: string[], store: SummaryStore, client: SummaryClient | null, opts: SummarizeOptions,
+): Promise<SummarizeReport> {
+  const report: SummarizeReport = { planned: { files: 0, dirs: 0, estInputTokens: 0, estOutputTokens: 0 }, written: 0, unchanged: 0, failed: [], inputTokens: 0, outputTokens: 0 };
+  const fileSet = new Set(inputs.map((i) => i.path));
+  const dirList = directoriesOf([...fileSet]);
+  const dirSet = new Set(dirList);
+
+  const plannedFiles = inputs.filter((i) => opts.force || store.get(i.path, 'file')?.sourceHash !== i.sourceHash);
+  report.unchanged += inputs.length - plannedFiles.length;
+  report.planned.files = plannedFiles.length;
+  for (const f of plannedFiles) report.planned.estInputTokens += f.estTokens + EST_PROMPT_OVERHEAD;
+
+  // A directory is planned (for the estimate) when it has no summary, or a file under it changed.
+  const changedUnder = (d: string) => plannedFiles.some((f) => d === '.' || f.path.startsWith(d + '/'));
+  for (const d of dirList) {
+    if (opts.force || !store.get(d, 'dir') || changedUnder(d)) {
+      report.planned.dirs++;
+      const kids = [...fileSet].filter((p) => parentDir(p) === d).length + dirList.filter((x) => x !== '.' && x !== d && parentDir(x) === d).length;
+      report.planned.estInputTokens += EST_PROMPT_OVERHEAD + EST_PER_CHILD * kids;
+    }
+  }
+  report.planned.estOutputTokens = EST_OUTPUT_PER_ITEM * (report.planned.files + report.planned.dirs);
+  if (opts.dryRun || !client) return report;
+
+  const ask = async (target: string, kind: SummaryRow['kind'], sourceHash: string, user: string) => {
+    const res = await client.summarize({ system: SUMMARY_SYSTEM_PROMPT, user });
+    report.inputTokens += res.inputTokens;
+    report.outputTokens += res.outputTokens;
+    const text = res.stopReason === 'end_turn' && res.text ? sanitizeSummary(res.text) : '';
+    if (!text) { report.failed.push({ target, stopReason: res.stopReason }); return; }
+    store.put({ target, kind, text, sourceHash, model: opts.model, createdAt: Date.now() });
+    report.written++;
+  };
+
+  await pool(plannedFiles, opts.concurrency, (f) =>
+    ask(f.path, 'file', f.sourceHash, `Path: ${f.path}\nKind: ${f.sourceKind}${f.sourceKind === 'config' ? ' (key names only)' : ''}\n\n${f.text}`));
+
+  // Deepest first, one level at a time: a directory is built from its children's summaries.
+  for (let level = dirList.length ? depth(dirList[0]!) : -1; level >= 0; level--) {
+    const todo: Array<{ d: string; hash: string; user: string }> = [];
+    for (const d of dirList.filter((x) => depth(x) === level)) {
+      const kids = childRows(d, store, fileSet, dirSet);
+      if (!kids.length) continue;
+      const hash = dirSourceHash(kids.map((r) => ({ name: nameOf(r), hash: r.sourceHash })));
+      if (!opts.force && store.get(d, 'dir')?.sourceHash === hash) { report.unchanged++; continue; }
+      const skippedHere = skippedNames.filter((p) => parentDir(p) === d).map((p) => path.posix.basename(p));
+      const user = [
+        `Directory: ${d}`,
+        ...kids.map((r) => `- ${nameOf(r)}: ${r.text}`),
+        ...(skippedHere.length ? [`Also here, not summarized: ${skippedHere.join(', ')}`] : []),
+      ].join('\n');
+      todo.push({ d, hash, user });
+    }
+    await pool(todo, opts.concurrency, (t) => ask(t.d, 'dir', t.hash, t.user));
+  }
+
+  store.deleteExcept('file', fileSet);
+  store.deleteExcept('dir', dirSet);
+  return report;
+}
+
+/** Run `work` over `items`, `n` at a time; the first error stops new work and is rethrown once the rest settle. */
+async function pool<T>(items: T[], n: number, work: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  let failure: unknown = null;
+  const worker = async () => {
+    while (failure === null && next < items.length) {
+      const item = items[next++]!;
+      try { await work(item); } catch (err) { failure ??= err; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(n, items.length)) }, worker));
+  if (failure !== null) throw failure;
+}
