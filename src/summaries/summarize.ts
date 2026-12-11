@@ -26,7 +26,7 @@ export interface SummarizeReport {
 
 export const SUMMARY_SYSTEM_PROMPT =
   'You describe one part of a software project for a developer who is new to it. ' +
-  'In at most three sentences, say what the given file or directory is for and why it exists in the project. ' +
+  'In at most two short sentences, under 300 characters in all, say what the given file or directory is for and why it exists in the project. ' +
   'Use only the text you are given; if it does not say, describe only what it shows. ' +
   'Write plain prose: no markdown, no lists, no headings, no code.';
 

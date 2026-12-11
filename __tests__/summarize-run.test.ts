@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { SummaryStore } from '../src/summaries/summary-store';
-import { runSummaries, sanitizeSummary, dirSourceHash, type SummaryClient, type SummarizeOptions } from '../src/summaries/summarize';
+import { runSummaries, sanitizeSummary, dirSourceHash, SUMMARY_SYSTEM_PROMPT, type SummaryClient, type SummarizeOptions } from '../src/summaries/summarize';
 import type { SummaryInput } from '../src/summaries/select';
 
 const dirs: string[] = [];
@@ -46,6 +46,11 @@ function fake(opts: { stop?: (user: string) => string; throwAfter?: number } = {
 const OPTS: SummarizeOptions = { model: 'claude-haiku-5-5', dryRun: false, force: false, concurrency: 1 };
 
 describe('runSummaries', () => {
+  it('asks for summaries short enough to fit the stored cap whole', () => {
+    expect(SUMMARY_SYSTEM_PROMPT).toMatch(/at most two short sentences/);
+    expect(SUMMARY_SYSTEM_PROMPT).toMatch(/under 300 characters/);
+  });
+
   it('tells the model an outline is an outline', async () => {
     const s = store();
     const { client, calls } = fake();
