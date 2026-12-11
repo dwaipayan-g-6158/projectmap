@@ -559,6 +559,7 @@ codegraph impact <symbol>         # Analyze what code is affected by changing a 
 codegraph implementations <symbol> # List the types that implement or extend a type (--depth, --json)
 codegraph affected [files...]     # Find test files affected by changes (see below)
 codegraph cycles [path]           # List circular imports between files (--json); exits 1 when there are any
+codegraph summarize [path]        # Optional AI summaries of files and folders (CODEGRAPH_SUMMARIES=1; --dry-run shows what is sent and the est. cost)
 codegraph daemon                  # Manage background daemons — pick one to stop (alias: daemons)
 codegraph telemetry [on|off]      # Show or change anonymous usage telemetry
 codegraph upgrade [version]       # Update to the latest release (--check, --force)
