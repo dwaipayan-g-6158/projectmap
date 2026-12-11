@@ -40,11 +40,32 @@ const STRUCTURE_PHRASES = [
   'what does this project do', 'project do',
 ];
 
-/** True for a question in words about how the project is laid out. */
+/**
+ * True for a question in words about how the project is laid out, before the
+ * index is consulted. `isStructureQueryIn` adds the index's verdict.
+ */
 export function isStructureQuery(query: string): boolean {
   if (!isProseQuery(query)) return false;
   const text = ` ${query.toLowerCase().replace(/[^\p{L}\p{N}\s-]+/gu, ' ').replace(/\s+/g, ' ').trim()} `;
   return STRUCTURE_PHRASES.some((phrase) => text.includes(` ${phrase} `));
+}
+
+/** A word with a capital, a digit, `_` or `$`: how explore tells a name from a word. */
+const WRITTEN_AS_CODE = /[\p{Lu}\p{N}_$]/u;
+
+/**
+ * A structure question that names nothing the index defines. A capitalised
+ * word is plain English to `isProseQuery` (`Router`, `Engine`), but when the
+ * index defines it the query asks about that code — an anchored query, which
+ * must be answered exactly as before. "Where do I start" still qualifies: no
+ * symbol is named `Where`.
+ */
+export function isStructureQueryIn(cg: Pick<CodeGraph, 'getNodesByName'>, query: string): boolean {
+  if (!isStructureQuery(query)) return false;
+  for (const m of query.matchAll(/[\p{L}\p{N}_$]+/gu)) {
+    if (WRITTEN_AS_CODE.test(m[0]) && cg.getNodesByName(m[0]).length > 0) return false;
+  }
+  return true;
 }
 
 const CACHE_LIMIT = 8;
@@ -106,7 +127,7 @@ function render(cg: CodeGraph, projectRoot: string, docs: DocStore | null, route
     lines.push(`Depends on: ${links.map((l) => `${labelOf.get(l.source)} → ${labelOf.get(l.target)}`).join(', ')}`);
   }
 
-  const entry = rankEntryFiles(cg, MAX_ENTRY_FILES, (rel, maxBytes) => readContained(projectRoot, rel, maxBytes));
+  const entry = rankEntryFiles(cg, MAX_ENTRY_FILES, (rel, maxBytes) => readContainedText(projectRoot, rel, maxBytes));
   const starts = entry.items.map((i) => `\`${normalizePath(i.node.filePath)}\``);
   if (starts.length > 0 || routes > 0) {
     const routeNote = routes > 0 ? `${starts.length > 0 ? '; ' : ''}${routes} route${routes === 1 ? '' : 's'}` : '';
@@ -173,19 +194,18 @@ function roleOf(docs: DocStore | null, dir: string): string | null {
   return null;
 }
 
-/** Read an indexed file inside the project, at most `maxBytes`; never through a link out (#527). */
-function readContained(projectRoot: string, rel: string, maxBytes: number): string | null {
+/**
+ * An indexed file's text, or null when it is outside the project (never
+ * through a link out, #527), not a file, or over `maxBytes` — the viewer's rule
+ * (`readIndexedFileText`), so both surfaces rank entry files alike.
+ */
+export function readContainedText(projectRoot: string, rel: string, maxBytes: number): string | null {
   const full = validatePathWithinRoot(projectRoot, rel);
   if (!full) return null;
   try {
-    const fd = fs.openSync(full, 'r');
-    try {
-      const buf = Buffer.alloc(maxBytes);
-      const n = fs.readSync(fd, buf, 0, maxBytes, 0);
-      return buf.subarray(0, n).toString('utf-8');
-    } finally {
-      fs.closeSync(fd);
-    }
+    const stats = fs.statSync(full);
+    if (!stats.isFile() || stats.size > maxBytes) return null;
+    return fs.readFileSync(full, 'utf-8');
   } catch {
     return null;
   }

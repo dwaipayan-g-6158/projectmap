@@ -44,6 +44,8 @@ function layered(perDir: number): Record<string, string> {
       files[`src/${d}/f${i}.ts`] = `${below}/** The ${d} layer, part ${i}: architecture overview notes. */\nexport function ${d}Step${i}(): number {\n  ${call}\n  return ${i};\n}\n`;
     }
   }
+  files['src/core/router.ts'] = 'export class Router { route(): number { return 1; } }\n';
+  files['src/core/engine.ts'] = "import { Router } from './router';\nexport class Engine { run(): number { return new Router().route(); } }\n";
   files['src/parseConfig.ts'] = 'export function parseConfig(): number { return 1; }\n';
   files['src/loadEnv.ts'] = "import { parseConfig } from './parseConfig';\nexport function loadEnv(): number { return parseConfig(); }\n";
   files['src/main.ts'] = "import { apiStep0 } from './api/f0';\napiStep0();\napiStep0();\n";
@@ -83,6 +85,10 @@ describe('a structure query on a small project', () => {
     expect(out).not.toMatch(/use Read/i);
   });
 
+  it('answers a question that starts with a capital, such as Where do I start', async () => {
+    expect(await explore(cg, 'Where do I start')).toContain('**Project structure**');
+  });
+
   it('is off with CODEGRAPH_EXPLORE_STRUCTURE=0', async () => {
     expect(await explore(cg, 'architecture overview', OFF)).not.toContain('**Project structure**');
   });
@@ -94,6 +100,9 @@ describe('a structure query on a small project', () => {
     'README.md',
     'why is there a daemon',
     'how does the core layer work',
+    'Router Engine architecture',
+    'overview of Engine',
+    'Engine overview',
   ])('answers %s exactly as with the switch off', async (query) => {
     const off = await explore(cg, query, OFF);
     const on = await explore(cg, query);

@@ -169,7 +169,7 @@ import { PathRefusalError } from '../errors';
 import { fileDrift } from '../graph/file-drift';
 import { widenPartsToDocComments } from './doc-comment-span';
 import { DOCS_LEAN_MAX_ENTRIES, DOCS_MAX_ENTRIES, docsCap, extractDocFileMentions, findDocEntries, isProseQuery, renderDocFile, renderDocsBlock, type NamedDocFile } from './explore-docs';
-import { buildStructureSection, isStructureQuery } from './explore-structure';
+import { buildStructureSection, isStructureQuery, isStructureQueryIn } from './explore-structure';
 import type { DocSectionRow, DocStore } from '../docs/doc-store';
 import { resolve as resolvePath, relative as relativePath, dirname } from 'path';
 
@@ -4813,6 +4813,7 @@ export class ToolHandler {
    */
   private async exploreWithStructure(args: Record<string, unknown>, query: string): Promise<ToolResult | null> {
     const cg = this.getCodeGraph(args.projectPath as string | undefined);
+    if (!isStructureQueryIn(cg, query)) return null;
     const projectRoot = cg.getProjectRoot();
     const stats = cg.getStats();
     const docs = cg.getDocStore();

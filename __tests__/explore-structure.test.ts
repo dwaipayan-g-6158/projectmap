@@ -11,6 +11,7 @@ import {
   STRUCTURE_MAX_CHARS,
   buildStructureSection,
   isStructureQuery,
+  readContainedText,
   resetStructureCache,
 } from '../src/mcp/explore-structure';
 
@@ -116,5 +117,18 @@ describe('buildStructureSection edge cases', () => {
     const text = section(cg)!;
     expect(text).toContain('`src/api/`');
     expect(text).not.toContain('HTTP handlers');
+  });
+});
+
+describe('readContainedText', () => {
+  it('reads a file under the limit and refuses one over it, as the viewer does', () => {
+    const dir = project({ 'small.swift': 'let a = 1\n', 'big.swift': 'x'.repeat(4096) });
+    try {
+      expect(readContainedText(dir, 'small.swift', 1024)).toBe('let a = 1\n');
+      expect(readContainedText(dir, 'big.swift', 1024)).toBeNull();
+      expect(readContainedText(dir, 'missing.swift', 1024)).toBeNull();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
