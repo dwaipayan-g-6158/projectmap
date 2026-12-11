@@ -18,20 +18,20 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 /** Writes `files` into a fresh temp dir and indexes it. */
-async function indexProject(prefix: string, files: Record<string, string>): Promise<{ root: string; cg: CodeGraph }> {
+async function indexProject(prefix: string, files: Record<string, string>): Promise<{ root: string; cg: ProjectMap }> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  return { root, cg: await CodeGraph.init(root, { index: true }) };
+  return { root, cg: await ProjectMap.init(root, { index: true }) };
 }
 
 /** What `name`, written in `file`, links to, as `file@line` of each target, sorted. */
-const targetsOf = (cg: CodeGraph, file: string, name: string, kinds: string[]): string[] => {
+const targetsOf = (cg: ProjectMap, file: string, name: string, kinds: string[]): string[] => {
   const out: string[] = [];
   for (const node of cg.getNodesInFile(file)) {
     for (const edge of cg.getOutgoingEdges(node.id)) {
@@ -45,7 +45,7 @@ const targetsOf = (cg: CodeGraph, file: string, name: string, kinds: string[]): 
 
 describe('a private Rust item outside its module', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     ({ root, cg } = await indexProject('cg-rust-private-', {
@@ -106,7 +106,7 @@ describe('a private Rust item outside its module', () => {
 
 describe('a name a Rust `use` binds, across a workspace', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     ({ root, cg } = await indexProject('cg-rust-use-crate-', {

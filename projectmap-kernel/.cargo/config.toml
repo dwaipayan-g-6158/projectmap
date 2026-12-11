@@ -9,7 +9,7 @@
 # unsigned by their ABI. MSVC's `char` is signed and it takes no such flag, so
 # no Windows target is listed.
 #
-# Cargo reads this file when it runs from codegraph-kernel/ or below, as
+# Cargo reads this file when it runs from projectmap-kernel/ or below, as
 # scripts/build-kernel.sh and a plain `cargo build` / `cargo test` there do. A
 # variable already set in the environment is left as it is. Wherever the flag
 # does not arrive and `char` would be unsigned, build.rs stops the build and

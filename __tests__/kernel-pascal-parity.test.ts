@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm Pascal / Delphi extraction parity (kernel port milestone 1).
  *
- * Asserts the native walker (codegraph-kernel/src/pascal.rs) produces the
+ * Asserts the native walker (projectmap-kernel/src/pascal.rs) produces the
  * SAME ExtractionResult as the wasm TreeSitterExtractor: nodes, edges and
  * unresolved refs compared as full objects IN EMISSION ORDER (a different
  * order changes DB rowids, and resolution iterates refs in rowid order).
@@ -35,7 +35,7 @@
  *
  * The full-repo sweep lives in scripts/kernel-parity.mjs; this suite keeps the
  * invariant alive in `npm test`. Skips when no kernel binary is staged;
- * CODEGRAPH_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
+ * PROJECTMAP_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
@@ -50,10 +50,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -68,7 +68,7 @@ function ordered(result: ExtractionResult): { nodes: string[]; edges: string[]; 
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 const fixture = (name: string): string => fs.readFileSync(path.join(FIXTURE_DIR, name), 'utf8');
@@ -94,14 +94,14 @@ describe.skipIf(!kernelBuilt)('kernel Pascal extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'pascal');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'pascal');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = ordered(viaKernel!);
     const w = ordered(viaWasm);
@@ -232,8 +232,8 @@ describe.skipIf(!kernelBuilt)('kernel Pascal extraction parity', () => {
   });
 
   it('a Delphi form never reaches the Pascal walker: the kernel reads it as a form, on either entry point', () => {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const form = 'object Form1: TForm1\n  Caption = \'x\'\n  object Button1: TButton\n    OnClick = Button1Click\n  end\nend\n';
     const kernel = getKernel()!;
     const extractFile = kernel.extractFile;
@@ -252,16 +252,16 @@ describe.skipIf(!kernelBuilt)('kernel Pascal extraction parity', () => {
     }
     try {
       // The form reader's result, on the raw path and the decoded one, is DfmExtractor's.
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const reference = ordered(extractFromSource('src/Main.dfm', form, 'pascal'));
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
       for (const p of ['src/Main.dfm', 'src/Main.FMX']) {
         const raw = tryKernelExtractRaw(p, form, 'pascal');
         expect(raw, p).not.toBeNull();
         const decoded = decodeExtractBuffers(raw!.buffers as Parameters<typeof decodeExtractBuffers>[0], p, 'pascal');
-        process.env.CODEGRAPH_KERNEL = '0';
+        process.env.PROJECTMAP_KERNEL = '0';
         expect(ordered(decoded), p).toEqual(ordered(extractFromSource(p, form, 'pascal')));
-        delete process.env.CODEGRAPH_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL;
       }
       expect(ordered(tryKernelExtract('src/Main.dfm', form, 'pascal')!)).toEqual(reference);
       // extractFromSource asks the kernel's form reader first.
@@ -279,8 +279,8 @@ describe.skipIf(!kernelBuilt)('kernel Pascal extraction parity', () => {
   });
 
   it('a Delphi form never reaches the kernel when the binary reads no forms, on either entry point', () => {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const form = 'object Form1: TForm1\n  Caption = \'x\'\n  object Button1: TButton\n    OnClick = Button1Click\n  end\nend\n';
     const mod = getKernel()! as unknown as { contractInfo: () => Record<string, unknown> };
     const original = mod.contractInfo;
@@ -364,7 +364,7 @@ describe.skipIf(!kernelBuilt)('kernel Pascal extraction parity', () => {
     expect(imports[300].signature).toMatch(/^uses\s+Unit0,[\s\S]*\bLast\b/);
     assertParity('src/U.pas', crlf(clause(300)), 300);
 
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     expect(() => getKernel()!.extractFile('src/U.pas', clause(20_000), 'pascal')).toThrow(/defer:/);
   });
 
@@ -384,7 +384,7 @@ describe.skipIf(!kernelBuilt)('kernel Pascal extraction parity', () => {
     for (const [shape, source] of Object.entries(shapes(`T${'a'.repeat(100)}`, 300))) {
       assertParity(`src/${shape}.pas`, source, 3);
     }
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     for (const [shape, source] of Object.entries(shapes(`T${'a'.repeat(10_000)}`, 10_000))) {
       expect(() => getKernel()!.extractFile(`src/${shape}.pas`, source, 'pascal'), shape).toThrow(/defer:/);
     }
@@ -393,9 +393,9 @@ describe.skipIf(!kernelBuilt)('kernel Pascal extraction parity', () => {
   // The routing decision (2026-12-02): Pascal is routed by default, the native
   // engine being the default and not the TypeScript one (kernel/index.ts).
   // With no variable set the file goes to the kernel and the result is the
-  // reference's; CODEGRAPH_KERNEL=0 still sends it to the reference, even with
-  // CODEGRAPH_KERNEL_LANGS=all; routing it by name is the same as the default.
-  it('is routed by default: the default route gives the reference result, and CODEGRAPH_KERNEL=0 is the reference', () => {
+  // reference's; PROJECTMAP_KERNEL=0 still sends it to the reference, even with
+  // PROJECTMAP_KERNEL_LANGS=all; routing it by name is the same as the default.
+  it('is routed by default: the default route gives the reference result, and PROJECTMAP_KERNEL=0 is the reference', () => {
     const kernel = getKernel();
     expect(kernel).not.toBeNull();
     const calls: string[] = [];
@@ -420,20 +420,20 @@ describe.skipIf(!kernelBuilt)('kernel Pascal extraction parity', () => {
       const broken = 'unit B;\ninterface\nuses X in \'x.pas\';\nimplementation\nprocedure P;\nbegin\n  Q(1);\nend;\nend.\n';
       for (const [name, source] of [['Torture.pas', fixture('Torture.pas')], ['broken.pas', broken]] as const) {
         // The kill switch: the reference path, and the kernel is never called.
-        process.env.CODEGRAPH_KERNEL = '0';
-        delete process.env.CODEGRAPH_KERNEL_LANGS;
+        process.env.PROJECTMAP_KERNEL = '0';
+        delete process.env.PROJECTMAP_KERNEL_LANGS;
         calls.length = 0;
         const reference = ordered(extractFromSource(`src/${name}`, source, 'pascal'));
         expect(reference.nodes.length).toBeGreaterThanOrEqual(name === 'broken.pas' ? 4 : 60);
         // ... with every language named as well.
-        process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+        process.env.PROJECTMAP_KERNEL_LANGS = 'all';
         expect(kernelRoutes('pascal')).toBe(false);
         expect(ordered(extractFromSource(`src/${name}`, source, 'pascal'))).toEqual(reference);
-        expect(calls, `${name}: no kernel call with CODEGRAPH_KERNEL=0`).toEqual([]);
+        expect(calls, `${name}: no kernel call with PROJECTMAP_KERNEL=0`).toEqual([]);
 
         // A clean environment: the kernel reads the file, and the result is the reference's.
-        delete process.env.CODEGRAPH_KERNEL;
-        delete process.env.CODEGRAPH_KERNEL_LANGS;
+        delete process.env.PROJECTMAP_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL_LANGS;
         expect(kernelRoutes('pascal')).toBe(true);
         expect(kernelRoutes('typescript')).toBe(true);
         calls.length = 0;
@@ -442,7 +442,7 @@ describe.skipIf(!kernelBuilt)('kernel Pascal extraction parity', () => {
         expect(tryKernelExtractRaw(`src/${name}`, source, 'pascal'), name).not.toBeNull();
 
         // Routed by name: the same.
-        process.env.CODEGRAPH_KERNEL_LANGS = 'pascal';
+        process.env.PROJECTMAP_KERNEL_LANGS = 'pascal';
         calls.length = 0;
         expect(ordered(extractFromSource(`src/${name}`, source, 'pascal')), name).toEqual(reference);
         expect(calls, name).toEqual(['pascal']);
@@ -458,7 +458,7 @@ describe.skipIf(!kernelBuilt)('kernel Pascal extraction parity', () => {
   // (docs/design/kernel-error-trees.md), at parity.
   it('files with parse errors are read by the kernel, at parity', () => {
     const broken = 'unit B;\ninterface\nuses X in \'x.pas\';\nimplementation\nprocedure P;\nbegin\nend;\nend.\n';
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/broken.pas', broken, 'pascal');
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
     assertParity('src/broken.pas', broken, 4);

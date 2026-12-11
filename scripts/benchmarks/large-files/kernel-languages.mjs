@@ -7,7 +7,7 @@
 //
 // Prints one line a case: seconds to index, and the symbols the large file yielded (0 means
 // the file was given up on, or the shape has none to yield). Cases over 2 seconds a megabyte
-// are marked and listed at the end. Set CODEGRAPH_KERNEL=0 to time the wasm extractor.
+// are marked and listed at the end. Set PROJECTMAP_KERNEL=0 to time the wasm extractor.
 // BENCH_WRITE=<folder> writes the files out instead of timing them (for compare-graphs.mjs).
 // BENCH_CASES=<language/shape,…> runs exactly those cases, and BENCH_LIST=1 prints the cases and stops.
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -23,9 +23,9 @@ if (!distArg) {
 }
 const dist = resolve(distArg);
 // The benchmark times the index, not telemetry or a shared daemon.
-Object.assign(process.env, { CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_DAEMON: '1' });
+Object.assign(process.env, { PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_DAEMON: '1' });
 const require = createRequire(import.meta.url);
-const { CodeGraph } = require(join(dist, 'index.js'));
+const { ProjectMap } = require(join(dist, 'index.js'));
 const { MAX_SOURCE_FILE_SIZE_BYTES } = require(join(dist, 'file-limits.js'));
 const bytes = +megabytes * 1024 * 1024;
 
@@ -237,7 +237,7 @@ if (process.env.BENCH_WRITE) {
   const dir = mkdtempSync(join(tmpdir(), 'cg-bench-warm-'));
   mkdirSync(join(dir, 'src'));
   writeFileSync(join(dir, 'src', 'warm.ts'), 'export function warm() { return 1; }\n');
-  (await CodeGraph.init(dir, { index: true })).close();
+  (await ProjectMap.init(dir, { index: true })).close();
   rmSync(dir, { recursive: true, force: true });
 }
 
@@ -253,7 +253,7 @@ for (const language of languages) {
     const source = text();
     writeFileSync(join(dir, 'src', `big.${ext}`), source);
     const started = Date.now();
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     const seconds = (Date.now() - started) / 1000;
     const symbols = cg.getNodesInFile(`src/big.${ext}`).filter((n) => n.kind !== 'file').length;
     cg.close();

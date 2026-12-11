@@ -25,7 +25,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { buildTypeHierarchy } from '../src/graph/type-hierarchy';
 import type { Edge, Node } from '../src/types';
 
@@ -249,7 +249,7 @@ type Closer interface{ io.Closer }
 };
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-go-implements-'));
@@ -257,7 +257,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 }, 120_000);
 
 afterAll(() => {
@@ -376,7 +376,7 @@ describe('Go implicit satisfaction counts embedded methods on both sides', () =>
 
 describe('a sync that edits only the embedded type', () => {
   let dir = '';
-  let graph: CodeGraph | undefined;
+  let graph: ProjectMap | undefined;
 
   afterEach(() => {
     graph?.destroy();
@@ -396,7 +396,7 @@ describe('a sync that edits only the embedded type', () => {
     write('api/api.go', 'package api\n\ntype NamedCloser interface {\n\tClose() error\n\tName() string\n}\n');
     write('base/base.go', base);
     write('wrap/wrap.go', 'package wrap\n\nimport "example.com/app/base"\n\ntype Wrapper struct{ base.Base }\n\nfunc (Wrapper) Name() string { return "" }\n');
-    graph = await CodeGraph.init(dir, { index: true });
+    graph = await ProjectMap.init(dir, { index: true });
     const g = graph;
     const linked = () =>
       g

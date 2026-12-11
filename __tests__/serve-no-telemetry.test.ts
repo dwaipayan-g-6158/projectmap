@@ -1,9 +1,9 @@
 /**
- * `codegraph serve --mcp --no-telemetry` records nothing (#1908).
+ * `projectmap serve --mcp --no-telemetry` records nothing (#1908).
  *
  * Drives the real stdio server (direct mode, a temp HOME holding an opted-in
  * telemetry config, an unreachable endpoint so nothing leaves the machine;
- * switched on by CODEGRAPH_TELEMETRY=1, since the server is built from this
+ * switched on by PROJECTMAP_TELEMETRY=1, since the server is built from this
  * checkout and a development build sends nothing unless told to) and
  * reads the telemetry queue the server leaves behind on exit. The same run
  * without the flag is the control: it must queue the tool call, or the
@@ -14,10 +14,10 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 async function runOneToolCall(
   home: string,
@@ -28,10 +28,10 @@ async function runOneToolCall(
     ...process.env,
     HOME: home,
     USERPROFILE: home,
-    CODEGRAPH_NO_DAEMON: '1',
-    CODEGRAPH_NO_UPDATE_CHECK: '1',
-    CODEGRAPH_TELEMETRY_ENDPOINT: 'http://127.0.0.1:9/',
-    CODEGRAPH_TELEMETRY: '1',
+    PROJECTMAP_NO_DAEMON: '1',
+    PROJECTMAP_NO_UPDATE_CHECK: '1',
+    PROJECTMAP_TELEMETRY_ENDPOINT: 'http://127.0.0.1:9/',
+    PROJECTMAP_TELEMETRY: '1',
   };
   delete env.DO_NOT_TRACK;
   const child = spawn(process.execPath, [...WASM_RUNTIME_FLAGS, BIN, 'serve', '--mcp', '--no-watch', '--path', project, ...extraArgs], {
@@ -49,12 +49,12 @@ async function runOneToolCall(
   const send = (msg: object) => child.stdin.write(JSON.stringify(msg) + '\n');
   send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '0' } } });
   send({ jsonrpc: '2.0', method: 'notifications/initialized' });
-  send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'codegraph_explore', arguments: { query: 'greet' } } });
+  send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'projectmap_explore', arguments: { query: 'greet' } } });
   // A server that rejects the flag exits without answering; don't wait on it.
   await Promise.race([answered, exited]);
   child.stdin.end();
   await exited;
-  const queue = path.join(home, '.codegraph', 'telemetry-queue.jsonl');
+  const queue = path.join(home, '.projectmap', 'telemetry-queue.jsonl');
   return {
     answered: out.includes('"id":2'),
     queue: fs.existsSync(queue) ? fs.readFileSync(queue, 'utf8') : '',
@@ -66,11 +66,11 @@ describe('serve --no-telemetry (#1908)', () => {
   let project: string;
 
   beforeAll(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-no-telemetry-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-no-telemetry-'));
     project = path.join(root, 'project');
     fs.mkdirSync(path.join(project, 'src'), { recursive: true });
     fs.writeFileSync(path.join(project, 'src', 'a.ts'), 'export function greet() { return 1; }\n');
-    const cg = await CodeGraph.init(project, { index: true });
+    const cg = await ProjectMap.init(project, { index: true });
     cg.close();
   });
 
@@ -80,9 +80,9 @@ describe('serve --no-telemetry (#1908)', () => {
 
   function optedInHome(name: string): string {
     const home = path.join(root, name);
-    fs.mkdirSync(path.join(home, '.codegraph'), { recursive: true });
+    fs.mkdirSync(path.join(home, '.projectmap'), { recursive: true });
     fs.writeFileSync(
-      path.join(home, '.codegraph', 'telemetry.json'),
+      path.join(home, '.projectmap', 'telemetry.json'),
       JSON.stringify({
         enabled: true,
         machine_id: 'test-machine',
@@ -97,7 +97,7 @@ describe('serve --no-telemetry (#1908)', () => {
   it('queues the tool call without the flag (control)', async () => {
     const run = await runOneToolCall(optedInHome('home-on'), project, []);
     expect(run.answered).toBe(true);
-    expect(run.queue).toContain('codegraph_explore');
+    expect(run.queue).toContain('projectmap_explore');
   }, 60_000);
 
   it('queues nothing with --no-telemetry', async () => {

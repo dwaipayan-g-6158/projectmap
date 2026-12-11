@@ -49,9 +49,9 @@ describe('Installer — writes land on the file a link points to (link simulated
     fs.writeFileSync(target, '# shared\n');
     reportAsLink(linkPath, { realpath: () => target });
 
-    atomicWriteFileSync(linkPath, '# shared\nwith codegraph\n');
+    atomicWriteFileSync(linkPath, '# shared\nwith projectmap\n');
 
-    expect(fs.readFileSync(target, 'utf-8')).toBe('# shared\nwith codegraph\n');
+    expect(fs.readFileSync(target, 'utf-8')).toBe('# shared\nwith projectmap\n');
     expect(fs.readFileSync(linkPath, 'utf-8')).toBe('stands in for the link');
     expect(fs.readdirSync(path.dirname(target))).toEqual(['AGENTS.md']);
   });

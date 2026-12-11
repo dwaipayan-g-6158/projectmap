@@ -1,5 +1,5 @@
 /**
- * `mcpServers.codegraph` in an agent's JSON config, for the targets whose file
+ * `mcpServers.projectmap` in an agent's JSON config, for the targets whose file
  * has that shape.
  *
  * The file is edited in place with `jsonc-parser`, not rewritten: it keeps its
@@ -10,7 +10,7 @@
  * An entry already in the file is the user's. Agents write into it themselves:
  * a disabled switch, an `alwaysAllow` list, Pi's `exposure`. Users pin a
  * `command` or a `cwd` there. So a re-install or the `install --refresh` that
- * `codegraph upgrade` runs only fills in a key that is missing, and never
+ * `projectmap upgrade` runs only fills in a key that is missing, and never
  * changes one that is set.
  */
 
@@ -22,7 +22,7 @@ import { atomicWriteFileSync, backupUnparseableJson, removeFileUnlessLinked } fr
 type FileResult = WriteResult['files'][number];
 type Edit = (text: string) => string;
 
-const SERVER_PATH = ['mcpServers', 'codegraph'];
+const SERVER_PATH = ['mcpServers', 'projectmap'];
 const noEdit: Edit = (text) => text;
 
 function isObject(value: unknown): value is Record<string, any> {
@@ -59,23 +59,23 @@ export function editJson(
 }
 
 /**
- * Whether `file` defines CodeGraph's server. Read-only and quiet: `detect()`
+ * Whether `file` defines ProjectMap's server. Read-only and quiet: `detect()`
  * runs this for every agent on every install (#1870).
  */
-export function hasCodegraphServer(file: string): boolean {
+export function hasProjectmapServer(file: string): boolean {
   try {
-    return !!parseConfig(fs.readFileSync(file, 'utf-8')).config.mcpServers?.codegraph;
+    return !!parseConfig(fs.readFileSync(file, 'utf-8')).config.mcpServers?.projectmap;
   } catch {
     return false;
   }
 }
 
 /**
- * Add CodeGraph's server to `file`, or the keys of `entry` an existing one is
+ * Add ProjectMap's server to `file`, or the keys of `entry` an existing one is
  * missing. `alsoEdit` runs on the same text, for a target with more to write in
  * this file, so the file is written once and reported once.
  */
-export function upsertCodegraphServer(
+export function upsertProjectmapServer(
   file: string,
   entry: Record<string, unknown>,
   alsoEdit: Edit = noEdit,
@@ -86,14 +86,14 @@ export function upsertCodegraphServer(
   const servers: unknown = config.mcpServers;
   if (servers !== undefined && !isObject(servers)) {
     throw new Error(
-      `${file} sets mcpServers to something other than an object, so CodeGraph can't add its server. ` +
+      `${file} sets mcpServers to something other than an object, so ProjectMap can't add its server. ` +
       'Nothing was changed: make mcpServers an object, then run this again.',
     );
   }
   if (!valid) backupUnparseableJson(file);
 
   let text = valid && before.trim() !== '' ? before : '{\n}\n';
-  const current: unknown = servers?.codegraph;
+  const current: unknown = servers?.projectmap;
   if (isObject(current)) {
     for (const [key, value] of Object.entries(entry)) {
       if (!(key in current)) text = editJson(text, [...SERVER_PATH, key], value);
@@ -109,13 +109,13 @@ export function upsertCodegraphServer(
 }
 
 /**
- * Inverse of `upsertCodegraphServer`: take out CodeGraph's server, its
+ * Inverse of `upsertProjectmapServer`: take out ProjectMap's server, its
  * `mcpServers` wrapper when that held nothing else, and whatever `alsoEdit`
  * takes out. A file with nothing left in it is deleted, so uninstall reverses a
  * from-scratch install. A symbolic link is the user's, so it is kept, with `{}`
  * written through it (#2721).
  */
-export function removeCodegraphServer(file: string, alsoEdit: Edit = noEdit): FileResult {
+export function removeProjectmapServer(file: string, alsoEdit: Edit = noEdit): FileResult {
   if (!fs.existsSync(file)) return { path: file, action: 'not-found' };
   const before = fs.readFileSync(file, 'utf-8');
   const { config, valid } = parseConfig(before);
@@ -123,7 +123,7 @@ export function removeCodegraphServer(file: string, alsoEdit: Edit = noEdit): Fi
 
   let text = before;
   const servers: unknown = config.mcpServers;
-  if (isObject(servers) && 'codegraph' in servers) {
+  if (isObject(servers) && 'projectmap' in servers) {
     text = editJson(text, SERVER_PATH, undefined);
     if (Object.keys(servers).length === 1) text = editJson(text, ['mcpServers'], undefined);
   }

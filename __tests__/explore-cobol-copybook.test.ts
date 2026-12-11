@@ -3,7 +3,7 @@
  *
  * `COPY X` and `EXEC SQL INCLUDE X` are indexed as `import` nodes, and the
  * context builder's default kind filter drops imports (for JavaScript an
- * import statement is noise). So `codegraph_explore "MYCOPYBOOK"` — and the
+ * import statement is noise). So `projectmap_explore "MYCOPYBOOK"` — and the
  * CLI `explore`, which runs the same handler — answered "No relevant code
  * found" while `query`/`node` found the include at once. A copybook name with
  * a digit in it (`CVACT01Y`) fared worse: the text search fell through to its
@@ -17,24 +17,24 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 async function index(files: Record<string, string>): Promise<void> {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cobol-copybook-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cobol-copybook-'));
   for (const [name, source] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     fs.writeFileSync(path.join(dir, name), source);
   }
-  cg = CodeGraph.initSync(dir);
+  cg = ProjectMap.initSync(dir);
   await cg.indexAll();
 }
 
 async function explore(query: string): Promise<string> {
-  const result = await new ToolHandler(cg).execute('codegraph_explore', { query });
+  const result = await new ToolHandler(cg).execute('projectmap_explore', { query });
   expect(result.isError).toBeFalsy();
   return result.content[0]!.text;
 }
@@ -131,7 +131,7 @@ describe('explore finds COBOL copybooks by name (#2342)', () => {
     expect(text).not.toContain('CBACT01C');
   });
 
-  it('feeds the same entry points to codegraph context (buildContext)', async () => {
+  it('feeds the same entry points to projectmap context (buildContext)', async () => {
     await index({ 'TESTPROG.cbl': TESTPROG, ...COPYBOOK_PROJECT });
     const missing = await cg.buildContext('MYCOPYBOOK', { format: 'markdown' });
     expect(missing).toContain('EXEC SQL INCLUDE MYCOPYBOOK END-EXEC');

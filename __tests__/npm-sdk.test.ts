@@ -37,7 +37,7 @@ function mkTmp(label: string): string {
 // SDK's `require.resolve('@colbymchenry/codegraph-<target>/...')` walks to it.
 function makeConsumer(): { root: string; mainPkg: string } {
   const root = mkTmp('consumer');
-  const mainPkg = path.join(root, 'node_modules', '@colbymchenry', 'codegraph');
+  const mainPkg = path.join(root, 'node_modules', '@colbymchenry', 'projectmap');
   fs.mkdirSync(mainPkg, { recursive: true });
   fs.copyFileSync(SDK_SRC, path.join(mainPkg, 'npm-sdk.js'));
   fs.writeFileSync(
@@ -53,12 +53,12 @@ function writeFakeLib(libDistDir: string, sentinel: string): void {
   fs.mkdirSync(libDistDir, { recursive: true });
   fs.writeFileSync(
     path.join(libDistDir, 'index.js'),
-    `module.exports = { SENTINEL: ${JSON.stringify(sentinel)}, CodeGraph: function CodeGraph() {} };\n`
+    `module.exports = { SENTINEL: ${JSON.stringify(sentinel)}, ProjectMap: function ProjectMap() {} };\n`
   );
 }
 
 function installPlatformPackage(root: string, sentinel: string): void {
-  const pkgRoot = path.join(root, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+  const pkgRoot = path.join(root, 'node_modules', '@colbymchenry', `projectmap-${target}`);
   writeFakeLib(path.join(pkgRoot, 'lib', 'dist'), sentinel);
   fs.writeFileSync(
     path.join(pkgRoot, 'package.json'),
@@ -70,7 +70,7 @@ function installPlatformPackage(root: string, sentinel: string): void {
 function requireSdk(mainPkg: string, env: Record<string, string> = {}) {
   const code =
     `try { const m = require(${JSON.stringify(path.join(mainPkg, 'npm-sdk.js'))});` +
-    ` process.stdout.write(JSON.stringify({ sentinel: m.SENTINEL, cg: typeof m.CodeGraph })); }` +
+    ` process.stdout.write(JSON.stringify({ sentinel: m.SENTINEL, cg: typeof m.ProjectMap })); }` +
     ` catch (e) { process.stderr.write(String(e && e.message || e)); process.exit(7); }`;
   const r = spawnSync(process.execPath, ['-e', code], {
     encoding: 'utf8',
@@ -88,7 +88,7 @@ describe('npm-sdk programmatic entry', () => {
     const { root, mainPkg } = makeConsumer();
     installPlatformPackage(root, 'platform-lib');
     // Isolate from any real self-healed cache on this machine.
-    const r = requireSdk(mainPkg, { CODEGRAPH_INSTALL_DIR: path.join(root, '.empty-cache') });
+    const r = requireSdk(mainPkg, { PROJECTMAP_INSTALL_DIR: path.join(root, '.empty-cache') });
     expect(r.status).toBe(0);
     expect(JSON.parse(r.stdout)).toEqual({ sentinel: 'platform-lib', cg: 'function' });
   });
@@ -100,14 +100,14 @@ describe('npm-sdk programmatic entry', () => {
       path.join(cacheDir, 'bundles', `${target}-${VERSION}`, 'lib', 'dist'),
       'cache-lib'
     );
-    const r = requireSdk(mainPkg, { CODEGRAPH_INSTALL_DIR: cacheDir });
+    const r = requireSdk(mainPkg, { PROJECTMAP_INSTALL_DIR: cacheDir });
     expect(r.status).toBe(0);
     expect(JSON.parse(r.stdout)).toEqual({ sentinel: 'cache-lib', cg: 'function' });
   });
 
   it('throws an actionable error when no bundle is installed or cached', () => {
     const { root, mainPkg } = makeConsumer(); // no platform package, empty cache
-    const r = requireSdk(mainPkg, { CODEGRAPH_INSTALL_DIR: path.join(root, '.empty-cache') });
+    const r = requireSdk(mainPkg, { PROJECTMAP_INSTALL_DIR: path.join(root, '.empty-cache') });
     expect(r.status).toBe(7);
     expect(r.stderr).toContain(`@colbymchenry/codegraph-${target}`);
     expect(r.stderr).toContain('not installed');

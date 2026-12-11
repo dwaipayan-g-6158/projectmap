@@ -12,7 +12,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 
 beforeAll(async () => {
@@ -20,11 +20,11 @@ beforeAll(async () => {
   await loadGrammarsForLanguages(['pascal']);
 });
 
-async function withIndex(files: Record<string, string>, check: (cg: CodeGraph) => void): Promise<void> {
+async function withIndex(files: Record<string, string>, check: (cg: ProjectMap) => void): Promise<void> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-pascal-parenless-'));
   try {
     for (const [name, code] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), code);
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     try {
       check(cg);
     } finally {
@@ -36,7 +36,7 @@ async function withIndex(files: Record<string, string>, check: (cg: CodeGraph) =
 }
 
 /** The calls and references a routine makes, as `kind Target::Name`. */
-function edgesFrom(cg: CodeGraph, qualifiedName: string): string[] {
+function edgesFrom(cg: ProjectMap, qualifiedName: string): string[] {
   const source = cg.getNodesByKind('function').concat(cg.getNodesByKind('method')).find((n) => n.qualifiedName === qualifiedName);
   expect(source, qualifiedName).toBeDefined();
   return cg

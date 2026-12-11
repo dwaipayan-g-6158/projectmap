@@ -3,7 +3,7 @@
  * $_SERVER['DOCUMENT_ROOT'] . '/inc/header.php'`, links to its file under the
  * folder the server serves (#3298). That folder is set in the server's
  * configuration, not in the project, so it comes from `webRoot` in
- * `codegraph.json`, or else from the project's own includes when they settle
+ * `projectmap.json`, or else from the project's own includes when they settle
  * it (php-web-root.ts). Otherwise nothing links: a guess at the project root
  * would link `public/index.php` to the root's `config.php`, not the
  * `public/config.php` PHP loads. A sync after either moves is in
@@ -13,14 +13,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { clearProjectConfigCache, loadWebRoot } from '../src/project-config';
 import { inferPhpWebRoots, phpWebRootSnapshot, phpWebRootsMoved } from '../src/resolution/php-web-root';
 
 type Files = Record<string, string>;
 
 let root = '';
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 
 afterEach(() => {
   cg?.close();
@@ -37,15 +37,15 @@ function write(dir: string, files: Files): void {
   }
 }
 
-async function index(files: Files): Promise<CodeGraph> {
+async function index(files: Files): Promise<ProjectMap> {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-php-web-root-'));
   write(root, files);
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
   return cg;
 }
 
 /** The files anything in `file` imports (the file, or its namespace), sorted. */
-function importsOf(graph: CodeGraph, file: string): string[] {
+function importsOf(graph: ProjectMap, file: string): string[] {
   const out = new Set<string>();
   for (const node of graph.getNodesInFile(file)) {
     for (const e of graph.getOutgoingEdges(node.id)) {
@@ -80,13 +80,13 @@ describe("PHP includes built from $_SERVER['DOCUMENT_ROOT'] (#3298)", () => {
     expect(importsOf(graph, 'public/index.php')).toEqual([]);
   });
 
-  it('link to the file under the webRoot codegraph.json names', async () => {
-    const graph = await index({ ...SITE, 'codegraph.json': config('public') });
+  it('link to the file under the webRoot projectmap.json names', async () => {
+    const graph = await index({ ...SITE, 'projectmap.json': config('public') });
     expect(importsOf(graph, 'public/index.php')).toEqual(['public/config.php', 'public/inc/header.php']);
   });
 
   it('take "." for the project root', async () => {
-    const graph = await index({ ...SITE, 'codegraph.json': config('.') });
+    const graph = await index({ ...SITE, 'projectmap.json': config('.') });
     expect(importsOf(graph, 'public/index.php')).toEqual(['config.php', 'inc/header.php']);
   });
 
@@ -106,7 +106,7 @@ describe("PHP includes built from $_SERVER['DOCUMENT_ROOT'] (#3298)", () => {
       'site/htdocs/inc/b.php': fn('b_fn'),
       'site/htdocs/inc/d.php': fn('d_fn'),
       'site/lib/c.php': fn('c_fn'),
-      'codegraph.json': config('./site\\htdocs/'),
+      'projectmap.json': config('./site\\htdocs/'),
     });
     expect(importsOf(graph, 'site/htdocs/index.php')).toEqual([
       'site/htdocs/inc/a.php', 'site/htdocs/inc/b.php', 'site/htdocs/inc/d.php', 'site/lib/c.php',
@@ -127,7 +127,7 @@ describe("PHP includes built from $_SERVER['DOCUMENT_ROOT'] (#3298)", () => {
       ].join('\n'),
       'public/inc/header.php': fn('header'),
       'outside.php': fn('outside'),
-      'codegraph.json': config('public'),
+      'projectmap.json': config('public'),
     });
     expect(importsOf(graph, 'public/index.php')).toEqual([]);
   });
@@ -136,7 +136,7 @@ describe("PHP includes built from $_SERVER['DOCUMENT_ROOT'] (#3298)", () => {
     const graph = await index({
       'public/index.php': "<?php\nrequire '$_SERVER[DOCUMENT_ROOT]/inc/header.php';\n",
       'public/inc/header.php': fn('header'),
-      'codegraph.json': config('public'),
+      'projectmap.json': config('public'),
     });
     expect(importsOf(graph, 'public/index.php')).toEqual([]);
   });
@@ -213,7 +213,7 @@ describe("the web root the project's includes show, with no webRoot (#3298)", ()
       ...libFiles('public', 3),
       'public/config.php': fn('public_config'),
       'config.php': fn('private_config'),
-      'codegraph.json': config('.'),
+      'projectmap.json': config('.'),
     });
     expect(importsOf(graph, 'public/index.php')).toEqual(['config.php']);
   });
@@ -272,10 +272,10 @@ describe('phpWebRootsMoved', () => {
   });
 });
 
-describe('codegraph.json webRoot', () => {
+describe('projectmap.json webRoot', () => {
   function webRootOf(value: unknown): string | null {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-php-web-root-config-'));
-    write(root, { 'codegraph.json': JSON.stringify({ exclude: ['vendor/'], webRoot: value }) });
+    write(root, { 'projectmap.json': JSON.stringify({ exclude: ['vendor/'], webRoot: value }) });
     clearProjectConfigCache();
     return loadWebRoot(root);
   }
@@ -311,7 +311,7 @@ describe('codegraph.json webRoot', () => {
   it('sets none without the key, or without the file', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-php-web-root-config-'));
     expect(loadWebRoot(root)).toBeNull();
-    write(root, { 'codegraph.json': JSON.stringify({ exclude: ['vendor/'] }) });
+    write(root, { 'projectmap.json': JSON.stringify({ exclude: ['vendor/'] }) });
     clearProjectConfigCache();
     expect(loadWebRoot(root)).toBeNull();
   });

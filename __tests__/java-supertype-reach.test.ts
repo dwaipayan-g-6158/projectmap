@@ -26,7 +26,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 const ROOT = 'server/src/main/java/org/es';
 const CHAIN: Record<string, string> = {};
@@ -65,7 +65,7 @@ const FILES: Record<string, string> = {
 
 describe('what a Java type inherits', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   const referenced = (method: string): string[] => {
     const from = cg.getNodesByKind('method').find((n) => n.name === method);
@@ -79,7 +79,7 @@ describe('what a Java type inherits', () => {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), text);
     }
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
   }, 60_000);
 
   afterAll(() => {

@@ -1,5 +1,5 @@
 /**
- * `codegraph affected` stops at a process boundary by default (#3320).
+ * `projectmap affected` stops at a process boundary by default (#3320).
  *
  * The tier pass links a client's literal HTTP call onto the route that serves
  * it, a queue job onto its consumer, an event onto its handler. Those links are
@@ -17,24 +17,24 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 function affected(cwd: string, ...args: string[]): string[] {
   const out = execFileSync(process.execPath, [BIN, 'affected', ...args, '--quiet', '-p', cwd], {
     encoding: 'utf-8',
-    env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_WASM_RELAUNCHED: '1' },
+    env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_WASM_RELAUNCHED: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   return out.split('\n').map((s) => s.trim()).filter(Boolean);
 }
 
-describe('codegraph affected — links across a process boundary (#3320)', () => {
+describe('projectmap affected — links across a process boundary (#3320)', () => {
   let root: string;
 
   beforeAll(async () => {
-    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-affected-tier-')));
+    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-affected-tier-')));
     const write = (rel: string, content: string) => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
@@ -60,7 +60,7 @@ describe('codegraph affected — links across a process boundary (#3320)', () =>
       "import { loadItems } from './api'\n" +
         "test('loads items', () => loadItems())\n",
     );
-    const cg = CodeGraph.initSync(root);
+    const cg = ProjectMap.initSync(root);
     await cg.indexAll();
     cg.close();
   });
@@ -78,7 +78,7 @@ describe('codegraph affected — links across a process boundary (#3320)', () =>
   });
 
   it('keeps the library call\'s answer unless asked to skip tiers', async () => {
-    const cg = await CodeGraph.open(root);
+    const cg = await ProjectMap.open(root);
     try {
       expect(cg.getFileDependents('server/routes.js').sort()).toEqual(['client/api.js', 'server/routes.test.js']);
       expect(cg.getFileDependents('server/routes.js', { skipTiers: true })).toEqual(['server/routes.test.js']);

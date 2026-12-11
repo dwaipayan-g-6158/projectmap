@@ -5,7 +5,7 @@
  * (`scripts/jsre-sweep.mjs`).
  *
  * For a pattern and a list of texts, `runOne` applies the ten operations of
- * `codegraph-kernel/src/jsre/debug.rs` with V8 and serializes the answers
+ * `projectmap-kernel/src/jsre/debug.rs` with V8 and serializes the answers
  * the way the kernel does; the kernel's `debugJsRegexRun` does the same in
  * Rust, through the tier asked for. The two lines must be equal, text for
  * text.
@@ -19,9 +19,9 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The kernel binary: `CODEGRAPH_KERNEL_PATH` when set (a build with a planted fault), else the staged one. */
+/** The kernel binary: `PROJECTMAP_KERNEL_PATH` when set (a build with a planted fault), else the staged one. */
 export function kernelPath() {
-  return process.env.CODEGRAPH_KERNEL_PATH || path.join(REPO, 'codegraph-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'codegraph-kernel.node');
+  return process.env.PROJECTMAP_KERNEL_PATH || path.join(REPO, 'projectmap-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'projectmap-kernel.node');
 }
 
 /**
@@ -50,11 +50,11 @@ export function loadKernel() {
 
 /**
  * The running V8's version when the proof is asked to run against it as if
- * the kernel listed it (`CODEGRAPH_JSRE_PROVE_V8=1`, or the sweep's
+ * the kernel listed it (`PROJECTMAP_JSRE_PROVE_V8=1`, or the sweep's
  * `--prove-v8`); undefined otherwise.
  */
 export function v8Override() {
-  return process.env.CODEGRAPH_JSRE_PROVE_V8 === '1' ? process.versions.v8 : undefined;
+  return process.env.PROJECTMAP_JSRE_PROVE_V8 === '1' ? process.versions.v8 : undefined;
 }
 
 /** The proof runs: the running V8 is on the kernel's list, or asked for explicitly. */
@@ -64,7 +64,7 @@ export function proofRuns(k) {
 
 /** The line a run prints when the proof does not run for the running V8. */
 export function proofSkippedLine(k) {
-  return `the proof did not run for V8 ${process.versions.v8}: the kernel's list holds ${k.debugJsV8Proven().join(', ')}, so it refuses every pattern here; set CODEGRAPH_JSRE_PROVE_V8=1 (sweep: --prove-v8) to run the proof against this V8, then add it to jsre::engine::V8_PROVEN`;
+  return `the proof did not run for V8 ${process.versions.v8}: the kernel's list holds ${k.debugJsV8Proven().join(', ')}, so it refuses every pattern here; set PROJECTMAP_JSRE_PROVE_V8=1 (sweep: --prove-v8) to run the proof against this V8, then add it to jsre::engine::V8_PROVEN`;
 }
 
 // ---------------------------------------------------------------------------

@@ -226,25 +226,25 @@ use a new output directory and an unindexed fixture for each run. For WASM:
 
 ```sh
 mkdir -p "$BENCH_OUT"
-test ! -e "$BENCH_FIXTURE/.codegraph"
-CODEGRAPH_TELEMETRY=0 DO_NOT_TRACK=1 CODEGRAPH_NO_UPDATE_CHECK=1 \
-CODEGRAPH_KERNEL=0 CODEGRAPH_WASM_RELAUNCHED=1 \
-CODEGRAPH_PARSE_WORKERS=1 CODEGRAPH_RESOLVE_WORKERS=1 \
-CODEGRAPH_NO_PARALLEL_RESOLVE=1 RAYON_NUM_THREADS=1 \
+test ! -e "$BENCH_FIXTURE/.projectmap"
+PROJECTMAP_TELEMETRY=0 DO_NOT_TRACK=1 PROJECTMAP_NO_UPDATE_CHECK=1 \
+PROJECTMAP_KERNEL=0 PROJECTMAP_WASM_RELAUNCHED=1 \
+PROJECTMAP_PARSE_WORKERS=1 PROJECTMAP_RESOLVE_WORKERS=1 \
+PROJECTMAP_NO_PARALLEL_RESOLVE=1 RAYON_NUM_THREADS=1 \
 taskset -c 0 "$BENCH_NODE" --liftoff-only --max-old-space-size=1024 \
   scripts/benchmarks/measure-index.cjs \
   "$BENCH_ENGINE" "$BENCH_FIXTURE" "$BENCH_OUT" wasm
-mv "$BENCH_FIXTURE/.codegraph" "$BENCH_OUT/index"
+mv "$BENCH_FIXTURE/.projectmap" "$BENCH_OUT/index"
 ```
 
-For native, change `CODEGRAPH_KERNEL=1` and the final argument to `native`.
+For native, change `PROJECTMAP_KERNEL=1` and the final argument to `native`.
 Use an available CPU from the host's affinity mask. Repeat sequentially in
 baseline/fixed, fixed/baseline, baseline/fixed order. The outer runner enforces
 the stated time/RSS ceilings, samples RSS, and preserves every database.
 
 The full commands, outer runners, source/build fingerprints, every attempted
 run, RSS samples and final JSON summaries are retained under
-`/data/workspace/codegraph-regression/review-followup/`. `artifacts/perf-summary.json`
+`/data/workspace/projectmap-regression/review-followup/`. `artifacts/perf-summary.json`
 contains the complete-pair statistics; `artifacts/perf-manifest.json` records
 all attempts, including the rejected preflights and interrupted last run.
 The original audit artifacts and indexes remain unchanged.
@@ -310,7 +310,7 @@ remain.
 
 Commands, the preserved pre-change engine, scripts, all attempts, databases,
 checks and full SQL comparisons are in
-`/data/workspace/codegraph-regression/review-followup/cache-optimization/`;
+`/data/workspace/projectmap-regression/review-followup/cache-optimization/`;
 `REPORT.md` and `artifacts/summary.json` consolidate the evidence.
 
 
@@ -318,7 +318,7 @@ checks and full SQL comparisons are in
 
 **All four fresh native indexes and their full database checks completed.** The
 old three stops were SIGTERM from the audit runner's 180-second wall timer, not
-CodeGraph rejecting a large project or running out of memory. Those interrupted
+ProjectMap rejecting a large project or running out of memory. Those interrupted
 artifacts are unchanged. They lack CPU/progress traces, so their precise wait
 sites cannot be reconstructed retrospectively.
 
@@ -419,8 +419,8 @@ settings unchanged. For example, from a built checkout (all engine/fixture/outpu
 paths absolute; the output directory must not exist):
 
 ```bash
-CODEGRAPH_KERNEL=1 CODEGRAPH_TELEMETRY=0 DO_NOT_TRACK=1 CODEGRAPH_NO_UPDATE_CHECK=1 \
-CODEGRAPH_WASM_RELAUNCHED=1 python3 scripts/benchmarks/observe-index.py /absolute/run-before -- \
+PROJECTMAP_KERNEL=1 PROJECTMAP_TELEMETRY=0 DO_NOT_TRACK=1 PROJECTMAP_NO_UPDATE_CHECK=1 \
+PROJECTMAP_WASM_RELAUNCHED=1 python3 scripts/benchmarks/observe-index.py /absolute/run-before -- \
   /absolute/node --liftoff-only --max-old-space-size=1024 \
   scripts/benchmarks/measure-index.cjs /absolute/built-before /absolute/pinned-fixture \
   /absolute/run-before native
@@ -428,7 +428,7 @@ CODEGRAPH_WASM_RELAUNCHED=1 python3 scripts/benchmarks/observe-index.py /absolut
 
 Watch `progress.ndjson` and `resources.ndjson`; inspect CPU deltas, thread wait
 states and phase progress before stopping an apparently slow child. Archive that
-run's owned `.codegraph` directory before the next fresh run. Use the same source,
+run's owned `.projectmap` directory before the next fresh run. Use the same source,
 flags and observer on both sides; run sequentially. Do not treat an external
 execution deadline as a product failure or compare incomplete databases.
 
@@ -444,5 +444,5 @@ no full-suite rerun, Mac validation, or new npm release is claimed.
 Full commands, four complete databases, raw observations, diagnostic startup
 failure (a worker inherited the preload; fixed before the four measured runs),
 reports, graph comparisons and harness checks are retained in
-`/data/workspace/codegraph-regression/review-followup/timeout-diagnosis/`.
+`/data/workspace/projectmap-regression/review-followup/timeout-diagnosis/`.
 `artifacts/summary.json` and `artifacts/provenance.json` consolidate the evidence.

@@ -3,9 +3,9 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 describe('CLI test-file classification (#1877)', () => {
   let dir: string;
@@ -13,17 +13,17 @@ describe('CLI test-file classification (#1877)', () => {
   function run(command: string, args: string[]): string {
     return execFileSync(process.execPath, [BIN, command, ...args, '-p', dir], {
       encoding: 'utf-8',
-      env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_WASM_RELAUNCHED: '1' },
+      env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_WASM_RELAUNCHED: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   }
 
   beforeAll(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-test-files-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-test-files-'));
     fs.mkdirSync(path.join(dir, 'src'));
     fs.writeFileSync(path.join(dir, 'src/app.ts'), 'export function app() { return 1; }\n');
     fs.writeFileSync(path.join(dir, 'src/app.test.ts'), 'import { app } from "./app";\napp();\n');
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     await cg.indexAll();
     cg.close();
   });

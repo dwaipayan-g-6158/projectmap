@@ -1,14 +1,14 @@
 /**
- * Starting Windows PowerShell 5.1 (`powershell.exe`) from CodeGraph.
+ * Starting Windows PowerShell 5.1 (`powershell.exe`) from ProjectMap.
  *
  * PowerShell 7 puts its own module folders at the front of the process's
- * `PSModulePath`, and every child process inherits the variable. A CodeGraph
+ * `PSModulePath`, and every child process inherits the variable. A ProjectMap
  * started from a PowerShell 7 window, or by an agent that was, therefore hands
  * those folders to the Windows PowerShell it runs, which then loads PowerShell
  * 7's copy of a module in place of its own. Those copies are built for a .NET
  * Windows PowerShell does not have: `Expand-Archive` fails with `Cannot find an
  * overload for "ExtractToDirectory" and the argument count: "3"`, and
- * `codegraph upgrade` rolled back every time (#3436, #3502).
+ * `projectmap upgrade` rolled back every time (#3436, #3502).
  */
 
 /**

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Build a self-contained CodeGraph bundle: an official Node runtime + the
-# compiled app + its production deps, so CodeGraph runs with NO system Node and
+# Build a self-contained ProjectMap bundle: an official Node runtime + the
+# compiled app + its production deps, so ProjectMap runs with NO system Node and
 # NO native build — node:sqlite is built into the bundled Node. One archive per
 # platform.
 #
@@ -16,8 +16,8 @@
 #     node-version:  e.g. v24.22.1 (default below; pin for reproducible builds)
 #
 # Output:
-#   unix:    release/codegraph-<target>.tar.gz   (launcher: bin/codegraph)
-#   windows: release/codegraph-<target>.zip      (launchers: bin/codegraph + .cmd)
+#   unix:    release/projectmap-<target>.tar.gz   (launcher: bin/projectmap)
+#   windows: release/projectmap-<target>.zip      (launchers: bin/projectmap + .cmd)
 set -euo pipefail
 
 TARGET="${1:?usage: build-bundle.sh <target> [node-version]}"
@@ -84,11 +84,11 @@ echo "[bundle] building app"
 ( cd "$ROOT" && npm run build >/dev/null )
 
 # 3. Stage: app + production-only deps (pure JS/wasm → portable across platforms).
-STAGE="$WORK/codegraph-${TARGET}"
+STAGE="$WORK/projectmap-${TARGET}"
 mkdir -p "$STAGE/lib" "$STAGE/bin"
 cp -R "$ROOT/dist" "$STAGE/lib/dist"
 # The browser viewer rides along inside dist/viewer (built by `npm run build`
-# above). Fail here rather than shipping a bundle whose `codegraph ui` serves
+# above). Fail here rather than shipping a bundle whose `projectmap ui` serves
 # a 404 — the copy is verified, not assumed.
 node "$ROOT/scripts/check-ui-build.mjs" --root "$STAGE/lib"
 cp "$ROOT/package.json" "$ROOT/package-lock.json" "$STAGE/lib/"
@@ -102,20 +102,20 @@ echo "[bundle] installing production dependencies"
 rm -f "$STAGE/lib/package-lock.json"
 
 # 3b. Native extraction kernel (optional). Included when a prebuilt .node for
-#     the target exists — release/kernel/<target>/codegraph-kernel.node (the
+#     the target exists — release/kernel/<target>/projectmap-kernel.node (the
 #     release workflow's prebuild artifacts) or the locally staged
-#     codegraph-kernel/prebuilds/<target>/ (scripts/build-kernel.sh). Absent →
+#     projectmap-kernel/prebuilds/<target>/ (scripts/build-kernel.sh). Absent →
 #     the bundle simply runs the wasm extraction path; the kernel is a
 #     per-language speedup, never a requirement (see
 #     docs/design/rust-kernel-migration-plan.md).
 KERNEL_NODE=""
-for candidate in "$ROOT/release/kernel/${TARGET}/codegraph-kernel.node" \
-                 "$ROOT/codegraph-kernel/prebuilds/${TARGET}/codegraph-kernel.node"; do
+for candidate in "$ROOT/release/kernel/${TARGET}/projectmap-kernel.node" \
+                 "$ROOT/projectmap-kernel/prebuilds/${TARGET}/projectmap-kernel.node"; do
   if [ -f "$candidate" ]; then KERNEL_NODE="$candidate"; break; fi
 done
 if [ -n "$KERNEL_NODE" ]; then
   mkdir -p "$STAGE/lib/kernel"
-  cp "$KERNEL_NODE" "$STAGE/lib/kernel/codegraph-kernel.node"
+  cp "$KERNEL_NODE" "$STAGE/lib/kernel/projectmap-kernel.node"
   echo "[bundle] native kernel included ($KERNEL_NODE)"
 else
   echo "[bundle] no native kernel for ${TARGET} — bundle uses the wasm extraction path"
@@ -137,27 +137,27 @@ fi
 # every thread; see NODE_RUNTIME_FLAGS in the same file.
 if [ "$OSFAM" = "win32" ]; then
   cp "$NODE_BIN" "$STAGE/node.exe"
-  printf '@"%%~dp0..\\node.exe" --liftoff-only --disable-warning=ExperimentalWarning --max-semi-space-size=16 "%%~dp0..\\lib\\dist\\bin\\codegraph.js" %%*\r\n' \
-    > "$STAGE/bin/codegraph.cmd"
+  printf '@"%%~dp0..\\node.exe" --liftoff-only --disable-warning=ExperimentalWarning --max-semi-space-size=16 "%%~dp0..\\lib\\dist\\bin\\projectmap.js" %%*\r\n' \
+    > "$STAGE/bin/projectmap.cmd"
   # Git Bash (including Claude Code hooks) does not resolve .cmd via PATHEXT.
-  cat > "$STAGE/bin/codegraph" <<'LAUNCH'
+  cat > "$STAGE/bin/projectmap" <<'LAUNCH'
 #!/bin/sh
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 # node.exe is a native program, so hand it a Windows path. Git Bash rewrites a
 # /c/... argument only while path conversion is on, and a terminal with
 # MSYS_NO_PATHCONV=1 or MSYS2_ARG_CONV_EXCL=* turns it off (#3464).
-JS="$DIR/lib/dist/bin/codegraph.js"
+JS="$DIR/lib/dist/bin/projectmap.js"
 if command -v cygpath >/dev/null 2>&1; then JS="$(cygpath -w "$JS")"; fi
-# Preserve an inherited CODEGRAPH_HOST_PPID; do not replace it with MSYS's
+# Preserve an inherited PROJECTMAP_HOST_PPID; do not replace it with MSYS's
 # $PPID, which is not a native Windows PID usable by the orphan watchdog.
 exec "$DIR/node.exe" --liftoff-only --disable-warning=ExperimentalWarning --max-semi-space-size=16 "$JS" "$@"
 LAUNCH
-  chmod +x "$STAGE/bin/codegraph"
+  chmod +x "$STAGE/bin/projectmap"
 else
   cp "$NODE_BIN" "$STAGE/node"
-  cat > "$STAGE/bin/codegraph" <<'LAUNCH'
+  cat > "$STAGE/bin/projectmap" <<'LAUNCH'
 #!/bin/sh
-# Resolve symlinks (e.g. the ~/.local/bin/codegraph link install.sh creates) so
+# Resolve symlinks (e.g. the ~/.local/bin/projectmap link install.sh creates) so
 # we find the real bundle dir, not the symlink's location.
 SELF="$0"
 while [ -L "$SELF" ]; do
@@ -171,26 +171,26 @@ DIR="$(cd "$(dirname "$SELF")/.." && pwd)"
 # Thread the MCP host's pid to the server's orphan watchdog (issue #1185).
 # $PPID is our parent — the host itself when it launched this script directly;
 # an already-threaded value (the npm shim sets the true host pid) wins.
-CODEGRAPH_HOST_PPID="${CODEGRAPH_HOST_PPID:-$PPID}"
-export CODEGRAPH_HOST_PPID
+PROJECTMAP_HOST_PPID="${PROJECTMAP_HOST_PPID:-$PPID}"
+export PROJECTMAP_HOST_PPID
 # --liftoff-only: avoid the V8 turboshaft WASM Zone OOM (issues #293/#298).
 # --disable-warning=ExperimentalWarning: mute node:sqlite's per-thread
 # "experimental feature" warning that otherwise interleaves with the progress UI.
 # --max-semi-space-size=16: V8's space for new objects at Node 22's size.
-exec "$DIR/node" --liftoff-only --disable-warning=ExperimentalWarning --max-semi-space-size=16 "$DIR/lib/dist/bin/codegraph.js" "$@"
+exec "$DIR/node" --liftoff-only --disable-warning=ExperimentalWarning --max-semi-space-size=16 "$DIR/lib/dist/bin/projectmap.js" "$@"
 LAUNCH
-  chmod +x "$STAGE/bin/codegraph"
+  chmod +x "$STAGE/bin/projectmap"
 fi
 
 # 5. Archive (.zip for Windows, .tar.gz otherwise).
 mkdir -p "$OUT"
 if [ "$OSFAM" = "win32" ]; then
-  ARCHIVE="$OUT/codegraph-${TARGET}.zip"
+  ARCHIVE="$OUT/projectmap-${TARGET}.zip"
   rm -f "$ARCHIVE"
-  ( cd "$WORK" && zip -rqX "$ARCHIVE" "codegraph-${TARGET}" )
+  ( cd "$WORK" && zip -rqX "$ARCHIVE" "projectmap-${TARGET}" )
 else
-  ARCHIVE="$OUT/codegraph-${TARGET}.tar.gz"
+  ARCHIVE="$OUT/projectmap-${TARGET}.tar.gz"
   # --no-xattrs: don't embed macOS xattrs that make GNU tar warn on Linux.
-  tar --no-xattrs -czf "$ARCHIVE" -C "$WORK" "codegraph-${TARGET}"
+  tar --no-xattrs -czf "$ARCHIVE" -C "$WORK" "projectmap-${TARGET}"
 fi
 echo "[bundle] wrote ${ARCHIVE} ($(du -h "$ARCHIVE" | cut -f1))"

@@ -10,17 +10,17 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { Node } from '../src/types';
 
 const lines = (...l: string[]): string => [...l, ''].join('\n');
 
 describe('a C++ call on what a library container or holder hands out', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-container-accessors-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-container-accessors-'));
     const write = (file: string, text: string): void => {
       fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       fs.writeFileSync(path.join(root, file), text);
@@ -90,7 +90,7 @@ describe('a C++ call on what a library container or holder hands out', () => {
       'template <typename T>',
       'void Generic(std::vector<T>& items) { items.front().Flush(); }',
     ));
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 120_000);
 
   afterAll(() => {

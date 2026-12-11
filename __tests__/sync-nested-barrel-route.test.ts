@@ -4,14 +4,14 @@
  * imports `./Home`, which is `src/pages/Home/index.tsx`). While the page is
  * missing the route's reference fails, and it waits under the key of the
  * module it names, `module:pages`. A file in `src/pages/Home/` gives its own
- * folder's and stem's keys, so `codegraph sync` never revisited the route when
+ * folder's and stem's keys, so `projectmap sync` never revisited the route when
  * the page appeared, though a fresh index links it.
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 type Files = Record<string, string | null>;
 
@@ -62,7 +62,7 @@ const LINKED = {
 };
 
 let dirs: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 afterEach(() => {
   for (const graph of graphs) graph.close();
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
@@ -82,16 +82,16 @@ const write = (dir: string, files: Files): void => {
   }
 };
 /** A project of `files`, indexed from scratch in a folder of its own. */
-const indexed = async (files: Files): Promise<{ dir: string; graph: CodeGraph }> => {
+const indexed = async (files: Files): Promise<{ dir: string; graph: ProjectMap }> => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-sync-nested-barrel-'));
   dirs.push(dir);
   write(dir, files);
-  const graph = await CodeGraph.init(dir, { index: true });
+  const graph = await ProjectMap.init(dir, { index: true });
   graphs.push(graph);
   return { dir, graph };
 };
 /** Each route's `references` edges, as `name@file`. */
-const routeLinks = (graph: CodeGraph): Record<string, string[]> => Object.fromEntries(
+const routeLinks = (graph: ProjectMap): Record<string, string[]> => Object.fromEntries(
   graph.getNodesByKind('route').map((route) => [route.name, graph.getOutgoingEdges(route.id)
     .filter((e) => e.kind === 'references')
     .map((e) => graph.getNode(e.target)!)

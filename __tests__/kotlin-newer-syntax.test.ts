@@ -11,7 +11,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { rewriteNewerKotlinSyntax } from '../src/extraction/languages/kotlin';
 import { extractFromSource } from '../src/extraction';
 
@@ -42,13 +42,13 @@ class Op<T>
 `;
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-kotlin-newer-'));
   fs.mkdirSync(path.join(root, 'src'), { recursive: true });
   fs.writeFileSync(path.join(root, 'src/Dialect.kt'), SOURCE);
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 });
 
 afterAll(() => {

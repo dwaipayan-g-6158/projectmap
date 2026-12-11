@@ -1,5 +1,5 @@
 /**
- * codegraph applies .gitignore rules itself in two places: on the filesystem
+ * projectmap applies .gitignore rules itself in two places: on the filesystem
  * walk (a project without git), for every .gitignore it meets, and in a git
  * project on top of `git ls-files`, for its built-in defaults merged with the
  * root .gitignore. Both go through the `ignore` package, which before 7.0.14
@@ -8,9 +8,9 @@
  * - a POSIX class such as `[[:digit:]]`, and a `]` or `!` first in a bracket;
  * - a run of three asterisks, which git reads as a globstar;
  * - a lone `!` line, which matched every path, so it re-included everything
- *   the .gitignore and codegraph's own defaults (node_modules) leave out.
+ *   the .gitignore and projectmap's own defaults (node_modules) leave out.
  * Each fixture file is kept or dropped the way git decides, except
- * node_modules, which codegraph's defaults always leave out.
+ * node_modules, which projectmap's defaults always leave out.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'child_process';

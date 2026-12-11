@@ -28,7 +28,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { DatabaseConnection, getDatabasePath } from '../src/db';
 import { CURRENT_SCHEMA_VERSION, getCurrentVersion, runMigrations } from '../src/db/migrations';
 import { QueryBuilder } from '../src/db/queries';
@@ -79,7 +79,7 @@ const LINKS = [
 ];
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.close();
@@ -102,14 +102,14 @@ function write(root: string, files: Files): void {
   }
 }
 
-async function index(root: string): Promise<CodeGraph> {
-  const graph = await CodeGraph.init(root, { index: true });
+async function index(root: string): Promise<ProjectMap> {
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   return graph;
 }
 
 /** Every edge, by its ends' natural keys, with where it is written and how it resolved. */
-function edgesOf(graph: CodeGraph): string[] {
+function edgesOf(graph: ProjectMap): string[] {
   const keys = new Map(
     graph.getFiles()
       .flatMap((file) => graph.getNodesInFile(file.path))
@@ -121,7 +121,7 @@ function edgesOf(graph: CodeGraph): string[] {
 }
 
 /** The edges made by references whose name has a member (`x.y`): `<refName>: <edge> <source kind> <file> -> <target kind> <file>::<name>`. */
-function memberLinksOf(graph: CodeGraph): string[] {
+function memberLinksOf(graph: ProjectMap): string[] {
   const ids = graph.getFiles().flatMap((file) => graph.getNodesInFile(file.path)).map((n) => n.id);
   const links: string[] = [];
   for (const edge of graph.getOutgoingEdgesFrom(ids)) {
@@ -352,7 +352,7 @@ describe('a failed member reference through an import binding', () => {
         'export const app = express.Router();\nexport const value = helper;\n' +
         'export const fetched = CONFIG.api.fetch();\nexport const loaded = CONFIG.load().then(() => 1);\n',
     });
-    (await CodeGraph.init(root, { index: true })).close();
+    (await ProjectMap.init(root, { index: true })).close();
     const tails = failedTails(root);
 
     expect(tails.get('src/diff-utils.ts calls NODE_PATH_EXCLUDELIST.includes')).toBe('module:constants');

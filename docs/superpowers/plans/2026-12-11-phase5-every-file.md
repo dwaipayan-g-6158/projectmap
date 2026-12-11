@@ -21,7 +21,7 @@ Two small fixes deferred from Phase 4 are folded in.
 **Spec:** `docs/plans/2026-12-11-whole-project-understanding.md`, Phase 5, plus "Every phase must keep these true".
 
 ## Global Constraints
-- **No config value is ever stored, searched or shown.** This holds for the doc tables, explore, `codegraph_node` and the Docs block. #383 still stands, with the render-loop refusal and `config-secret-redaction.test.ts`.
+- **No config value is ever stored, searched or shown.** This holds for the doc tables, explore, `projectmap_node` and the Docs block. #383 still stands, with the render-loop refusal and `config-secret-redaction.test.ts`.
 - **The full `npm test` runs after every task that touches indexing or explore,** not only the touched tests.
 - **Reads go through `validatePathWithinRoot`** (#527).
 - **Answers stay success-shaped:** never `isError`, never "use Read".
@@ -50,7 +50,7 @@ Two small fixes deferred from Phase 4 are folded in.
    - **binary or non-prose extensions:** images, fonts, archives, media, `.wasm`, `.class`, `.so`, `.dll`, `.exe`, `.pdf`, `.map`, `.svg`, `*.min.*`;
    - anything `isGeneratedFile(rel)` flags, and any content `detectGeneratedFile` flags.
 6. **The code index wins for a file it has.**
-   - `extractDocFileMentions` and the `codegraph_node` doc branch ignore any doc path that has a row in `files` (YAML today), so `application.yml` is answered exactly as on master.
+   - `extractDocFileMentions` and the `projectmap_node` doc branch ignore any doc path that has a row in `files` (YAML today), so `application.yml` is answered exactly as on master.
    - YAML's config sections still feed the Docs block. They are rendered from stored keys.
 7. **A config section is rendered from stored key paths only, and its file is never opened at query time.**
    - **Docs entry:** `- `database` — `config/app.json:3-9` keys: database.host, database.port`.
@@ -68,9 +68,9 @@ Two small fixes deferred from Phase 4 are folded in.
 
 ## Review Focus
 1. **A secret inside a multi-line value that looks like a key line** (YAML block scalar, TOML `"""`, a JSON string holding `"password": "hunter2"`) never shows up as a key or in any answer.
-2. **`application.yml`, named in a query or in `codegraph_node`,** gives byte-identical output to master, with and without Spring key nodes.
+2. **`application.yml`, named in a query or in `projectmap_node`,** gives byte-identical output to master, with and without Spring key nodes.
 3. **A project full of fixtures, CSVs and SQL** still answers the Phase 2 acceptance questions with the same prose docs.
-4. **A watcher event under `.codegraph/` or `.git/`** never schedules a sync. `src/logo.png` is still ignored.
+4. **A watcher event under `.projectmap/` or `.git/`** never schedules a sync. `src/logo.png` is still ignored.
 5. **A 2 MB single-line JSON file and a 2 MB locale file with 50,000 keys** index in linear time, within the caps.
 
 ---
@@ -162,7 +162,7 @@ Two small fixes deferred from Phase 4 are folded in.
 
 ### Task 4: Answer from config and other files without a value
 
-**Files:** Modify `src/mcp/explore-docs.ts` and `src/mcp/tools.ts` (the named-file and `codegraph_node` doc branches). Test `__tests__/explore-config.test.ts`.
+**Files:** Modify `src/mcp/explore-docs.ts` and `src/mcp/tools.ts` (the named-file and `projectmap_node` doc branches). Test `__tests__/explore-config.test.ts`.
 
 **Interfaces:**
 - `renderDocsBlock`: a `kind === 'config'` row is rendered from `DocStore.mentionsOf(sectionId)` (new: its stored key paths, sorted) and never reads the file.
@@ -173,9 +173,9 @@ Two small fixes deferred from Phase 4 are folded in.
 - [ ] **Step 1: Failing tests** on the Task 3 project.
   - **No value in any answer** (Review Focus 1). `hunter2` is absent from:
     - `explore` of `database host`, `database.host`, `config/app.json`, `config/app.json:1-40`, `password` and `app.json`;
-    - `codegraph_node {file: 'config/app.json'}`.
+    - `projectmap_node {file: 'config/app.json'}`.
   - **Key names are reachable:** `explore('database.host')` contains `config/app.json` and `database.host`.
-  - **The code index keeps YAML** (Review Focus 2): `explore('application.yml')` and `codegraph_node {file:'application.yml'}` are byte-identical to master's behaviour. Compare with the doc kinds `config` and `other` turned off via a test hook, on a Spring fixture and on a plain YAML fixture.
+  - **The code index keeps YAML** (Review Focus 2): `explore('application.yml')` and `projectmap_node {file:'application.yml'}` are byte-identical to master's behaviour. Compare with the doc kinds `config` and `other` turned off via a test hook, on a Spring fixture and on a plain YAML fixture.
   - **Prose first** (Review Focus 3): with a README section and a CSV both matching a word, the Docs block shows the README entry and not the CSV.
 - [ ] **Step 2: Run them;** they fail.
 - [ ] **Step 3: Implement.**
@@ -189,7 +189,7 @@ Two small fixes deferred from Phase 4 are folded in.
 - **Strong and weak phrases:**
   - **strong phrases:** `architecture`, `overview`, `big picture`, `high level`, `high-level`, `main parts`, `where do i start`, `where to start`, `what does this project do`, `project do`, `organized`, `organised`, `organization`, `organisation`;
   - **weak phrases:** `structure`, `structured`, `layout`, `entry point`, `entry points`. These count only when the query also has one of `project`, `repo`, `repository`, `codebase`, `code base`, `app`, `application`, `system` or `this code`.
-- **When the code answer starts with `No relevant code found`:** the answer is the section, plus one line: `No code matched the question's words; name a directory or file above in codegraph_explore to read it.` The Docs step still runs on that text.
+- **When the code answer starts with `No relevant code found`:** the answer is the section, plus one line: `No code matched the question's words; name a directory or file above in projectmap_explore to read it.` The Docs step still runs on that text.
 
 - [ ] **Step 1: Failing tests.**
   - **False:** `structure of the config file`, `how is the layout of the request structured`, `what is the entry point for the request handler`.
@@ -202,12 +202,12 @@ Two small fixes deferred from Phase 4 are folded in.
 
 ### Task 6: Docs, measurement, acceptance
 
-**Files:** Modify `src/mcp/server-instructions.ts` (one sentence: config files are searchable by key name; values are never shown), `CHANGELOG.md` (one New Features bullet) and `AGENTS.md` (`src/graph/` list: `project-map.ts`, `entry-points.ts`; the switches `CODEGRAPH_EXPLORE_STRUCTURE` and `CODEGRAPH_EXPLORE_DOCS`).
+**Files:** Modify `src/mcp/server-instructions.ts` (one sentence: config files are searchable by key name; values are never shown), `CHANGELOG.md` (one New Features bullet) and `AGENTS.md` (`src/graph/` list: `project-map.ts`, `entry-points.ts`; the switches `PROJECTMAP_EXPLORE_STRUCTURE` and `PROJECTMAP_EXPLORE_DOCS`).
 
 - [ ] **Step 1: Edit the three files.** Run the instructions-related tests.
 - [ ] **Step 2: Acceptance on a fresh index of this repo copy** (`scratchpad/sweep/proj/real/cg-docs`, re-copied with `package.json`, `tsconfig.json` and `scripts/` added):
   - **The Phase 2 queries give the same doc:**
-    - "why is there a daemon" → `docs/design/agent-codegraph-adoption.md`;
+    - "why is there a daemon" → `docs/design/agent-projectmap-adoption.md`;
     - "why is node:sqlite the only backend" → `AGENTS.md`;
     - `sizedToNamedSymbols` → AGENTS.
   - `explore('compilerOptions strict')` names `tsconfig.json`.

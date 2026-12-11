@@ -15,11 +15,11 @@ const net = require('net');
 const path = require('path');
 
 const [root, version, socketPath] = process.argv.slice(2);
-const dir = path.join(root, '.codegraph');
+const dir = path.join(root, '.projectmap');
 const writeLock = (name, record) => fs.writeFileSync(path.join(dir, name), JSON.stringify(record) + '\n');
 
 const server = net.createServer((socket) => {
-  socket.end(JSON.stringify({ codegraph: version, pid: process.pid, socketPath, protocol: 1 }) + '\n');
+  socket.end(JSON.stringify({ projectmap: version, pid: process.pid, socketPath, protocol: 1 }) + '\n');
 });
 server.listen(socketPath, () => {
   writeLock('writer.pid', { pid: process.pid, mode: 'daemon', startedAt: Date.now(), ready: true });

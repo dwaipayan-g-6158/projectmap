@@ -10,7 +10,7 @@ import { execFileSync, spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { DatabaseConnection } from '../src/db';
 import { QueryBuilder } from '../src/db/queries';
 import { createResolver } from '../src/resolution';
@@ -25,7 +25,7 @@ vi.mock('../src/resolution/resolver-pool', async (original) => {
 });
 
 const repo = path.resolve(__dirname, '..');
-const cli = path.join(repo, 'dist/bin/codegraph.js');
+const cli = path.join(repo, 'dist/bin/projectmap.js');
 const dump = path.join(repo, 'scripts/dump-graph.mjs');
 
 /** Enough calls for several batches of the pool's size, each file calling into its neighbours and its base class. */
@@ -57,11 +57,11 @@ function indexedGraph(root: string, env: NodeJS.ProcessEnv): { graph: string; lo
   const result = spawnSync(process.execPath, [cli, 'init', '-y', root], {
     cwd: root,
     encoding: 'utf8',
-    env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_NO_UPDATE_CHECK: '1', DO_NOT_TRACK: '1', ...env },
+    env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_NO_UPDATE_CHECK: '1', DO_NOT_TRACK: '1', ...env },
   });
   expect(result.status, result.stderr).toBe(0);
   const graph = execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', dump, root], { encoding: 'utf8', maxBuffer: 1 << 28 });
-  fs.rmSync(path.join(root, '.codegraph'), { recursive: true, force: true });
+  fs.rmSync(path.join(root, '.projectmap'), { recursive: true, force: true });
   return { graph, log: result.stderr };
 }
 
@@ -69,7 +69,7 @@ describe('the resolver pool', () => {
   let root: string;
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-pool-pipeline-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pool-pipeline-'));
     writeProject(root);
   });
 
@@ -78,8 +78,8 @@ describe('the resolver pool', () => {
   });
 
   it('makes the graph one thread makes', () => {
-    const alone = indexedGraph(root, { CODEGRAPH_NO_PARALLEL_RESOLVE: '1' });
-    const pooled = indexedGraph(root, { CODEGRAPH_PARALLEL_RESOLVE_MIN: '0', CODEGRAPH_RESOLVE_WORKERS: '2', CODEGRAPH_SYNTH_TIMINGS: '1' });
+    const alone = indexedGraph(root, { PROJECTMAP_NO_PARALLEL_RESOLVE: '1' });
+    const pooled = indexedGraph(root, { PROJECTMAP_PARALLEL_RESOLVE_MIN: '0', PROJECTMAP_RESOLVE_WORKERS: '2', PROJECTMAP_SYNTH_TIMINGS: '1' });
     expect(pooled.log).toMatch(/batch pool: \d+ refs/);
     expect(alone.graph.length).toBeGreaterThan(1000);
     expect(pooled.graph === alone.graph).toBe(true);
@@ -92,7 +92,7 @@ describe('the batch loop over a pool', () => {
   let q: QueryBuilder;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-pool-batches-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pool-batches-'));
     db = DatabaseConnection.initialize(path.join(dir, 'test.db'));
     q = new QueryBuilder(db.getDb());
     fs.writeFileSync(path.join(dir, 'a.ts'), 'callee();\n');
@@ -100,7 +100,7 @@ describe('the batch loop over a pool', () => {
       id: 'fn:a', kind: 'function', name: 'a', qualifiedName: 'a', filePath: 'a.ts', language: 'typescript',
       startLine: 1, endLine: 1, startColumn: 0, endColumn: 0, updatedAt: 0,
     });
-    vi.stubEnv('CODEGRAPH_PARALLEL_RESOLVE_MIN', '0');
+    vi.stubEnv('PROJECTMAP_PARALLEL_RESOLVE_MIN', '0');
     vi.spyOn(ResolverPool, 'worthParallel').mockReturnValue(true);
   });
 
@@ -229,7 +229,7 @@ describe('the batch loop over a pool', () => {
     }, false);
 
   it('starts the pool of a full index near the gate before its first batch, and goes on while it boots', async () => {
-    vi.stubEnv('CODEGRAPH_PARALLEL_RESOLVE_MIN', '30'); // near it from 20
+    vi.stubEnv('PROJECTMAP_PARALLEL_RESOLVE_MIN', '30'); // near it from 20
     const { events, resolveBatch } = recordStart(24);
     const waits = vi.mocked(poolStartSettled).mock.calls.length;
     await resolveRecorded(events, true);
@@ -241,7 +241,7 @@ describe('the batch loop over a pool', () => {
   });
 
   it('waits for the pool it starts at the gate', async () => {
-    vi.stubEnv('CODEGRAPH_PARALLEL_RESOLVE_MIN', '24');
+    vi.stubEnv('PROJECTMAP_PARALLEL_RESOLVE_MIN', '24');
     const { events } = recordStart(24);
     const waits = vi.mocked(poolStartSettled).mock.calls.length;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -257,7 +257,7 @@ describe('the batch loop over a pool', () => {
   });
 
   it('leaves a sync near the gate to the check after its first batch, with the indexes kept', async () => {
-    vi.stubEnv('CODEGRAPH_PARALLEL_RESOLVE_MIN', '30');
+    vi.stubEnv('PROJECTMAP_PARALLEL_RESOLVE_MIN', '30');
     const { events } = recordStart(24);
     await resolveRecorded(events, false);
     // The first batch and the one read ahead of it, then the adaptive check (always engaging here).
@@ -266,7 +266,7 @@ describe('the batch loop over a pool', () => {
   });
 
   it('leaves a full index under two thirds of the gate to the same check', async () => {
-    vi.stubEnv('CODEGRAPH_PARALLEL_RESOLVE_MIN', '30');
+    vi.stubEnv('PROJECTMAP_PARALLEL_RESOLVE_MIN', '30');
     const { events } = recordStart(19);
     await resolveRecorded(events, true);
     expect(events).toEqual(['batch', 'batch', 'before', 'start', ...Array(3).fill('batch')]);
@@ -283,16 +283,16 @@ console.log(order.join(' '));
 `;
     const run = (env: NodeJS.ProcessEnv): string => spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', '-e', script, path.join(repo, 'dist/resolution/resolver-pool.js'), path.join(dir, 'test.db'), dir], {
       encoding: 'utf8',
-      env: { ...process.env, CODEGRAPH_NO_PARALLEL_RESOLVE: '', ...env },
+      env: { ...process.env, PROJECTMAP_NO_PARALLEL_RESOLVE: '', ...env },
     }).stdout.trim();
-    expect(run({ CODEGRAPH_RESOLVE_WORKERS: '2' })).toBe('before started');
-    expect(run({ CODEGRAPH_RESOLVE_WORKERS: '0' })).toBe('none');
-    expect(run({ CODEGRAPH_RESOLVE_WORKERS: '2', CODEGRAPH_NO_PARALLEL_RESOLVE: '1' })).toBe('none');
+    expect(run({ PROJECTMAP_RESOLVE_WORKERS: '2' })).toBe('before started');
+    expect(run({ PROJECTMAP_RESOLVE_WORKERS: '0' })).toBe('none');
+    expect(run({ PROJECTMAP_RESOLVE_WORKERS: '2', PROJECTMAP_NO_PARALLEL_RESOLVE: '1' })).toBe('none');
   }, 60_000);
 
   it('starts nothing up front under the bar, and never waits for a pool engaged mid-run', async () => {
     vi.unstubAllEnvs();
-    expect(process.env.CODEGRAPH_PARALLEL_RESOLVE_MIN).toBeUndefined();
+    expect(process.env.PROJECTMAP_PARALLEL_RESOLVE_MIN).toBeUndefined();
     const { tryCreate, resolveBatch } = pendingWithPool(() => new Promise<void>(() => undefined));
     await resolve();
     // Once, by the adaptive check after the first batch, and that batch was not held up for it.
@@ -313,7 +313,7 @@ pool.ready().then(() => console.log('READY'), (err) => console.log('FAILED ' + e
 `;
     const result = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', '-e', script, path.join(repo, 'dist/resolution/resolver-pool.js'), path.join(dir, 'missing.db'), dir], {
       encoding: 'utf8',
-      env: { ...process.env, CODEGRAPH_RESOLVE_WORKERS: '2' },
+      env: { ...process.env, PROJECTMAP_RESOLVE_WORKERS: '2' },
     });
     expect(result.stdout).toMatch(/^FAILED /m);
   }, 60_000);
@@ -323,7 +323,7 @@ describe('a fresh index whose pool starts mid-run', () => {
   let root: string;
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-pool-wal-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pool-wal-'));
     fs.writeFileSync(path.join(root, 'a.ts'), 'export function a(): void { b(); }\nexport function b(): void { a(); }\n');
   });
 
@@ -335,7 +335,7 @@ describe('a fresh index whose pool starts mid-run', () => {
   // Fast init keeps a fresh index's journal in memory; the workers' reads and
   // this thread's commits only stop waiting on each other in WAL.
   it('is in WAL before a worker reads it', async () => {
-    const cg = await CodeGraph.init(root);
+    const cg = await ProjectMap.init(root);
     const db = (cg as unknown as { db: DatabaseConnection }).db;
     const modes: string[] = [];
     vi.spyOn(ResolverPool, 'tryCreate').mockImplementation((_db, _root, _frameworks, _worth, beforeStart) => {

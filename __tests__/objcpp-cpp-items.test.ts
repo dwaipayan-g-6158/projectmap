@@ -20,7 +20,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { splitObjcpp, withoutObjcppItems } from '../src/extraction/languages/objcpp';
 
 /** The issue's file, as reported. */
@@ -263,7 +263,7 @@ static std::string tail() { return pick(true); }
 
 describe.each(['default', 'wasm'])('C++ in an Objective-C++ file (%s)', (backend) => {
   const roots: string[] = [];
-  const graphs = new Map<string, CodeGraph>();
+  const graphs = new Map<string, ProjectMap>();
   let kernel: string | undefined;
 
   async function project(name: string, files: Record<string, string>): Promise<void> {
@@ -273,13 +273,13 @@ describe.each(['default', 'wasm'])('C++ in an Objective-C++ file (%s)', (backend
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    graphs.set(name, await CodeGraph.init(root, { index: true }));
+    graphs.set(name, await ProjectMap.init(root, { index: true }));
   }
 
   beforeAll(async () => {
-    kernel = process.env.CODEGRAPH_KERNEL;
-    if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-    else delete process.env.CODEGRAPH_KERNEL;
+    kernel = process.env.PROJECTMAP_KERNEL;
+    if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+    else delete process.env.PROJECTMAP_KERNEL;
     await project('issue.mm', { 'repro.mm': ISSUE });
     await project('issue.cpp', { 'repro.cpp': ISSUE });
     await project('issue.crlf', { 'repro.mm': ISSUE.replace(/\n/g, '\r\n') });
@@ -298,8 +298,8 @@ describe.each(['default', 'wasm'])('C++ in an Objective-C++ file (%s)', (backend
   afterAll(() => {
     for (const cg of graphs.values()) cg.close();
     for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
-    if (kernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernel;
+    if (kernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernel;
   });
 
   /** A file's symbols: "kind qualified-name first-last line", in the file's order. */
@@ -505,7 +505,7 @@ describe.each(['default', 'wasm'])('C++ in an Objective-C++ file (%s)', (backend
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-objcpp-sync-'));
     roots.push(root);
     fs.writeFileSync(path.join(root, 'repro.mm'), ISSUE);
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     graphs.set('sync', cg);
     fs.writeFileSync(path.join(root, 'repro.mm'), `${ISSUE}int Counter::reset() { return 0; }\nint again(Counter* c) { return c->reset(); }\n`);
     await cg.sync();
@@ -626,7 +626,7 @@ static id make(id db, id row) {
     const { text, functions } = bigFile(1024 * 1024);
     fs.writeFileSync(path.join(root, 'Big.mm'), text);
     const started = Date.now();
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       const took = Date.now() - started;
       const found = cg.getNodesInFile('Big.mm').filter((n) => n.kind === 'function');

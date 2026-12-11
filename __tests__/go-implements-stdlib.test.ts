@@ -27,7 +27,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { buildTypeHierarchy } from '../src/graph/type-hierarchy';
 import { goStdlibMethods } from '../src/resolution/go-stdlib-methods';
 import type { Edge, Node } from '../src/types';
@@ -325,7 +325,7 @@ type DNSProvider interface {
 };
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-go-implements-stdlib-'));
@@ -333,7 +333,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 }, 120_000);
 
 afterAll(() => {
@@ -449,7 +449,7 @@ describe('Go implicit satisfaction knows what standard-library embeddings bring'
 
 describe('a sync that changes what an interface embeds', () => {
   let dir = '';
-  let graph: CodeGraph | undefined;
+  let graph: ProjectMap | undefined;
 
   afterEach(() => {
     graph?.destroy();
@@ -471,7 +471,7 @@ describe('a sync that changes what an interface embeds', () => {
       'log/file.go',
       'package log\n\ntype file struct{}\n\nfunc (f *file) Write(p []byte) (int, error) { return len(p), nil }\nfunc (f *file) Sync() error { return nil }\n'
     );
-    graph = await CodeGraph.init(dir, { index: true });
+    graph = await ProjectMap.init(dir, { index: true });
     const g = graph;
     const linked = () =>
       g

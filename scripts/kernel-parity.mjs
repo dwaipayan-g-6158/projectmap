@@ -55,7 +55,7 @@
  * Documents (docs/design/kernel-documents.md): a template file (`.svelte`, `.vue`, `.astro`, `.cshtml`, `.razor`)
  * is read whole by the kernel, its scripts as parts. Its kernel arm is
  * extractFromSource with the route on, its reference arm the same with
- * CODEGRAPH_KERNEL=0 (the format's TypeScript extractor, whose parts the wasm
+ * PROJECTMAP_KERNEL=0 (the format's TypeScript extractor, whose parts the wasm
  * walker reads). A document the kernel deferred is counted by reason (its
  * `defer:<class>`) and not compared: both arms would be the reference. Each
  * format's line reports the documents read and deferred, and the parts
@@ -213,7 +213,7 @@ if ((damage > 0 || scramble > 0) && !child) {
       stdio: 'inherit',
       timeout: timeoutS * 1000,
       killSignal: 'SIGKILL',
-      env: { ...process.env, CODEGRAPH_PARITY_PROGRESS: progress },
+      env: { ...process.env, PROJECTMAP_PARITY_PROGRESS: progress },
     });
     if (r.error || r.signal) {
       let at = '(unknown)';
@@ -229,7 +229,7 @@ if ((damage > 0 || scramble > 0) && !child) {
   fs.rmSync(progressDir, { recursive: true, force: true });
   process.exit(worst);
 }
-const progressFile = process.env.CODEGRAPH_PARITY_PROGRESS;
+const progressFile = process.env.PROJECTMAP_PARITY_PROGRESS;
 
 /** A text with one random edit (see --damage), from `rand`. Whole characters only. */
 const STRAY = ['(', ')', '{', '}', '[', ']', '<', '>', ':', ';', ',', '.', '=', '+', '-', '*', '/', '%', '&', '|', '!', '?', '@', '#', '\\', '"', "'", '`', '"""', "'''", '\n', '\t', ' '];
@@ -404,7 +404,7 @@ function collect(p, out, root) {
   }
   if (st.isDirectory()) {
     const base = path.basename(p);
-    if (base === 'node_modules' || base === '.git' || base === 'dist' || base === '.codegraph') return;
+    if (base === 'node_modules' || base === '.git' || base === 'dist' || base === '.projectmap') return;
     for (const e of fs.readdirSync(p)) collect(path.join(p, e), out, root ?? p);
   } else if (DOC_EXTS.has(path.extname(p).toLowerCase())) {
     const lang = DOC_EXTS.get(path.extname(p).toLowerCase());
@@ -478,11 +478,11 @@ await loadGrammarsForLanguages([...KERNEL_LANGS, 'cfml', ...DOC_EXTS.values()]);
 function documentParts(lang, source, rel) {
   if (docKind(lang) === 'cfml') {
     const before = { cfscript: cfmlCalls.cfscript.calls, cfquery: cfmlCalls.cfquery.calls };
-    process.env.CODEGRAPH_KERNEL_LANGS = 'cfscript,cfquery';
+    process.env.PROJECTMAP_KERNEL_LANGS = 'cfscript,cfquery';
     try {
       extractFromSource(rel, source, lang);
     } finally {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     }
     return { cfscript: cfmlCalls.cfscript.calls - before.cfscript, cfquery: cfmlCalls.cfquery.calls - before.cfquery };
   }
@@ -613,7 +613,7 @@ let deferred = 0;
 let processed = 0; // collected files minus content-detect skips
 let totals = { nodes: 0, edges: 0, refs: 0 };
 
-process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+process.env.PROJECTMAP_KERNEL_LANGS = 'all';
 
 // An Objective-C++ `.mm` file is read by extractFromSource, in parts when the
 // Objective-C++ splitter finds C++ in it (objcpp-extractor.ts), each part
@@ -1366,8 +1366,8 @@ function compareObjcppTexts(rel, source, label, reads) {
   }
   if (!reads) return;
   const runs = [];
-  const before = process.env.CODEGRAPH_KERNEL;
-  process.env.CODEGRAPH_KERNEL = '0';
+  const before = process.env.PROJECTMAP_KERNEL;
+  process.env.PROJECTMAP_KERNEL = '0';
   try {
     const r = reader.extractObjcpp(rel, source, (t, language) => {
       runs.push({ language, text: t });
@@ -1375,8 +1375,8 @@ function compareObjcppTexts(rel, source, label, reads) {
     });
     if (r === null) runs.push({ language: 'objc', text: source });
   } finally {
-    if (before === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = before;
+    if (before === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = before;
   }
   const mine = JSON.parse(k.debugDocument('objcppRuns', source, rel));
   const n = mine.error === null ? Math.max(runs.length, mine.runs.length) : mine.runs.length;
@@ -1518,9 +1518,9 @@ function compareHook(lang, rel, source, label) {
     if (!hoisted.arena.includes('_$')) s.standInCut++;
     const a = kernel.decodeExtractBuffers(applied, rel, lang);
     if (!kernel.kernelWritesCommonJsRequires(lang)) a.unresolvedReferences.push(...commonJsRequireRefs(rel, source, lang));
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const r = extractFromSource(rel, source, lang);
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     const canon = (x) => JSON.stringify([x.nodes.map(canonNode), x.edges.map(canonEdge), x.unresolvedReferences.map(canonRef), x.errors]);
     if (canon(a) !== canon(r)) {
       s.standInDiffers++;
@@ -1577,7 +1577,7 @@ for (const { file, lang: fileLang, root } of files) {
   }
   processed++;
 
-  delete process.env.CODEGRAPH_KERNEL; // kernel path on
+  delete process.env.PROJECTMAP_KERNEL; // kernel path on
   let kres;
   if (isDoc) {
     // A document: the engine's path with the route on. One kernel call reads
@@ -1672,7 +1672,7 @@ for (const { file, lang: fileLang, root } of files) {
     deferReasons.set(reason, (deferReasons.get(reason) ?? 0) + 1);
     continue;
   }
-  process.env.CODEGRAPH_KERNEL = '0'; // wasm path
+  process.env.PROJECTMAP_KERNEL = '0'; // wasm path
   // languages/erlang.ts keeps a file's export set and last function in module
   // state keyed by its path, and reuses them when the next extraction has the
   // same path (a known quirk of the reference; the kernel reads each call
@@ -1681,7 +1681,7 @@ for (const { file, lang: fileLang, root } of files) {
   // copy as an index reads a file.
   if (lang === 'erlang') extractFromSource('kernel-parity/erlang-memo.erl', 'm() -> ok.\n', 'erlang');
   const wres = extractFromSource(rel, source, lang);
-  delete process.env.CODEGRAPH_KERNEL;
+  delete process.env.PROJECTMAP_KERNEL;
   if (wres.errors.some((e) => /^Parse timed out after|ran past its/.test(e.message ?? ''))) wasmTimeouts++;
   // A file the kernel read from a tree with an error (the plain path; an
   // engine-path file's parts are not told apart). Such a file never reached

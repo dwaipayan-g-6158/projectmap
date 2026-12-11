@@ -1,6 +1,6 @@
 # tree-sitter-dart — provenance
 
-The kernel's vendored C (`codegraph-kernel/grammars/dart/`) is the `src/` of
+The kernel's vendored C (`projectmap-kernel/grammars/dart/`) is the `src/` of
 [UserNobody14/tree-sitter-dart](https://github.com/UserNobody14/tree-sitter-dart)
 (MIT) at master commit `0038280b774b65c1b89ba7fec50624d8baed9fe1`
 (2026-10-18, "fix(parser): require single-record type commas (#109)"),
@@ -53,10 +53,10 @@ What the extractors read differently because of it (both engines):
 ```
 git clone https://github.com/UserNobody14/tree-sitter-dart && cd tree-sitter-dart
 git checkout 0038280b774b65c1b89ba7fec50624d8baed9fe1
-cp src/parser.c src/scanner.c /path/to/codegraph/codegraph-kernel/grammars/dart/
-cp src/tree_sitter/*.h /path/to/codegraph/codegraph-kernel/grammars/dart/tree_sitter/
+cp src/parser.c src/scanner.c /path/to/projectmap/projectmap-kernel/grammars/dart/
+cp src/tree_sitter/*.h /path/to/projectmap/projectmap-kernel/grammars/dart/tree_sitter/
 npx -y tree-sitter-cli@0.25.10 build --wasm -o tree-sitter-dart.wasm .
-cp tree-sitter-dart.wasm /path/to/codegraph/src/extraction/wasm/
+cp tree-sitter-dart.wasm /path/to/projectmap/src/extraction/wasm/
 ```
 
 `build --wasm` compiles the checked-in `src/parser.c`; it does not regenerate

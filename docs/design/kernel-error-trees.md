@@ -8,7 +8,7 @@ moving a language added later over.
 
 ## Why
 
-Every walker of `codegraph-kernel` used to return `defer:` for a file whose parse
+Every walker of `projectmap-kernel` used to return `defer:` for a file whose parse
 tree had an error, and the TypeScript reference (`src/extraction/tree-sitter.ts`,
 parsing with the wasm grammar) extracted the file instead. The reason
 (migration plan §0a "Traps", §4b): tree-sitter's error recovery weighs what it
@@ -20,7 +20,7 @@ alive, and was why one language was not routed by default. A native parse of
 the same text **as UTF-16** builds the reference's own tree, so the kernel can
 read it.
 
-## The mechanism (`codegraph-kernel/src/tree.rs`)
+## The mechanism (`projectmap-kernel/src/tree.rs`)
 
 Every walker gets its tree from one entry, `tree::parse(parser, source,
 language)` (a second entry, `tree::parse_stopping_in_error`, served the two
@@ -310,7 +310,7 @@ Python, Java, Go, C, C++ and Pascal, three of Objective-C). The full suite:
 1,030 files passed and 2 skipped, 13,662 tests passed, 0 failed. Speed was not
 measured on Linux.
 
-## The panic guard (`codegraph-kernel/src/panic_guard.rs`)
+## The panic guard (`projectmap-kernel/src/panic_guard.rs`)
 
 A Rust panic that reached the napi boundary aborted the whole Node process
 (`fatal runtime error: failed to initiate panic`, exit 134): nothing above the
@@ -322,7 +322,7 @@ contains `defer:` and never starts with `timeout:`: the TypeScript side treats i
 as a kernel failure, writes its one warning per language and hands the file to
 the reference. The process lives and the next file extracts. A panic in the
 cFnPtr scan throws to its caller in `c-fnptr-synthesizer.ts`, which writes one
-warning (`[codegraph-kernel] cFnPtr scan failed (…) — falling back to the JS
+warning (`[projectmap-kernel] cFnPtr scan failed (…) — falling back to the JS
 sweep`), forgets what the scan's earlier batches merged, and takes its JS
 sweep over every file, as it does without a kernel.
 
@@ -418,14 +418,14 @@ two, and the kernel's graph was not the reference's; on every other platform
 the two were the same.
 
 **The rule: every C file of the kernel is compiled with a signed `char`, as
-the wasm build is.** `codegraph-kernel/build.rs` makes every `cc::Build`
+the wasm build is.** `projectmap-kernel/build.rs` makes every `cc::Build`
 through one function that passes `-fsigned-char` (MSVC's `char` is signed and
 it rejects the flag). The grammar crates and tree-sitter's own C are compiled
 by their own build scripts, which take C flags from the environment alone:
-`codegraph-kernel/.cargo/config.toml` sets `CFLAGS_<target>` to
+`projectmap-kernel/.cargo/config.toml` sets `CFLAGS_<target>` to
 `-fsigned-char` for every target the kernel is released for and for the
 other common targets whose `char` is unsigned. Cargo reads that file when it
-runs from `codegraph-kernel/` (as `scripts/build-kernel.sh` and a plain
+runs from `projectmap-kernel/` (as `scripts/build-kernel.sh` and a plain
 `cargo build` or `cargo test` there do), and leaves a variable that is
 already set alone. Whatever reaches the compiler, `build.rs` asks it, with
 exactly the environment the crates see, whether `char` is signed, and stops a
@@ -622,7 +622,7 @@ process): 9,819 cases, 0 crashes, 0 errors that were neither `defer:` nor
 `timeout:`.
 
 **Nothing else moved:** `compare-graphs.mjs` against the previous build, both
-parsers (kernel and `CODEGRAPH_KERNEL=0`), on one repository per kernel
+parsers (kernel and `PROJECTMAP_KERNEL=0`), on one repository per kernel
 language, four CFML repositories, the test fixtures and the seven Python
 repositories: 37 of 37 graphs identical each way. The emission-order check with
 every language routed over one repository per language: 9,812 files, 0
@@ -761,7 +761,7 @@ change, and that run covers this one.
 
 ## C and C++ (policies `All` and `Ascii`)
 
-One walker reads both (`codegraph-kernel/src/ccpp/mod.rs`). `c` is on `All`:
+One walker reads both (`projectmap-kernel/src/ccpp/mod.rs`). `c` is on `All`:
 tree-sitter-c has no external scanner, so its UTF-16 tree is the reference's
 on every text. `cpp` is on `Ascii`, the first language that ships with it: its
 scanner asks the platform about characters, so a C++ file with an error and a
@@ -771,7 +771,7 @@ pre-parsed (the macro blanking family runs on the TypeScript side before the
 call, on both arms), and `.h` is C or C++ by content, decided there too.
 
 The reference's paths for a tree with an error were all in the walker already,
-written for a measurement hatch (`CODEGRAPH_KERNEL_CCPP_ERROR_EXTRACT=1`) that
+written for a measurement hatch (`PROJECTMAP_KERNEL_CCPP_ERROR_EXTRACT=1`) that
 read the UTF-8 tree of a file with an error: the C++ brace scopes
 (`cpp-brace-scopes.ts`, `ccpp/brace_scopes.rs`, read against each other line
 by line: the same scan; `atNamespaceScope` is not ported because only
@@ -886,7 +886,7 @@ reference's with it; a file that defined such a macro and deferred never met
 the compare before. Its kernel arm now takes the same post-step.
 
 **Nothing else moved:** `compare-graphs.mjs` against the previous build, both
-parsers (kernel and `CODEGRAPH_KERNEL=0`), on one repository per kernel
+parsers (kernel and `PROJECTMAP_KERNEL=0`), on one repository per kernel
 language, four CFML repositories, the test fixtures and six of the C/C++
 repositories above: 37 of 37 graphs identical each way (the C and C++ ones
 too: the kernel now reads what it deferred, and reads it as the reference
@@ -1257,7 +1257,7 @@ parsers, on one repository per kernel language (AFNetworking for
 Objective-C), four CFML repositories, the test fixtures and the nine other
 Objective-C repositories above, in the default environment (where the previous
 build read Objective-C with the reference, it being opt-in there) and with
-`CODEGRAPH_KERNEL=0`: 40 of 40 identical each way. The sweep with every language routed over one
+`PROJECTMAP_KERNEL=0`: 40 of 40 identical each way. The sweep with every language routed over one
 repository per language, against the previous build: line for line the same
 but for Objective-C (AFNetworking with one damaged copy per file, 26 texts
 read from a tree with an error, none deferred, where 26 deferred).
@@ -1457,7 +1457,7 @@ nor `timeout:`; the six deferrals are the synthetic deep-nesting cases (the
 stack guard).
 
 **Nothing else moved:** `compare-graphs.mjs` against the previous build, both
-parsers (the default environment and `CODEGRAPH_KERNEL=0`), on one repository
+parsers (the default environment and `PROJECTMAP_KERNEL=0`), on one repository
 per kernel language, four CFML repositories and the test fixtures: 31 of 31
 graphs identical each way; in the default environment, where this build reads
 Pascal natively and the previous one with the reference, the eight Pascal
@@ -1970,7 +1970,7 @@ nor `timeout:`.
 
 **Nothing else moved:** `compare-graphs.mjs` against the previous build in
 the default environment (where the previous build did not route COBOL and
-this one does), and with `CODEGRAPH_KERNEL=0`: one repository per kernel
+this one does), and with `PROJECTMAP_KERNEL=0`: one repository per kernel
 language, four CFML repositories, the test fixtures and the COBOL
 repositories above, 44 of 44 graphs identical each way. The emission-order
 check with every language routed over one repository per language: per
@@ -2507,7 +2507,7 @@ replaced by the walk back above).
 
 All measured on the build of this change (macOS, Apple silicon). A CFML file
 is compared two ways: on the engine's own path (`extractFromSource`, kernel
-routed against `CODEGRAPH_KERNEL=0`, as `scripts/kernel-parity.mjs` does for
+routed against `PROJECTMAP_KERNEL=0`, as `scripts/kernel-parity.mjs` does for
 `.cfc` / `.cfm` / `.cfs`), and part by part (every part the engine handed the
 kernel, the kernel on that part against `TreeSitterExtractor` on the same
 part), which is where a difference can be read.
@@ -2544,7 +2544,7 @@ that were neither `defer:` nor `timeout:` (8 `defer:`, the fuzzer's
 20,000-deep brackets, which the stack guard hands to the reference).
 
 **Nothing else moved:** `compare-graphs.mjs` against the previous build, in
-the default environment and with `CODEGRAPH_KERNEL=0`, on one repository per
+the default environment and with `PROJECTMAP_KERNEL=0`, on one repository per
 kernel language, the eleven CFML repositories above and the test fixtures: 38
 of 38 graphs identical each way. The every-language sweep over one repository
 per language: per language the same counts, deferrals and differences as the
@@ -2664,7 +2664,7 @@ passed, 0 failed. Speed was not measured on Linux.
 
 ## TypeScript, TSX, JavaScript, JSX and ArkTS (policy `Ascii`)
 
-One walker family reads the five ids (`codegraph-kernel/src/tsjs/`: `mod.rs`,
+One walker family reads the five ids (`projectmap-kernel/src/tsjs/`: `mod.rs`,
 `extractors.rs`, `fnref.rs`, and `arkts.rs` for the ArkTS dialect). Their
 scanners ask the platform about characters, so the five are on `Ascii`, as
 C++ is: a file with a parse error is read natively when it is all ASCII, and
@@ -2808,7 +2808,7 @@ id, through `extractFile`): 10,152 cases, 0 crashes, 0 errors that were
 neither `defer:` nor `timeout:`.
 
 **Nothing else moved:** `compare-graphs.mjs` against the previous build, both
-parsers (the default environment and `CODEGRAPH_KERNEL=0`), on one repository
+parsers (the default environment and `PROJECTMAP_KERNEL=0`), on one repository
 per kernel language, four CFML repositories, the test fixtures and outline,
 React, ESLint, Radix primitives and CoolMallArkTS: 36 of 36 graphs identical
 each way. The sweep with every language routed over one repository per
@@ -3093,7 +3093,7 @@ through `extractFile`): 12,195 cases, 0 crashes, 0 errors that were neither
 `defer:` nor `timeout:`.
 
 **Nothing else moved:** `compare-graphs.mjs` against the previous build,
-both parsers (the default environment and `CODEGRAPH_KERNEL=0`), on one
+both parsers (the default environment and `PROJECTMAP_KERNEL=0`), on one
 repository per kernel language, four CFML repositories, the test fixtures
 and the nine PHP corpora above but monolog (one of the first set): 40 of 40
 graphs identical each way. The sweep with every language routed over one
@@ -3565,7 +3565,7 @@ parse in both engines and extract the same, and
 `ruby-heredoc-long-word.test.ts` pins the shapes.
 
 **Nothing else moved:** `compare-graphs.mjs` against the previous build, both
-parsers (the default environment and `CODEGRAPH_KERNEL=0`), on one repository
+parsers (the default environment and `PROJECTMAP_KERNEL=0`), on one repository
 per kernel language, four CFML repositories and the test fixtures: 31 of 31
 graphs identical each way; with the kernel, the Ruby corpora (syntax_suggest,
 sorbet's test data, ruby/spec, ruby/ruby's tests, tzinfo-data, rails,
@@ -5022,7 +5022,7 @@ was not measured on Linux.
 ## Lua and Luau (policy `Ascii`)
 
 One walker (`lua.rs`) reads both ids, each with its own grammar: Lua's is
-compiled from the sources in `codegraph-kernel/grammars/lua`, Luau's is the
+compiled from the sources in `projectmap-kernel/grammars/lua`, Luau's is the
 `tree-sitter-luau` crate. Both external scanners ask the platform about
 characters (`iswspace`), so a UTF-16 tree is the reference's only for an
 all-ASCII text: `lua` and `luau` are on `Ascii`, as Scala is. A file with a
@@ -5460,7 +5460,7 @@ both parsers, on one repository per kernel language, four CFML repositories,
 the test fixtures and the VB.NET projects (CompactGUI, staxrip, PCL2,
 SCrawler, the desktop guide's samples): 35 of 36 identical each way; the
 desktop guide's samples identical with the resolver in one process
-(`CODEGRAPH_NO_PARALLEL_RESOLVE=1`), both parsers, since its default-mode
+(`PROJECTMAP_NO_PARALLEL_RESOLVE=1`), both parsers, since its default-mode
 graph varies from run to run on the previous build against itself (a few
 `references` edges to same-named fields of different samples), the class the
 port checklist records for Roslyn's compiler sources, which are compared the

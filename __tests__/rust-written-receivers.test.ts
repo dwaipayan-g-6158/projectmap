@@ -18,10 +18,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const roots: string[] = [];
-const graphs: Record<'issue' | 'variants' | 'keeps', CodeGraph> = {} as never;
+const graphs: Record<'issue' | 'variants' | 'keeps', ProjectMap> = {} as never;
 
 async function index(name: keyof typeof graphs, files: Record<string, string>): Promise<void> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), `cg-rust-written-${name}-`));
@@ -30,7 +30,7 @@ async function index(name: keyof typeof graphs, files: Record<string, string>): 
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  graphs[name] = await CodeGraph.init(root, { index: true });
+  graphs[name] = await ProjectMap.init(root, { index: true });
 }
 
 const manifest = (name: string): string =>

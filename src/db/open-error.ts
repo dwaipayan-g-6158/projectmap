@@ -1,7 +1,7 @@
 /**
- * Opening a CodeGraph database failed in SQLite itself: report what SQLite
+ * Opening a ProjectMap database failed in SQLite itself: report what SQLite
  * said, with the database's path and a short hint at the usual cause. Before,
- * every such failure came out as "CodeGraph requires node:sqlite (Node.js
+ * every such failure came out as "ProjectMap requires node:sqlite (Node.js
  * 22.5+)", which sent users after their Node version when the file was locked,
  * unreadable, or on a network share. That hint is now only for a runtime that
  * cannot load `node:sqlite` at all (./node-sqlite.ts); an index Windows and WSL
@@ -24,16 +24,16 @@ const SQLITE_CODE_NAMES: readonly string[] = [
 const HINTS: Readonly<Record<string, string>> = {
   SQLITE_BUSY: 'Another process has the database locked; retry when it is done.',
   SQLITE_PERM: 'Check that you can read and write the file and its folder.',
-  SQLITE_READONLY: 'The database or its folder is read-only, and CodeGraph has to write its index there.',
+  SQLITE_READONLY: 'The database or its folder is read-only, and ProjectMap has to write its index there.',
   SQLITE_IOERR:
     'SQLite could not read or write the file. On a network share, or another filesystem without ' +
     'reliable file locking, keep the project and its index on a local disk.',
-  SQLITE_CORRUPT: 'The database is damaged; run "codegraph index" to rebuild it.',
+  SQLITE_CORRUPT: 'The database is damaged; run "projectmap index" to rebuild it.',
   SQLITE_FULL: 'The disk is full.',
   SQLITE_CANTOPEN:
     'Check that the folder exists and that you can read and write it, and that no other program ' +
     '(a backup or antivirus scan, say) holds the file open.',
-  SQLITE_NOTADB: 'The file is not a SQLite database; move it aside and run "codegraph init" to build a new index.',
+  SQLITE_NOTADB: 'The file is not a SQLite database; move it aside and run "projectmap init" to build a new index.',
 };
 
 /** A failure SQLite reported while opening the database at `dbPath`. */
@@ -53,7 +53,7 @@ export class DatabaseOpenError extends Error {
     const sqliteCode = SQLITE_CODE_NAMES[primary] ?? `SQLite error ${String(codes.errcode)}`;
     const hint = HINTS[sqliteCode];
     super(
-      `Could not open the CodeGraph database at ${dbPath}: ${original.message} (${sqliteCode}).${hint ? ` ${hint}` : ''}`,
+      `Could not open the ProjectMap database at ${dbPath}: ${original.message} (${sqliteCode}).${hint ? ` ${hint}` : ''}`,
       { cause: original }
     );
     this.name = 'DatabaseOpenError';

@@ -16,7 +16,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const FILES: Record<string, string> = {
   'package.json': JSON.stringify({ name: 'app' }),
@@ -43,7 +43,7 @@ const FILES: Record<string, string> = {
 
 describe('a TypeScript abstract method', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   let kernel: string | undefined;
 
   beforeEach(() => {
@@ -52,21 +52,21 @@ describe('a TypeScript abstract method', () => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    kernel = process.env.CODEGRAPH_KERNEL;
+    kernel = process.env.PROJECTMAP_KERNEL;
   });
 
   afterEach(() => {
     cg?.close();
     cg = undefined;
     fs.rmSync(root, { recursive: true, force: true });
-    if (kernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernel;
+    if (kernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernel;
   });
 
   it.each(['default', 'wasm'])('is a method of its class, and what a call through the abstract type links to (%s)', async (backend) => {
-    if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-    else delete process.env.CODEGRAPH_KERNEL;
-    cg = await CodeGraph.init(root, { index: true });
+    if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+    else delete process.env.PROJECTMAP_KERNEL;
+    cg = await ProjectMap.init(root, { index: true });
     const graph = cg;
     const declared = graph.getNodesInFile('src/abstractions/api.service.ts')
       .filter((n) => n.kind === 'method' || n.kind === 'function')

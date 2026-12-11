@@ -5,7 +5,7 @@
  * `resolution.test.ts` already covers this end-to-end, but python is in the
  * kernel's DEFAULT_ROUTED set, so in a from-source checkout (no staged .node)
  * that test exercises the *wasm* TreeSitterExtractor while every published
- * bundle extracts python with codegraph-kernel/src/python.rs. A fix applied to
+ * bundle extracts python with projectmap-kernel/src/python.rs. A fix applied to
  * only one arm is a green test over code that never runs.
  *
  * This suite forces the kernel arm and asserts the same two properties:
@@ -23,34 +23,34 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src/index';
+import { ProjectMap } from '../src/index';
 
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
 describe.skipIf(!kernelBuilt)('python call-receiver fabrication (kernel arm)', () => {
   let tempDir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   let savedLangs: string | undefined;
 
   beforeEach(() => {
-    savedLangs = process.env.CODEGRAPH_KERNEL_LANGS;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'python';
+    savedLangs = process.env.PROJECTMAP_KERNEL_LANGS;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'python';
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-py-fab-'));
   });
 
   afterEach(() => {
     cg?.close();
     cg = undefined;
-    if (savedLangs === undefined) delete process.env.CODEGRAPH_KERNEL_LANGS;
-    else process.env.CODEGRAPH_KERNEL_LANGS = savedLangs;
+    if (savedLangs === undefined) delete process.env.PROJECTMAP_KERNEL_LANGS;
+    else process.env.PROJECTMAP_KERNEL_LANGS = savedLangs;
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
@@ -68,7 +68,7 @@ describe.skipIf(!kernelBuilt)('python call-receiver fabrication (kernel arm)', (
       'class Box:\n    def __init__(self):\n        self.data = []\n\n    def build_map(self):\n        self.data.append({"x": 1})\n        rows = {}\n        rows["k"] = []\n        rows["k"].append(2)\n        return rows\n'
     );
 
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     const ledgerAppend = cg
       .getNodesByKind('function')

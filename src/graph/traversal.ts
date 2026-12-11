@@ -446,7 +446,7 @@ export class GraphTraverser {
    * leave out the symbol itself; here a caller that calls it on two lines has
    * both sites, and a symbol that calls itself is a row of its own, flagged
    * `recursive`. Each of those sites is a line to edit when the symbol
-   * changes, so `codegraph callers`, codegraph_callers and codegraph_node's
+   * changes, so `projectmap callers`, projectmap_callers and projectmap_node's
    * trail list them (#2909). The walks that rank and trace keep their own
    * one-row-per-neighbour reading.
    */

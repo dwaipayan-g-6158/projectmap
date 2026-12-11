@@ -12,7 +12,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { DOMINANT_FILE_SQL } from '../src/db/queries';
 
 /** sqlite_stat1 after a sampled ANALYZE of this repo's own index. */
@@ -33,7 +33,7 @@ const SAMPLED_STATS: Array<[string, string, string]> = [
 ];
 
 let root: string | undefined;
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 
 afterEach(() => {
   cg?.close();
@@ -47,7 +47,7 @@ describe('dominant file query plan (#2571)', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-2571-'));
     const body = Array.from({ length: 25 }, (_, i) => `export function f${i}() { return f${i + 1}(); }`).join('\n');
     fs.writeFileSync(path.join(root, 'core.ts'), `${body}\nexport function f25() { return 0; }\n`);
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
 
     const db = (cg as any).db.db;
     db.exec('ANALYZE');
@@ -101,7 +101,7 @@ describe('dominant file query plan (#2571)', () => {
     fs.mkdirSync(path.join(root, 'src'));
     fs.writeFileSync(path.join(root, 'src/zeta.ts'), chain('z'));
     fs.writeFileSync(path.join(root, 'src/alpha.ts'), chain('a'));
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     (cg as any).db.db.exec('ANALYZE');
 
     const dominant = (cg as any).queries.getDominantFile();

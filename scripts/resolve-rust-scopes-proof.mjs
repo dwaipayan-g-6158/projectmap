@@ -1,5 +1,5 @@
 // rust-scopes.ts (src/resolution/rust-scopes.ts) against its port in the native kernel
-// (codegraph-kernel/src/resolve/rust_scopes.rs), function against function
+// (projectmap-kernel/src/resolve/rust_scopes.rs), function against function
 // (docs/design/kernel-resolution.md, "Rust scopes"). Each text is read by both, and every query
 // asked of both; the answers compare as text (scripts/resolve-rust-scopes-lib.mjs). The module's
 // patterns hold no lookahead, so V8 answers them one way in either regexp engine, and the

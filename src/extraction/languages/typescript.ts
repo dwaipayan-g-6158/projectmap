@@ -81,7 +81,7 @@ const EXPORT_TYPE_STAR = /(^|[;{}]|\*\/)([ \t]*export\s+)type(?=\s*\*\s*(?:from|
  * to spaces (offsets survive), so it reads as the `export *` it is to the
  * graph. The grammar has no rule for it (nor does upstream's): `type` parsed
  * as an error, so a barrel of re-exports was reported as producing no symbols
- * and counted by `codegraph status` as a file it could not parse, and the
+ * and counted by `projectmap status` as a file it could not parse, and the
  * kernel handed every such file to the wasm parser (#2474). Only a statement
  * start is blanked, so a mention in a comment or a doc keeps its text. The
  * import resolver reads the statement as written, `type` included, from the

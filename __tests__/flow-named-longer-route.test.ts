@@ -20,7 +20,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 import { resolveNamedSymbolFlow } from '../src/graph/named-symbol-flow';
 
@@ -47,7 +47,7 @@ export function done(): number { return 0; }
 };
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-flow-longer-route-'));
@@ -55,7 +55,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 });
 
 afterAll(() => {
@@ -71,8 +71,8 @@ describe('a named symbol a shorter route reaches first (#2970)', () => {
     expect(lead('entry deep leaf')).toEqual(['entry', 'mid1', 'deep', 'leaf']);
   });
 
-  it("is in codegraph_explore's Flow section", async () => {
-    const res = await new ToolHandler(cg).execute('codegraph_explore', { query: 'entry deep leaf' });
+  it("is in projectmap_explore's Flow section", async () => {
+    const res = await new ToolHandler(cg).execute('projectmap_explore', { query: 'entry deep leaf' });
     const text = res.content?.[0]?.text ?? '';
     const flow = text.slice(text.indexOf('**Flow (call path among the symbols you queried)**'));
     expect(flow).toMatch(

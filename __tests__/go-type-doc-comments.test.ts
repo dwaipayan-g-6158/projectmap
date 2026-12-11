@@ -34,12 +34,12 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 
 const SOURCE = `// Copyright 2026 The Shapes Authors.
 
@@ -117,7 +117,7 @@ func (p Point) Norm() int { return p.X } // Norm's line comment.
 func Next() int { return 0 }
 `;
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 describe('Go doc comments on types declared on their own', () => {
   let savedEnv: Record<string, string | undefined> = {};
@@ -142,11 +142,11 @@ describe('Go doc comments on types declared on their own', () => {
 
   function extract(backend: 'kernel' | 'wasm', source: string): ExtractionResult {
     if (backend === 'wasm') {
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       return extractFromSource('shapes/shapes.go', source, 'go');
     }
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const result = tryKernelExtract('shapes/shapes.go', source, 'go');
     expect(result, 'kernel extraction').not.toBeNull();
     return result!;

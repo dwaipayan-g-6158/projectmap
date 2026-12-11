@@ -2,14 +2,14 @@
  * A Rust file is read as a module its parent declares only by a name Rust
  * could declare: a file named like no identifier (`odd(name.rs`, a copy's
  * `x).rs`) is no module, and its name never becomes part of a pattern — it
- * stopped `codegraph_explore` with an invalid regular expression (#3265
+ * stopped `projectmap_explore` with an invalid regular expression (#3265
  * follow-up). A raw-identifier declaration (`mod r#type;`) loads `type.rs`.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ToolHandler } from '../src/mcp/tools';
 import { inCfgTestFile } from '../src/graph/test-code';
 
@@ -29,9 +29,9 @@ describe('inCfgTestFile on file names that are no identifier', () => {
   });
 });
 
-describe('codegraph_explore with a Rust file named like no identifier', () => {
+describe('projectmap_explore with a Rust file named like no identifier', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.close();
@@ -54,10 +54,10 @@ describe('codegraph_explore with a Rust file named like no identifier', () => {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.writeFileSync(dest, text);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
 
     // A query naming one symbol gets its callers and its test sites apart (#3407).
-    const res = await new ToolHandler(cg).execute('codegraph_explore', { query: 'create_note' });
+    const res = await new ToolHandler(cg).execute('projectmap_explore', { query: 'create_note' });
     expect(res.isError ?? false).toBe(false);
     const text = res.content[0]!.text as string;
     expect(text).toMatch(/\*\*Called by\*\*[^\n]*\n- `odd_caller` — `src\/store\/odd\(name\.rs:2`/);
@@ -65,16 +65,16 @@ describe('codegraph_explore with a Rust file named like no identifier', () => {
 
     // The ranked answer's blast radius, which a one-name query still reaches
     // when the name has several definitions, reads them the same way.
-    const before = process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL;
-    process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL = '0';
+    const before = process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL;
+    process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL = '0';
     let ranked: string;
     try {
-      const r = await new ToolHandler(cg).execute('codegraph_explore', { query: 'create_note' });
+      const r = await new ToolHandler(cg).execute('projectmap_explore', { query: 'create_note' });
       expect(r.isError ?? false).toBe(false);
       ranked = r.content[0]!.text as string;
     } finally {
-      if (before === undefined) delete process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL;
-      else process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL = before;
+      if (before === undefined) delete process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL;
+      else process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL = before;
     }
     const line = ranked.split('\n').find((l) => l.startsWith('- `create_note`')) ?? '';
     expect(line).toMatch(/tests: `src\/store\/tests\.rs`/);

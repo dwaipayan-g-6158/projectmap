@@ -18,7 +18,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 type Files = Record<string, string | null>;
 
@@ -39,7 +39,7 @@ const BASE: Files = {
 };
 
 let root: string | undefined;
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 
 afterEach(() => {
   cg?.close();
@@ -61,7 +61,7 @@ function write(dir: string, files: Files): void {
 }
 
 /** Every node and edge by natural key, edge metadata included, so two indexes of the same files compare directly. */
-function graphOf(graph: CodeGraph): string[] {
+function graphOf(graph: ProjectMap): string[] {
   const keys = new Map(
     graph.getFiles()
       .flatMap((file) => graph.getNodesInFile(file.path))
@@ -73,7 +73,7 @@ function graphOf(graph: CodeGraph): string[] {
 }
 
 /** `<parent> -> <child file>::<child>` for every JSX render edge. */
-function renders(graph: CodeGraph): string[] {
+function renders(graph: ProjectMap): string[] {
   const out: string[] = [];
   for (const file of graph.getFiles()) {
     for (const node of graph.getNodesInFile(file.path)) {
@@ -92,7 +92,7 @@ async function freshGraph(files: Files): Promise<string[]> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-jsx-forward-fresh-'));
   try {
     write(dir, Object.fromEntries(Object.entries(files).filter(([, text]) => text !== null)));
-    const fresh = await CodeGraph.init(dir, { index: true });
+    const fresh = await ProjectMap.init(dir, { index: true });
     try {
       return graphOf(fresh);
     } finally {
@@ -111,7 +111,7 @@ async function freshGraph(files: Files): Promise<string[]> {
 async function indexThenSync(opts: { scoped: boolean }, initial: Files, ...steps: Files[]): Promise<Files> {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-jsx-forward-'));
   write(root, initial);
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
   const files = { ...initial };
   for (const step of steps) {
     write(root, step);

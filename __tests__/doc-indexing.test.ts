@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { execFileSync } from 'child_process';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { DatabaseConnection } from '../src/db';
 import { DocStore } from '../src/docs/doc-store';
 import { EXTRACTION_VERSION } from '../src/extraction/extraction-version';
@@ -19,7 +19,7 @@ const put = (rel: string, body: string | Buffer) => {
 };
 const BT = '`';
 function withStore<T>(fn: (s: DocStore, db: DatabaseConnection) => T): T {
-  const db = DatabaseConnection.open(path.join(dir, '.codegraph', 'codegraph.db'));
+  const db = DatabaseConnection.open(path.join(dir, '.projectmap', 'projectmap.db'));
   try { return fn(new DocStore(db.getDb()), db); } finally { db.close(); }
 }
 const docPaths = () => withStore((s) => s.listFiles().map((f) => f.path));
@@ -37,7 +37,7 @@ afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 describe('full index', () => {
   it('indexes prose files and leaves the code graph as it was', async () => {
     baseProject();
-    let cg = await CodeGraph.init(dir, { index: true });
+    let cg = await ProjectMap.init(dir, { index: true });
     const withDocs = cg.getStats();
     expect(cg.getDocStats()).toMatchObject({ files: 2, sections: 3, oversize: 0 });
     cg.close();
@@ -48,7 +48,7 @@ describe('full index', () => {
     try {
       fs.mkdirSync(path.join(other, 'src'));
       fs.writeFileSync(path.join(other, 'src/a.ts'), 'export function alpha() { return 1; }\n');
-      cg = await CodeGraph.init(other, { index: true });
+      cg = await ProjectMap.init(other, { index: true });
       const without = cg.getStats();
       cg.close();
       expect(withDocs.fileCount).toBe(without.fileCount);
@@ -61,7 +61,7 @@ describe('full index', () => {
 
   it('stamps the new extraction version', async () => {
     baseProject();
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     cg.close();
     expect(EXTRACTION_VERSION).toBe(32);
     withStore((_s, db) => {
@@ -80,7 +80,7 @@ describe('full index', () => {
       put('big.md', Buffer.alloc(2 * 1024 * 1024 + 1, 0x61));
       put('bin.txt', Buffer.from('abc\0def'));
       if (git) execFileSync('git', ['init', '-q'], { cwd: dir });
-      const cg = await CodeGraph.init(dir, { index: true });
+      const cg = await ProjectMap.init(dir, { index: true });
       expect(cg.getDocStats().oversize).toBe(1);
       cg.close();
       expect(docPaths()).toEqual(['README.md', 'docs/arch.md']);
@@ -95,7 +95,7 @@ describe('containment', () => {
     try {
       fs.writeFileSync(path.join(outside, 'notes.md'), '# Keys\nTOPSECRET_VALUE\n');
       fs.symlinkSync(outside, path.join(dir, 'docs', 'outside'), 'junction');
-      const cg = await CodeGraph.init(dir, { index: true });
+      const cg = await ProjectMap.init(dir, { index: true });
       cg.close();
       expect(docPaths()).toEqual(['README.md', 'docs/arch.md']);
       withStore((s) => expect(s.searchSections(['TOPSECRET_VALUE'], 5)).toEqual([]));
@@ -110,7 +110,7 @@ describe('reconcileDocs', () => {
   it('yields to the event loop while it reads many files', async () => {
     const { reconcileDocs } = await import('../src/docs/doc-indexer');
     for (let i = 0; i < 400; i++) put('docs/n' + i + '.md', '# Note ' + i + '\n' + 'text '.repeat(400) + '\n');
-    const cg = await CodeGraph.init(dir, { index: false });
+    const cg = await ProjectMap.init(dir, { index: false });
     let ticks = 0;
     const timer = setInterval(() => { ticks++; }, 1);
     try {
@@ -124,16 +124,16 @@ describe('reconcileDocs', () => {
   });
 });
 
-describe('codegraph status', () => {
-  const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+describe('projectmap status', () => {
+  const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
   const run = (args: string[]) => execFileSync(process.execPath, [BIN, 'status', ...args], {
-    cwd: dir, encoding: 'utf-8', env: { ...process.env, CODEGRAPH_NO_DAEMON: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: dir, encoding: 'utf-8', env: { ...process.env, PROJECTMAP_NO_DAEMON: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
   });
 
   it('reports doc files and sections, human and JSON', async () => {
     baseProject();
     put('big.md', Buffer.alloc(2 * 1024 * 1024 + 1, 0x61));
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     cg.close();
     const json = JSON.parse(run(['--json']).trim().split('\n').filter(Boolean).pop()!);
     expect(json).toMatchObject({ docFiles: 2, docSections: 3, docOversize: 1 });
@@ -144,19 +144,19 @@ describe('codegraph status', () => {
 describe('sync', () => {
   it('follows edits and deletions, full and scoped', async () => {
     baseProject();
-    let cg = await CodeGraph.init(dir, { index: true });
+    let cg = await ProjectMap.init(dir, { index: true });
     put('README.md', '# Project\n## Install\nSteps.\n');
     await cg.sync();
     cg.close();
     expect(headings('README.md')).toEqual(['Project', 'Project > Install']);
 
-    cg = await CodeGraph.open(dir);
+    cg = await ProjectMap.open(dir);
     put('README.md', '# Renamed\n');
     await cg.sync({ paths: ['README.md'] });
     cg.close();
     expect(headings('README.md')).toEqual(['Renamed']);
 
-    cg = await CodeGraph.open(dir);
+    cg = await ProjectMap.open(dir);
     const nodesBefore = cg.getStats().nodeCount;
     fs.rmSync(path.join(dir, 'docs/arch.md'));
     await cg.sync({ paths: ['docs/arch.md'] });
@@ -169,7 +169,7 @@ describe('sync', () => {
 
   it('a new doc file is picked up by a full sync', async () => {
     baseProject();
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     put('docs/new.rst', 'Guide\n=====\ntext\n');
     await cg.sync();
     cg.close();
@@ -179,7 +179,7 @@ describe('sync', () => {
 
   it('a mention survives an edit and sync of the code it names', async () => {
     baseProject();
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     put('src/a.ts', '// moved down\nexport function alpha() { return 2; }\n');
     await cg.sync();
     cg.close();
@@ -209,7 +209,7 @@ describe('config and every other file', () => {
 
   it('stores no value anywhere and leaves out secret, lock and key-value files', async () => {
     everyFileProject();
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     cg.close();
     const paths = docPaths();
     for (const absent of ['prod.env', '.envrc', 'deploy.props', 'package-lock.json']) expect(paths, absent).not.toContain(absent);
@@ -235,7 +235,7 @@ describe('config and every other file', () => {
 
   it('leaves the code graph as it was', async () => {
     everyFileProject();
-    let cg = await CodeGraph.init(dir, { index: true });
+    let cg = await ProjectMap.init(dir, { index: true });
     const withAll = cg.getStats();
     cg.close();
     const other = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-docidx-plain-'));
@@ -244,7 +244,7 @@ describe('config and every other file', () => {
         fs.mkdirSync(path.dirname(path.join(other, rel)), { recursive: true });
         fs.copyFileSync(path.join(dir, rel), path.join(other, rel));
       }
-      cg = await CodeGraph.init(other, { index: true });
+      cg = await ProjectMap.init(other, { index: true });
       const plain = cg.getStats();
       cg.close();
       expect(withAll.fileCount).toBe(plain.fileCount);
@@ -257,13 +257,13 @@ describe('config and every other file', () => {
 
   it('an index from before picks the new files up on its next sync, without a re-index', async () => {
     everyFileProject();
-    let cg = await CodeGraph.init(dir, { index: true });
+    let cg = await ProjectMap.init(dir, { index: true });
     cg.close();
     withStore((s, db) => {
       s.deleteFile('dump.sql');
       db.getDb().prepare("DELETE FROM project_metadata WHERE key = 'doc_index_version'").run();
     });
-    cg = await CodeGraph.open(dir);
+    cg = await ProjectMap.open(dir);
     await cg.sync({ paths: ['src/a.ts'] });
     cg.close();
     expect(docPaths()).toContain('dump.sql');
@@ -271,12 +271,12 @@ describe('config and every other file', () => {
 
   it('a scoped sync removes a file that is no longer a document', async () => {
     everyFileProject();
-    let cg = await CodeGraph.init(dir, { index: true });
+    let cg = await ProjectMap.init(dir, { index: true });
     cg.close();
     expect(docPaths()).toContain('notes.txt');
-    // Still on disk, but a codegraph.json override now makes it code.
-    put('codegraph.json', JSON.stringify({ extensions: { '.txt': 'python' } }));
-    cg = await CodeGraph.open(dir);
+    // Still on disk, but a projectmap.json override now makes it code.
+    put('projectmap.json', JSON.stringify({ extensions: { '.txt': 'python' } }));
+    cg = await ProjectMap.open(dir);
     await cg.sync({ paths: ['notes.txt'] });
     cg.close();
     expect(docPaths()).not.toContain('notes.txt');

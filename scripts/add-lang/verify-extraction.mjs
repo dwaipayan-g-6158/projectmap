@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Sanity-check that codegraph extracted REAL symbols (not just file/import nodes)
+// Sanity-check that projectmap extracted REAL symbols (not just file/import nodes)
 // from a repo for a given language. Exits non-zero on a critical failure so it
 // can drive a write-extractor -> build -> re-check loop.
 //
 // Usage: node scripts/add-lang/verify-extraction.mjs <repo-path> <lang>
-// Reads `codegraph status <repo> --json` using whatever codegraph is on PATH,
-// so it reflects the binary that built the index. Set CODEGRAPH_BIN to read it
-// with another one: a binary, or a build's dist/bin/codegraph.js, which runs
-// with this node. bench.sh exports CODEGRAPH_BIN when it is given one.
+// Reads `projectmap status <repo> --json` using whatever projectmap is on PATH,
+// so it reflects the binary that built the index. Set PROJECTMAP_BIN to read it
+// with another one: a binary, or a build's dist/bin/projectmap.js, which runs
+// with this node. bench.sh exports PROJECTMAP_BIN when it is given one.
 //
 // Exit codes: 0 = pass or soft-warn, 1 = critical fail, 2 = could not run.
 
@@ -21,9 +21,9 @@ if (!repo || !lang) {
   process.exit(2);
 }
 
-// On Windows, npm installs codegraph as a .cmd shim (`npm link` too), and
+// On Windows, npm installs projectmap as a .cmd shim (`npm link` too), and
 // execFileSync can neither find a .cmd by bare name nor run one without a
-// shell. So look where Windows would: the first PATH folder holding codegraph
+// shell. So look where Windows would: the first PATH folder holding projectmap
 // under one of PATHEXT's runnable extensions. Only a .cmd or .bat needs the
 // shell; an .exe or .com is found by the plain call below on its own.
 function findWindowsShim() {
@@ -32,7 +32,7 @@ function findWindowsShim() {
   for (const dir of (process.env.PATH || '').split(path.delimiter)) {
     if (!dir) continue;
     for (const ext of exts) {
-      const file = path.join(dir, `codegraph${ext}`);
+      const file = path.join(dir, `projectmap${ext}`);
       if (existsSync(file)) return ext === '.bat' || ext === '.cmd' ? file : null;
     }
   }
@@ -51,10 +51,10 @@ function quoteForCmd(token) {
   return `"${token.replace(/(\\+)$/, '$1$1')}"`.replace(/[()[\]%!^"`<>&|;, *?]/g, '^$&');
 }
 
-function runCodegraph(args) {
+function runProjectmap(args) {
   const options = { encoding: 'utf8' };
-  const bin = process.env.CODEGRAPH_BIN || (process.platform === 'win32' ? findWindowsShim() : null);
-  if (!bin) return execFileSync('codegraph', args, options);
+  const bin = process.env.PROJECTMAP_BIN || (process.platform === 'win32' ? findWindowsShim() : null);
+  if (!bin) return execFileSync('projectmap', args, options);
   if (/\.[cm]?js$/i.test(bin)) return execFileSync(process.execPath, [bin, ...args], options);
   if (process.platform === 'win32' && /\.(bat|cmd)$/i.test(bin)) {
     // A single command string with no args array: Node hands it to cmd.exe
@@ -66,15 +66,15 @@ function runCodegraph(args) {
 
 let status;
 try {
-  const out = runCodegraph(['status', repo, '--json']);
+  const out = runProjectmap(['status', repo, '--json']);
   status = JSON.parse(out);
 } catch (e) {
-  console.error(`[verify] could not read codegraph status for ${repo}: ${e.message}`);
+  console.error(`[verify] could not read projectmap status for ${repo}: ${e.message}`);
   process.exit(2);
 }
 
 // Kinds that prove the extractor mapped AST node types (everything except
-// 'file' and 'import', which codegraph creates structurally for any language).
+// 'file' and 'import', which projectmap creates structurally for any language).
 const SYMBOL_KINDS = new Set([
   'module', 'class', 'struct', 'interface', 'trait', 'protocol', 'function',
   'method', 'property', 'field', 'variable', 'constant', 'enum', 'enum_member',

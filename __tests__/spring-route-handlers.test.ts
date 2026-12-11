@@ -17,11 +17,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { getKernel, resetKernelForTests } from '../src/extraction/kernel';
 
-const kernelBuilt = fs.existsSync(path.join(__dirname, '../codegraph-kernel/prebuilds',
-  `${process.platform}-${process.arch}`, 'codegraph-kernel.node'));
+const kernelBuilt = fs.existsSync(path.join(__dirname, '../projectmap-kernel/prebuilds',
+  `${process.platform}-${process.arch}`, 'projectmap-kernel.node'));
 
 const POM = '<project><dependencies><dependency><groupId>org.springframework.boot</groupId>'
   + '<artifactId>spring-boot-starter-web</artifactId></dependency></dependencies></project>\n';
@@ -117,11 +117,11 @@ function lineOf(src: string, needle: string): number {
 describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kernelBuilt))(
   'Spring routes link the method they annotate (%s, #851)', (backend) => {
   let dir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeEach(() => {
-    vi.stubEnv('CODEGRAPH_KERNEL', backend === 'wasm' ? '0' : '1');
-    vi.stubEnv('CODEGRAPH_KERNEL_LANGS', 'all');
+    vi.stubEnv('PROJECTMAP_KERNEL', backend === 'wasm' ? '0' : '1');
+    vi.stubEnv('PROJECTMAP_KERNEL_LANGS', 'all');
     resetKernelForTests();
     if (backend === 'native') expect(getKernel()).not.toBeNull();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-851-'));
@@ -135,17 +135,17 @@ describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kerne
     resetKernelForTests();
   });
 
-  async function index(files: Record<string, string>): Promise<CodeGraph> {
+  async function index(files: Record<string, string>): Promise<ProjectMap> {
     for (const [rel, body] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), body);
     }
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
     return cg;
   }
 
   /** Each route of `file` → its handler, as `name@startLine` (`-` for none). */
-  function handlers(g: CodeGraph, file: string): Record<string, string> {
+  function handlers(g: ProjectMap, file: string): Record<string, string> {
     const out: Record<string, string> = {};
     for (const route of g.getNodesInFile(file).filter((n) => n.kind === 'route')) {
       const targets = g.getOutgoingEdges(route.id)

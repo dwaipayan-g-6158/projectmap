@@ -1,5 +1,5 @@
 /**
- * `codegraph status` must not call an index "up to date" while indexed files
+ * `projectmap status` must not call an index "up to date" while indexed files
  * are missing their symbols (#2336, #2335).
  *
  * "Up to date" used to mean only "every file's content hash matches the
@@ -9,7 +9,7 @@
  *     markers, which is stored with a parse error and no symbols (#2336; the
  *     report's file, TypeScript 5.0's `export type * from`, parses since #2474);
  *   - a row stored without its symbols — by an engine whose grammar failed to
- *     load (#2335), or the #1541 wipe — which `codegraph sync` re-indexes.
+ *     load (#2335), or the #1541 wipe — which `projectmap sync` re-indexes.
  *
  * Both are counted in `status` (human and `--json`), and `files --json` carries
  * each file's recorded errors. Exercised against the built CLI so the output
@@ -20,9 +20,9 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 function spawn(cwd: string, args: string[]) {
   return spawnSync(process.execPath, [BIN, ...args], {
@@ -31,9 +31,9 @@ function spawn(cwd: string, args: string[]) {
     timeout: 30_000,
     env: {
       ...process.env,
-      CODEGRAPH_NO_DAEMON: '1',
-      CODEGRAPH_TELEMETRY: '0',
-      CODEGRAPH_NO_UPDATE_CHECK: '1',
+      PROJECTMAP_NO_DAEMON: '1',
+      PROJECTMAP_TELEMETRY: '0',
+      PROJECTMAP_NO_UPDATE_CHECK: '1',
       NO_COLOR: '1',
     },
   });
@@ -54,7 +54,7 @@ describe('status reports files indexed without their symbols (#2336, #2335)', ()
   let dir: string;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-status-health-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-status-health-'));
     fs.mkdirSync(path.join(dir, 'src', 'constants'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'src', 'types'), { recursive: true });
     fs.writeFileSync(
@@ -72,7 +72,7 @@ describe('status reports files indexed without their symbols (#2336, #2335)', ()
   });
 
   async function index(): Promise<void> {
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     await cg.indexAll();
     cg.destroy();
   }
@@ -129,7 +129,7 @@ describe('status reports files indexed without their symbols (#2336, #2335)', ()
     // A row v1.6.2 wrote with its grammar missing (#2335), and a #1541 wipe:
     // both carry the current content hash, so the hash check calls them current.
     const { DatabaseSync } = require('node:sqlite');
-    const db = new DatabaseSync(path.join(dir, '.codegraph', 'codegraph.db'));
+    const db = new DatabaseSync(path.join(dir, '.projectmap', 'projectmap.db'));
     db.prepare('DELETE FROM nodes WHERE file_path IN (?, ?)').run('src/constants/index.ts', 'src/types/database.ts');
     db.prepare('UPDATE files SET node_count = 0, errors = ? WHERE path = ?').run(
       JSON.stringify([{ message: 'Failed to get parser for language: typescript', severity: 'error', code: 'parser_error' }]),
@@ -142,7 +142,7 @@ describe('status reports files indexed without their symbols (#2336, #2335)', ()
     expect(human.status, human.out).toBe(0);
     expect(human.out).not.toContain('Index is up to date');
     expect(human.out).toMatch(/2 files are missing their symbols/);
-    expect(human.out).toContain('codegraph sync');
+    expect(human.out).toContain('projectmap sync');
 
     const json = runJson(dir, ['status', '--json']);
     expect(json.index.filesNeedingReindex).toBe(2);

@@ -10,7 +10,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { aspnetResolver } from '../src/resolution/frameworks/csharp';
 
 /** `<line> <route name> -> <handler>` for every route extract() gives a file. */
@@ -204,7 +204,7 @@ public class ItemsController : ControllerBase
 
 describe("ASP.NET: a controller with no [Route] takes its base class's (#2905)", () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-aspnet-routes-'));
@@ -257,7 +257,7 @@ public class SystemController : BaseApiController
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {

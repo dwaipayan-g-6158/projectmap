@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { DatabaseConnection } from '../src/db';
 import { QueryBuilder } from '../src/db/queries';
 import { createResolver, type ReferenceResolver } from '../src/resolution';
@@ -58,7 +58,7 @@ const absentCall: UnresolvedRef = {
 
 describe('A call of a member no node is named (#2829)', () => {
   const dirs: string[] = [];
-  const graphs: CodeGraph[] = [];
+  const graphs: ProjectMap[] = [];
 
   afterEach(() => {
     for (const cg of graphs.splice(0)) cg.close();
@@ -182,7 +182,7 @@ describe('A call of a member no node is named (#2829)', () => {
   async function indexFixture(isAbsentName?: (original: ResolutionContext['isAbsentName']) => ResolutionContext['isAbsentName']) {
     const dir = tempDir();
     writeFixture(dir);
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     graphs.push(cg);
     const context = (cg as unknown as { resolver: ReferenceResolver }).resolver.getResolutionContext();
     if (isAbsentName) context.isAbsentName = isAbsentName(context.isAbsentName);
@@ -190,7 +190,7 @@ describe('A call of a member no node is named (#2829)', () => {
     return { cg, dir };
   }
 
-  const callers = (cg: CodeGraph, name: string): string[] => {
+  const callers = (cg: ProjectMap, name: string): string[] => {
     const target = cg.getNodesByName(name).find((n) => n.kind === 'function');
     expect(target, name).toBeDefined();
     return cg.getIncomingEdges(target!.id)
@@ -224,7 +224,7 @@ describe('A call of a member no node is named (#2829)', () => {
     const dir = tempDir();
     fs.writeFileSync(path.join(dir, 'store.ts'), 'export class Store { save(): number { return 1; } }\n');
     fs.writeFileSync(path.join(dir, 'main.ts'), "import { Store } from './store';\nexport function useStore(store: Store) { return store.save(); }\n");
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     graphs.push(cg);
     await cg.indexAll();
     fs.writeFileSync(path.join(dir, 'store.ts'), 'export class Store {\n  save(): number { return 1; }\n  restock(): number { return 2; }\n}\n');
@@ -255,7 +255,7 @@ describe('A call of a member no node is named (#2829)', () => {
 function dumpGraph(dir: string): string[] {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
-  const db = new DatabaseSync(path.join(dir, '.codegraph', 'codegraph.db'), { readOnly: true });
+  const db = new DatabaseSync(path.join(dir, '.projectmap', 'projectmap.db'), { readOnly: true });
   try {
     const rows = [
       ...db.prepare(`SELECT s.qualified_name AS source, t.qualified_name AS target, e.kind, e.line, e.col, e.metadata

@@ -3,7 +3,7 @@
  *
  * A minimal Svelte host mounts the three headline components from the package
  * entry against a MOCK adapter and asserts what lands in the document. That is
- * the whole promise of the package in one file: CodeGraph Pro renders these
+ * the whole promise of the package in one file: ProjectMap Pro renders these
  * same components over its own in-process engine reads, so if a screen can be
  * drawn from an object literal here, it can be drawn from a graph there.
  *
@@ -24,7 +24,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   ArchitectureMap,
-  CodegraphUi,
+  ProjectmapUi,
   FlowStrip,
   SearchPalette,
   SymbolView,
@@ -417,7 +417,7 @@ function mockAdapter(): { adapter: GraphAdapter; calls: string[] } {
         // nothing.
         readOnly: true,
         readOnlyReason: 'This host does not store trails.',
-        directory: '.codegraph/ui/trails',
+        directory: '.projectmap/ui/trails',
         skipped: 0,
         bounded: false,
       }),
@@ -638,12 +638,12 @@ describe('@colbymchenry/codegraph-ui — a host renders the package', () => {
     expect(text).toContain('This host does not store trails.');
   });
 
-  it('CodegraphUi installs the adapter before its children ask for data', async () => {
+  it('ProjectmapUi installs the adapter before its children ask for data', async () => {
     const { adapter, calls } = mockAdapter();
     // NOT installed by hand — the provider is the only thing that installs it.
     expect(getGraphAdapter()).not.toBe(adapter);
 
-    mounted = mount(CodegraphUi, { target: host, props: { adapter } }) as Record<string, unknown>;
+    mounted = mount(ProjectmapUi, { target: host, props: { adapter } }) as Record<string, unknown>;
     flushSync();
     expect(getGraphAdapter()).toBe(adapter);
     expect(calls).toEqual([]);

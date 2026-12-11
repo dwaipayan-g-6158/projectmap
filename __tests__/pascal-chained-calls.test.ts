@@ -12,7 +12,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 
@@ -91,11 +91,11 @@ function chainsFrom(code: string, qualifiedName: string): string[] {
   return refsFrom(code, qualifiedName, 'references').filter((r) => /^\{(?:args|call)[@}]/.test(r));
 }
 
-async function withIndex(code: string, check: (cg: CodeGraph) => void): Promise<void> {
+async function withIndex(code: string, check: (cg: ProjectMap) => void): Promise<void> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-pascal-chain-'));
   try {
     fs.writeFileSync(path.join(dir, 'Unit1.pas'), code);
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     try {
       check(cg);
     } finally {
@@ -106,7 +106,7 @@ async function withIndex(code: string, check: (cg: CodeGraph) => void): Promise<
   }
 }
 
-function edgesFrom(cg: CodeGraph, sourceName: string): string[] {
+function edgesFrom(cg: ProjectMap, sourceName: string): string[] {
   const source = cg.getNodesByKind('function').concat(cg.getNodesByKind('method')).find((n) => n.name === sourceName);
   if (!source) return [];
   return cg

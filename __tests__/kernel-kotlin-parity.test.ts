@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm Kotlin extraction parity (R7b of the kernel migration).
  *
- * Asserts the native walker (codegraph-kernel/src/kotlin.rs — grammar
+ * Asserts the native walker (projectmap-kernel/src/kotlin.rs — grammar
  * compiled from the vendored fwcd/tree-sitter-kotlin C sources, the arc's
  * first vendored-grammar-C language) produces the SAME ExtractionResult as the
  * wasm TreeSitterExtractor over the checked-in torture fixture (torture.kt:
@@ -25,7 +25,7 @@
  * (policy Ascii; the error-tree shapes are in kernel-error-tree-parity.test.ts).
  *
  * The full-repo sweep lives in scripts/kernel-parity.mjs.
- * Skips when no kernel binary is staged; CODEGRAPH_KERNEL_EXPECT=1 turns
+ * Skips when no kernel binary is staged; PROJECTMAP_KERNEL_EXPECT=1 turns
  * that into a failure (kernel-scaffold.test.ts).
  */
 
@@ -40,10 +40,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -61,7 +61,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel Kotlin extraction parity', () => {
@@ -84,14 +84,14 @@ describe.skipIf(!kernelBuilt)('kernel Kotlin extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): void {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'kotlin');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'kotlin');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -127,8 +127,8 @@ describe.skipIf(!kernelBuilt)('kernel Kotlin extraction parity', () => {
     // reads `fun interface` itself now; the blanking stays harmless.
     const src = 'package p\n\nfun interface Transformer {\n    fun transform(x: Int): Int\n}\n\n/** Next. */\ninterface Sink {\n    fun put(x: Int)\n}\n\nfun after() { work() }\n';
     assertParity('src/FunIface.kt', src, 4);
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const result = tryKernelExtract('src/FunIface.kt', src, 'kotlin')!;
     expect(result.nodes.some((n) => n.kind === 'interface' && n.name === 'Transformer')).toBe(true);
     expect(result.nodes.some((n) => n.kind === 'interface' && n.name === 'Sink')).toBe(true);
@@ -145,15 +145,15 @@ describe.skipIf(!kernelBuilt)('kernel Kotlin extraction parity', () => {
     // still defers.
     const src = 'class A { fun f() { x = } }\n';
     assertParity('src/Phantom.kt', src, 3);
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     expect(tryKernelExtract('src/Phantom.kt', src, 'kotlin')).not.toBeNull();
     const wide = 'class A { fun f() { x = } } // é\n';
     expect(wide).not.toBe(src);
     expect(tryKernelExtract('src/PhantomWide.kt', wide, 'kotlin')).toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/Phantom.kt', src, 'kotlin');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaWasm.nodes.some((n) => n.kind === 'class' && n.name === 'A')).toBe(true);
   });
 });

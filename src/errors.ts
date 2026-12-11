@@ -1,5 +1,5 @@
 /**
- * CodeGraph Error Classes
+ * ProjectMap Error Classes
  *
  * Custom error types for better error handling and debugging.
  *
@@ -7,7 +7,7 @@
  *
  * @example
  * ```typescript
- * import { FileError, ParseError, setLogger, silentLogger } from 'codegraph';
+ * import { FileError, ParseError, setLogger, silentLogger } from 'projectmap';
  *
  * // Catch specific error types
  * try {
@@ -26,23 +26,23 @@
  */
 
 /**
- * Base error class for all CodeGraph errors.
+ * Base error class for all ProjectMap errors.
  *
- * All CodeGraph-specific errors extend this class, allowing you to catch
- * all CodeGraph errors with a single catch block.
+ * All ProjectMap-specific errors extend this class, allowing you to catch
+ * all ProjectMap errors with a single catch block.
  *
  * @example
  * ```typescript
  * try {
  *   await cg.indexAll();
  * } catch (error) {
- *   if (error instanceof CodeGraphError) {
- *     console.log(`CodeGraph error [${error.code}]: ${error.message}`);
+ *   if (error instanceof ProjectMapError) {
+ *     console.log(`ProjectMap error [${error.code}]: ${error.message}`);
  *   }
  * }
  * ```
  */
-export class CodeGraphError extends Error {
+export class ProjectMapError extends Error {
   /** Error code for categorization (e.g., 'FILE_ERROR', 'PARSE_ERROR') */
   readonly code: string;
   /** Additional context about the error */
@@ -50,7 +50,7 @@ export class CodeGraphError extends Error {
 
   constructor(message: string, code: string, context?: Record<string, unknown>) {
     super(message);
-    this.name = 'CodeGraphError';
+    this.name = 'ProjectMapError';
     this.code = code;
     this.context = context;
 
@@ -64,7 +64,7 @@ export class CodeGraphError extends Error {
 /**
  * Error reading or accessing files
  */
-export class FileError extends CodeGraphError {
+export class FileError extends ProjectMapError {
   readonly filePath: string;
 
   constructor(message: string, filePath: string, cause?: Error) {
@@ -80,7 +80,7 @@ export class FileError extends CodeGraphError {
 /**
  * Error parsing source code
  */
-export class ParseError extends CodeGraphError {
+export class ParseError extends ProjectMapError {
   readonly filePath: string;
   readonly line?: number;
   readonly column?: number;
@@ -109,7 +109,7 @@ export class ParseError extends CodeGraphError {
 /**
  * Error with database operations
  */
-export class DatabaseError extends CodeGraphError {
+export class DatabaseError extends ProjectMapError {
   readonly operation: string;
 
   constructor(message: string, operation: string, cause?: Error) {
@@ -125,7 +125,7 @@ export class DatabaseError extends CodeGraphError {
 /**
  * Error with search operations
  */
-export class SearchError extends CodeGraphError {
+export class SearchError extends ProjectMapError {
   readonly query: string;
 
   constructor(message: string, query: string, cause?: Error) {
@@ -141,7 +141,7 @@ export class SearchError extends CodeGraphError {
 /**
  * Error with vector/embedding operations
  */
-export class VectorError extends CodeGraphError {
+export class VectorError extends ProjectMapError {
   constructor(message: string, operation: string, cause?: Error) {
     super(message, 'VECTOR_ERROR', { operation, cause: cause?.message });
     this.name = 'VectorError';
@@ -154,7 +154,7 @@ export class VectorError extends CodeGraphError {
 /**
  * Error with configuration
  */
-export class ConfigError extends CodeGraphError {
+export class ConfigError extends ProjectMapError {
   constructor(message: string, details?: Record<string, unknown>) {
     super(message, 'CONFIG_ERROR', details);
     this.name = 'ConfigError';
@@ -164,7 +164,7 @@ export class ConfigError extends CodeGraphError {
 /**
  * A refused path — the caller asked for something outside the project root, or
  * for a sensitive system directory. Deliberately a plain `Error` and NOT a
- * {@link CodeGraphError}: it is a security marker every read sink tests with
+ * {@link ProjectMapError}: it is a security marker every read sink tests with
  * `instanceof`, not a categorized operational failure, and the MCP layer treats
  * it as one of the only two "stop trying" conditions (see `mcp/tools.ts`).
  *
@@ -176,7 +176,7 @@ export class ConfigError extends CodeGraphError {
 export class PathRefusalError extends Error {}
 
 /**
- * Simple logger for CodeGraph operations
+ * Simple logger for ProjectMap operations
  *
  * By default, logs to console.warn for warnings and console.error for errors.
  * Can be configured to use custom logging.
@@ -192,15 +192,15 @@ export interface Logger {
  */
 export const defaultLogger: Logger = {
   debug(message: string, context?: Record<string, unknown>): void {
-    if (process.env.CODEGRAPH_DEBUG) {
-      console.debug(`[CodeGraph] ${message}`, context ?? '');
+    if (process.env.PROJECTMAP_DEBUG) {
+      console.debug(`[ProjectMap] ${message}`, context ?? '');
     }
   },
   warn(message: string, context?: Record<string, unknown>): void {
-    console.warn(`[CodeGraph] ${message}`, context ?? '');
+    console.warn(`[ProjectMap] ${message}`, context ?? '');
   },
   error(message: string, context?: Record<string, unknown>): void {
-    console.error(`[CodeGraph] ${message}`, context ?? '');
+    console.error(`[ProjectMap] ${message}`, context ?? '');
   },
 };
 
@@ -233,7 +233,7 @@ export function setLogger(logger: Logger): void {
  * external indexer can hit this every debounce cycle.
  */
 export class LockUnavailableError extends Error {
-  constructor(message = 'CodeGraph file lock unavailable; another process is writing') {
+  constructor(message = 'ProjectMap file lock unavailable; another process is writing') {
     super(message);
     this.name = 'LockUnavailableError';
   }

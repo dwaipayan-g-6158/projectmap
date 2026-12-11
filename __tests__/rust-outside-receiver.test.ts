@@ -11,10 +11,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 
 afterEach(() => {
   cg?.close();
@@ -235,7 +235,7 @@ impl Kid {
 `,
 };
 
-async function index(layout: 'ext' | 'local' = 'ext'): Promise<CodeGraph> {
+async function index(layout: 'ext' | 'local' = 'ext'): Promise<ProjectMap> {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rust-outside-recv-'));
   const files: Record<string, string> = layout === 'local' ? LOCAL_CRATES : {
     'ext/Cargo.toml': '[package]\nname = "ext"\nversion = "0.1.0"\nedition = "2021"\n',
@@ -248,12 +248,12 @@ async function index(layout: 'ext' | 'local' = 'ext'): Promise<CodeGraph> {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, text);
   }
-  cg = await CodeGraph.init(path.join(root, 'app'), { index: true });
+  cg = await ProjectMap.init(path.join(root, 'app'), { index: true });
   return cg;
 }
 
 /** The project functions and methods `fn` calls, by qualified name, sorted. */
-function callsOf(graph: CodeGraph, fn: string): string[] {
+function callsOf(graph: ProjectMap, fn: string): string[] {
   const node = graph.getNodesByName(fn).find((n) => n.kind === 'function' || n.kind === 'method');
   expect(node, fn).toBeDefined();
   return graph.getOutgoingEdges(node!.id)

@@ -18,7 +18,7 @@ import { createRequire } from 'node:module';
 import { referenceContext } from './resolve-via-import-harness.mjs';
 
 const require = createRequire(import.meta.url);
-process.env.CODEGRAPH_KERNEL_RESOLVE = '0';
+process.env.PROJECTMAP_KERNEL_RESOLVE = '0';
 const { getKernel } = require('../dist/extraction/kernel/loader.js');
 const ir = require('../dist/resolution/import-resolver.js');
 const kernel = getKernel();

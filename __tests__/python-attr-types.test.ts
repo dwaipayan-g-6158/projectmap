@@ -19,11 +19,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src/index';
+import { ProjectMap } from '../src/index';
 
 describe('python attribute types from factories and base classes', () => {
   let tempDir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-py-attr-types-'));
@@ -61,7 +61,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'svc.py': 'from client import Client\n\nclass Svc:\n    def __init__(self):\n        self.client = Client.from_env()\n\n    def run(self):\n        self.client.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Client::send@client.py']);
     });
 
@@ -71,7 +71,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'svc.py': 'from client import Client\n\nclass Svc:\n    def __init__(self):\n        self.client = Client.from_env()\n\n    def run(self):\n        self.client.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Client::send@client.py']);
     });
 
@@ -81,7 +81,7 @@ describe('python attribute types from factories and base classes', () => {
         'client.py': 'from base import Base\n\nclass Client(Base):\n    def send(self):\n        pass\n',
         'svc.py': 'from client import Client\n\nclass Svc:\n    def __init__(self):\n        self.client = Client.create()\n\n    def run(self):\n        self.client.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Client::send@client.py']);
     });
 
@@ -91,7 +91,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'svc.py': 'from client import make_client\n\nclass Svc:\n    def __init__(self):\n        self.client = make_client()\n\n    def run(self):\n        self.client.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Client::send@client.py']);
     });
 
@@ -101,7 +101,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'svc.py': 'from client import make_client\n\nclass Svc:\n    def __init__(self):\n        self.client = make_client("x")\n\n    def run(self):\n        self.client.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Client::send@client.py']);
     });
 
@@ -112,7 +112,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'svc.py': 'from app import clients\n\nclass Svc:\n    def __init__(self):\n        self.client = clients.build()\n\n    def run(self):\n        self.client.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Client::send@app/clients.py']);
     });
 
@@ -124,7 +124,7 @@ describe('python attribute types from factories and base classes', () => {
         // not the guess by name an untyped `self.client` would get.
         'svc.py': 'from client import make_client\n\nclass Svc:\n    def __init__(self):\n        self.conn = make_client("x")\n\n    def run(self):\n        self.conn.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual([]);
     });
 
@@ -149,7 +149,7 @@ describe('python attribute types from factories and base classes', () => {
           + '    def c_(self):\n        self.c.close()\n\n    def d_(self):\n        self.d.send()\n\n'
           + '    def e_(self):\n        self.e.send()\n\n    def g_(self):\n        self.g.close()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('a_')).toEqual([]);
       expect(callsFrom('b_')).toEqual([]);
       expect(callsFrom('c_')).toEqual([]);
@@ -163,7 +163,7 @@ describe('python attribute types from factories and base classes', () => {
         'client.py': 'class Client:\n    def send(self):\n        pass\n\nclass Fake:\n    def send(self):\n        pass\n\ndef make_client(test):\n    if test:\n        return Fake()\n    return Client()\n',
         'svc.py': 'from client import make_client\n\nclass Svc:\n    def __init__(self):\n        self.conn = make_client(False)\n\n    def run(self):\n        self.conn.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual([]);
     });
 
@@ -173,7 +173,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'svc.py': 'from client import clients, connect\n\nclass Svc:\n    def __init__(self):\n        self.a = clients()\n        self.b = connect()\n\n    def run(self):\n        self.a.send()\n        self.b.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual([]);
     });
 
@@ -183,7 +183,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'svc.py': 'from client import connect\n\nclass Svc:\n    async def start(self):\n        self.client = await connect()\n\n    def run(self):\n        self.client.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Client::send@client.py']);
     });
 
@@ -194,7 +194,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': 'class Other:\n    def unsign(self, v):\n        return v\n',
         'svc.py': 'from signing import Signer, get_signer\nfrom loader import import_string\n\nclass Svc:\n    def __init__(self, path):\n        self.a = get_signer(path)\n        Backend = import_string(path)\n        self.b = Backend()\n\n    def run(self):\n        self.a.unsign(1)\n        self.b.unsign(2)\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual([]);
     });
 
@@ -205,7 +205,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': 'class Other:\n    def substitute(self):\n        pass\n',
         'shapes/table.py': 'from typing import Optional\nfrom . import box\n\nclass Table:\n    def __init__(self, box: Optional[box.Box] = None):\n        self.box = box\n\n    def run(self):\n        self.box.substitute()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Box::substitute@shapes/box.py']);
     });
 
@@ -214,7 +214,7 @@ describe('python attribute types from factories and base classes', () => {
         'client.py': 'class Session:\n    def send(self):\n        pass\n\ndef session() -> Session:\n    return Session()\n',
         'svc.py': 'from requests import session\n\nclass Svc:\n    def __init__(self):\n        self.http = session()\n\n    def run(self):\n        self.http.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual([]);
     });
 
@@ -226,7 +226,7 @@ describe('python attribute types from factories and base classes', () => {
         'q/a.py': 'class Fake:\n    def send(self):\n        pass\n\ndef make() -> Fake:\n    return Fake()\n',
         'svc.py': 'from q.a import make\n\nclass Svc:\n    def __init__(self):\n        self.client = make()\n\n    def run(self):\n        self.client.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Fake::send@q/a.py']);
     });
   });
@@ -238,7 +238,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'svc.py': 'from client import Client, make_client\n\nclass Svc:\n    def run(self):\n        Client.from_env().send()\n        make_client().send()\n        Client().send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run').filter((c) => c.includes('send'))).toEqual([
         'Client::send@client.py', 'Client::send@client.py', 'Client::send@client.py',
       ]);
@@ -250,7 +250,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'svc.py': 'from client import make_client\n\nclass Svc:\n    def run(self):\n        make_client(1).send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run').filter((c) => c.includes('send'))).toEqual([]);
     });
   });
@@ -263,7 +263,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'child.py': 'from base import Base\n\nclass Child(Base):\n    def run(self):\n        self.repo.save()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Repo::save@repo.py']);
     });
 
@@ -275,7 +275,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'child.py': 'from mid import Mid\n\nclass Child(Mid):\n    def run(self):\n        self.repo.save()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Repo::save@repo.py']);
     });
 
@@ -285,7 +285,7 @@ describe('python attribute types from factories and base classes', () => {
         'base.py': 'from repo import Repo\n\nclass Base:\n    def __init__(self):\n        self.repo = Repo()\n',
         'child.py': 'from base import Base\nfrom repo import Cache\n\nclass Child(Base):\n    def __init__(self):\n        super().__init__()\n        self.repo = Cache()\n\n    def run(self):\n        self.repo.save()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Cache::save@repo.py']);
     });
 
@@ -296,7 +296,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'child.py': 'from base import Base\n\nclass Child(Base):\n    def __init__(self, repo):\n        super().__init__()\n        self.store = repo\n\n    def run(self):\n        self.store.save()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual([]);
     });
 
@@ -306,7 +306,7 @@ describe('python attribute types from factories and base classes', () => {
         'bases.py': 'from repo import Repo, Cache\n\nclass A:\n    def __init__(self):\n        self.store = Repo()\n\nclass B:\n    def __init__(self):\n        self.store = Cache()\n',
         'child.py': 'from bases import A, B\n\nclass Child(A, B):\n    def run(self):\n        self.store.save()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual([]);
     });
 
@@ -316,7 +316,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'child.py': 'from django.views import View\n\nclass Child(View):\n    def run(self):\n        self.repo.save()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // Nothing of the project's assigns `self.repo`, so it is the outside
       // base's — not even guessed as the project's `Repo` by its name.
       expect(callsFrom('run')).toEqual([]);
@@ -333,7 +333,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': 'class Other:\n    def clean(self, v):\n        return v\n',
         'tests.py': 'from forms import ComplexField\n\nclass T:\n    def setUp(self):\n        self.field = ComplexField()\n\n    def run(self):\n        self.field.clean(1)\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['MultiValueField::clean@fields/impl.py']);
     });
 
@@ -343,7 +343,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'child.py': 'from abc import ABC\n\nclass Child(ABC):\n    def run(self):\n        self.repo.save()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Repo::save@repo.py']);
     });
 
@@ -354,7 +354,7 @@ describe('python attribute types from factories and base classes', () => {
           + 'class Book(models.Model):\n    author = models.ForeignKey(Author, on_delete=models.CASCADE)\n\n    def run(self):\n        self.author.save()\n',
         'other.py': DISTRACTOR,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['Author::save@models.py']);
     });
 
@@ -363,7 +363,7 @@ describe('python attribute types from factories and base classes', () => {
         'session.py': 'class Session:\n    def get(self):\n        pass\n',
         'api.py': 'import requests\n\nclass Api:\n    def __init__(self):\n        self.session = requests.Session()\n\n    def run(self):\n        self.session.get()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual([]);
     });
   });
@@ -376,7 +376,7 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'svc.py': 'import app.models\nfrom app import models\n\nclass Svc:\n    def __init__(self, u):\n        self.user = models.User()\n        self.other: app.models.User = u\n\n    def run(self):\n        self.user.save()\n        self.other.save()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['User::save@app/models.py', 'User::save@app/models.py']);
     });
 
@@ -386,13 +386,13 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'svc.py': 'from a import A, B\n\nclass Svc:\n    def __init__(self, f):\n        if f:\n            self.x = A(1)\n        else:\n            self.x = A(2)\n        try:\n            self.y = A()\n        except Exception:\n            self.y = B()\n\n    def run(self):\n        self.x.go()\n        self.y.go()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['A::go@a.py']);
     });
   });
 
   describe('sync converges to a fresh index', () => {
-    const edgesOf = (graph: CodeGraph) =>
+    const edgesOf = (graph: ProjectMap) =>
       graph
         .getNodesByKind('method')
         .filter((n) => n.name === 'run')
@@ -404,8 +404,8 @@ describe('python attribute types from factories and base classes', () => {
       await cg!.sync();
       const synced = edgesOf(cg!);
       cg!.close();
-      fs.rmSync(path.join(tempDir, '.codegraph'), { recursive: true, force: true });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      fs.rmSync(path.join(tempDir, '.projectmap'), { recursive: true, force: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(synced).toEqual(edgesOf(cg));
       void edit;
       return synced;
@@ -417,7 +417,7 @@ describe('python attribute types from factories and base classes', () => {
         'factory.py': 'from client import Client, Fake\n\ndef make():\n    return Client()\n',
         'svc.py': 'from factory import make\n\nclass Svc:\n    def __init__(self):\n        self.client = make()\n\n    def run(self):\n        self.client.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(edgesOf(cg)).toEqual(['Client::send@client.py']);
       const edit = { 'factory.py': 'from client import Client, Fake\n\ndef make():\n    return Fake()\n' };
       write(edit);
@@ -431,7 +431,7 @@ describe('python attribute types from factories and base classes', () => {
         'factory.py': 'from client import Client\n\ndef make(kind):\n    return kind()\n',
         'svc.py': 'from factory import make\n\nclass Svc:\n    def __init__(self):\n        self.conn = make(1)\n\n    def run(self):\n        self.conn.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(edgesOf(cg)).toEqual([]);
       const edit = { 'factory.py': 'from client import Client\n\ndef make(kind) -> Client:\n    return kind()\n' };
       write(edit);
@@ -446,7 +446,7 @@ describe('python attribute types from factories and base classes', () => {
         'factory.py': 'from client import Client, Fake\n\ndef make(kind):\n    return kind()\n',
         'svc.py': 'from factory import make\n\nclass Svc:\n    def __init__(self):\n        self.client = make(1)\n\n    def run(self):\n        self.client.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(edgesOf(cg)).toEqual(['Client::send@client.py']);
       const edit = { 'factory.py': 'from client import Client, Fake\n\ndef make(kind) -> Fake:\n    return kind()\n' };
       write(edit);
@@ -459,7 +459,7 @@ describe('python attribute types from factories and base classes', () => {
         'base.py': 'from repo import Repo, Cache\n\nclass Base:\n    def __init__(self):\n        self.repo = Repo()\n',
         'child.py': 'from base import Base\n\nclass Child(Base):\n    def run(self):\n        self.repo.save()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(edgesOf(cg)).toEqual(['Repo::save@repo.py']);
       const edit = { 'base.py': 'from repo import Repo, Cache\n\nclass Base:\n    def __init__(self):\n        self.repo = Cache()\n' };
       write(edit);
@@ -473,7 +473,7 @@ describe('python attribute types from factories and base classes', () => {
         'base.py': 'from repo import Repo\n\nclass Base:\n    def __init__(self):\n        self.repo = Repo()\n',
         'child.py': 'from base import Base\n\nclass Child(Base):\n    def run(self):\n        self.repo.save()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(edgesOf(cg)).toEqual(['Repo::save@repo.py']);
       fs.rmSync(path.join(tempDir, 'base.py'));
       expect(await convergeAfter({})).toEqual([]);
@@ -486,7 +486,7 @@ describe('python attribute types from factories and base classes', () => {
         'child.py': 'from base import Base\n\nclass Child(Base):\n    def run(self):\n        self.repo.save()\n',
         'unrelated.py': 'def f():\n    return 1\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const spy = vi.spyOn((cg as unknown as { orchestrator: { resurrectTypeDependentEdges: (...a: unknown[]) => string[] } }).orchestrator, 'resurrectTypeDependentEdges');
       write({ 'unrelated.py': 'def f():\n    return 2\n' });
       await cg.sync();
@@ -504,7 +504,7 @@ describe('python attribute types from factories and base classes', () => {
         'svc.py': 'from f import make, make2\n\nclass A:\n    def __init__(self):\n        self.a = make()\n\n    def run(self):\n        self.a.send()\n\n'
           + 'class B:\n    def __init__(self):\n        self.b = make2(1)\n\n    def run(self):\n        self.b.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(edgesOf(cg)).toEqual(['Client::send@client.py']);
       write({ 'f.py': 'from client import Client, Fake\n\ndef make():\n    return Fake()\n\ndef make2(k) -> Client:\n    return k()\n' });
       expect(await convergeAfter({})).toEqual(['Client::send@client.py', 'Fake::send@client.py']);
@@ -517,7 +517,7 @@ describe('python attribute types from factories and base classes', () => {
         'f.py': 'from client import Client\n\ndef make_v2():\n    return Client()\n',
         'svc.py': 'from f import make\n\nclass Svc:\n    def __init__(self):\n        self.c = make()\n\n    def run(self):\n        self.c.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(edgesOf(cg)).toEqual([]);
       write({ 'f.py': 'from client import Client\n\ndef make():\n    return Client()\n' });
       expect(await convergeAfter({})).toEqual(['Client::send@client.py']);
@@ -532,16 +532,16 @@ describe('python attribute types from factories and base classes', () => {
         'other.py': DISTRACTOR,
         'svc.py': svc,
       });
-      process.env.CODEGRAPH_PY_ATTR_RETRY_CEILING = '1';
+      process.env.PROJECTMAP_PY_ATTR_RETRY_CEILING = '1';
       try {
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         expect(edgesOf(cg)).toEqual([]);
         // Three failed candidates, over the ceiling of 1: only `self.c` —
         // assigned from `make`, which the edited file defines — is kept.
         write({ 'client.py': 'class Client:\n    def send(self):\n        pass\n\ndef make(k) -> Client:\n    return k()\n\ndef helper():\n    pass\n' });
         expect(await convergeAfter({})).toEqual(['Client::send@client.py']);
       } finally {
-        delete process.env.CODEGRAPH_PY_ATTR_RETRY_CEILING;
+        delete process.env.PROJECTMAP_PY_ATTR_RETRY_CEILING;
       }
     });
 
@@ -553,7 +553,7 @@ describe('python attribute types from factories and base classes', () => {
         'base.py': 'from repo import Repo\n\nclass Base:\n    def __init__(self):\n        self.store = Repo()\n',
         'child.py': 'from base import Base\n\nclass Child(Base):\n    def run(self):\n        self.store.save()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(edgesOf(cg)).toEqual(['Repo::save@repo.py']);
       const edit = { 'base.py': 'from repo import Repo\n\nclass Base:\n    def __init__(self, repo):\n        self.store = repo\n' };
       write(edit);
@@ -568,7 +568,7 @@ describe('python attribute types from factories and base classes', () => {
         'make.py': 'from a import A\nfrom b import B\n\ndef make(k):\n    if k: return A()\n    return B()\n',
         'svc.py': 'from make import make\n\nclass Svc:\n    def __init__(self):\n        self.c = make(1)\n\n    def run(self):\n        self.c.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual([]);
     });
 
@@ -579,7 +579,7 @@ describe('python attribute types from factories and base classes', () => {
         'make.py': 'from a import A\n\ndef make(k):\n    if k: return A()\n    else: return A()\n',
         'svc.py': 'from make import make\n\nclass Svc:\n    def __init__(self):\n        self.c = make(1)\n\n    def run(self):\n        self.c.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['A::send@a.py']);
     });
 
@@ -588,7 +588,7 @@ describe('python attribute types from factories and base classes', () => {
         'backend.py': 'class Backend:\n    def run(self):\n        pass\n',
         'svc.py': 'from backend import Backend\n\ndef load():\n    return object\n\nclass Svc:\n    def go(self):\n        Backend = load()\n        Backend().run()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('go').filter((c) => c.startsWith('Backend::'))).toEqual([]);
     });
 
@@ -598,7 +598,7 @@ describe('python attribute types from factories and base classes', () => {
         'make.py': 'from client import Client\n\ndef make():\n    return Client()\n',
         'svc.py': 'from make import make\n\nclass Svc:\n    def go(self, make):\n        make().send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('go')).not.toContain('Client::send@client.py');
     });
   });
@@ -610,7 +610,7 @@ describe('python attribute types from factories and base classes', () => {
         'fac.py': 'from a import A\n\nK = 1\n\ndef make():\n    if not K:\n        raise ValueError("bad config: return value missing")\n    print("will yield")\n    return A()\n',
         'svc.py': 'from fac import make\n\nclass Svc:\n    def __init__(self):\n        self.c = make()\n\n    def run(self):\n        self.c.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run')).toEqual(['A::send@a.py']);
     });
 
@@ -621,7 +621,7 @@ describe('python attribute types from factories and base classes', () => {
         'fac.py': 'from a import A\n\ndef make() -> A:\n    return A()\n',
         'svc.py': 'from fac import make\n\nclass Svc:\n    def run(self):\n        self.c = make()\n        self.c.send()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('run').filter((c) => c.includes('::send@'))).toEqual(['A::send@a.py']);
     });
   });

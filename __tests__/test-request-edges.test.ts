@@ -10,7 +10,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { Node } from '../src/types';
 import { buildNode } from '../src/ui-server/api/node';
 
@@ -19,18 +19,18 @@ afterEach(() => {
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
 });
 
-async function indexed(files: Record<string, string>): Promise<{ cg: CodeGraph; root: string }> {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-test-requests-'));
+async function indexed(files: Record<string, string>): Promise<{ cg: ProjectMap; root: string }> {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-test-requests-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  return { cg: await CodeGraph.init(root, { index: true }), root };
+  return { cg: await ProjectMap.init(root, { index: true }), root };
 }
 
 /** Every test-request edge as `test → route`. */
-function requests(cg: CodeGraph): string[] {
+function requests(cg: ProjectMap): string[] {
   const out: string[] = [];
   for (const route of cg.getNodesByKind('route')) {
     for (const { node, edge } of cg.getCallers(route.id)) {
@@ -42,7 +42,7 @@ function requests(cg: CodeGraph): string[] {
   return out.sort();
 }
 
-const method = (cg: CodeGraph, name: string): Node => {
+const method = (cg: ProjectMap, name: string): Node => {
   const n = cg.getNodesByKind('method').find((m) => m.name === name);
   if (!n) throw new Error(`no method ${name}`);
   return n;
@@ -305,7 +305,7 @@ class NotRequestsTest extends TestCase {
  * that no Java route serves (an actuator path, a controller in a module the
  * index lacks) landed on a TypeScript server's catch-all `GET /*`. That
  * server's code then counted the Java suite among its dependents, and
- * `codegraph affected` selected Java tests for a change to the web app.
+ * `projectmap affected` selected Java tests for a change to the web app.
  */
 describe("a test's request stays in its own program (#3320)", () => {
   const EXPRESS_CATCH_ALL = {

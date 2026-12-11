@@ -13,7 +13,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
 import { buildScreens } from '../src/ui-server/api/screens';
 import {
@@ -239,7 +239,7 @@ describe('tanstack: destinations', () => {
 
 describe('tanstack: a routed app end to end', () => {
   let tmpDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   function write(rel: string, content: string): void {
     const full = path.join(tmpDir, rel);
@@ -336,7 +336,7 @@ describe('tanstack: a routed app end to end', () => {
         '  return <button onClick={nowhere} />\n' +
         '}\n'
     );
-    cg = CodeGraph.initSync(tmpDir);
+    cg = ProjectMap.initSync(tmpDir);
     await cg.indexAll();
   });
 
@@ -420,7 +420,7 @@ describe('tanstack: a routed app end to end', () => {
 
 describe('tanstack: a code-based app whose root is written with its context, end to end', () => {
   let tmpDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     await initGrammars();
@@ -473,7 +473,7 @@ describe('tanstack: a code-based app whose root is written with its context, end
         'const routeTree = rootRoute.addChildren([indexRoute, dashboardLayoutRoute.addChildren([dashboardIndexRoute, invoiceRoute])])\n' +
         'export const router = createRouter({ routeTree, context: { auth: undefined! } })\n'
     );
-    cg = CodeGraph.initSync(tmpDir);
+    cg = ProjectMap.initSync(tmpDir);
     await cg.indexAll();
   });
 

@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm R extraction parity (R7b batch 4 of the kernel migration).
  *
- * Asserts the native walker (codegraph-kernel/src/rlang.rs) produces the SAME
+ * Asserts the native walker (projectmap-kernel/src/rlang.rs) produces the SAME
  * ExtractionResult as the wasm TreeSitterExtractor — nodes, edges, and
  * unresolved refs compared as canonicalized multisets — over the checked-in
  * torture fixture (torture.R: every visitNode-hook branch — function/variable/
@@ -18,7 +18,7 @@
  *
  * The full-repo sweep lives in scripts/kernel-parity.mjs (dplyr/ggplot2/shiny
  * for the §5 gate); this suite keeps the invariant alive in `npm test`.
- * Skips when no kernel binary is staged; CODEGRAPH_KERNEL_EXPECT=1 turns that
+ * Skips when no kernel binary is staged; PROJECTMAP_KERNEL_EXPECT=1 turns that
  * into a failure (kernel-scaffold.test.ts).
  */
 
@@ -33,10 +33,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -54,7 +54,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel R extraction parity', () => {
@@ -77,14 +77,14 @@ describe.skipIf(!kernelBuilt)('kernel R extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'r');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'r');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -143,16 +143,16 @@ describe.skipIf(!kernelBuilt)('kernel R extraction parity', () => {
     // `x <-` with no rhs is a MISSING-node incomplete (genuinely broken).
     const broken = 'ok_fn <- function() 1\nx <-\n';
     assertParity('src/broken.R', broken, 2);
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/broken.R', broken, 'r');
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/broken.R', broken, 'r');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
     expect(viaKernel!.errors, 'errors').toEqual(viaWasm.errors);
     // The same text with a character outside ASCII defers.
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const wide = `${broken}# é\n`;
     expect(wide).not.toBe(broken);
     expect(tryKernelExtract('src/broken-wide.R', wide, 'r')).toBeNull();

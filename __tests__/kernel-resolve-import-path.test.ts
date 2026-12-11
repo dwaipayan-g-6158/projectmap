@@ -1,5 +1,5 @@
 /**
- * resolveImportPath in the native kernel (codegraph-kernel/src/resolve/import_path.rs,
+ * resolveImportPath in the native kernel (projectmap-kernel/src/resolve/import_path.rs,
  * module_config.rs, python_modules.rs, jsonc.rs) and Node's `path` (jspath.rs),
  * held to the TypeScript reference (docs/design/kernel-resolution.md, "The
  * import-path port"; docs/design/kernel-js-semantics.md, "Node's path").
@@ -43,7 +43,7 @@ import {
 } from '../src/resolution/kernel-route';
 import type { ResolutionContext } from '../src/resolution/types';
 import { LANGUAGES } from '../src/types';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { FUNCTIONS, enumeration, randomCall, compareBatch } from '../scripts/jspath-proof.mjs';
 import { readers, compareReader, randomTexts } from '../scripts/import-path-readers-proof.mjs';
 import { compareOnData, referenceContext, asFlavour, referenceUnder, OTHER } from '../scripts/resolve-import-path-harness.mjs';
@@ -70,11 +70,11 @@ function same(data: Data, calls: Call[]): { answers: (string | null)[]; deferred
   const d = asFlavour(data, OTHER);
   const o = compareOnData(kernel, referenceUnder(OTHER), d, calls, 20, { cwd: d.cwd, drives: d.drives });
   expect(o.diffs, `the ${OTHER} flavour, emulated`).toEqual([]);
-  const saved = process.env.CODEGRAPH_KERNEL_RESOLVE;
+  const saved = process.env.PROJECTMAP_KERNEL_RESOLVE;
   const owner = {};
   const session = createKernelSession(owner);
   try {
-    process.env.CODEGRAPH_KERNEL_RESOLVE = 'check';
+    process.env.PROJECTMAP_KERNEL_RESOLVE = 'check';
     resetKernelRouteCounts();
     const { ctx } = referenceContext(data);
     bindKernelContext(ctx, session);
@@ -84,8 +84,8 @@ function same(data: Data, calls: Call[]): { answers: (string | null)[]; deferred
     expect(counts.answered + counts.deferred).toBe(calls.length);
     return { answers, deferred: r.deferred };
   } finally {
-    if (saved === undefined) delete process.env.CODEGRAPH_KERNEL_RESOLVE;
-    else process.env.CODEGRAPH_KERNEL_RESOLVE = saved;
+    if (saved === undefined) delete process.env.PROJECTMAP_KERNEL_RESOLVE;
+    else process.env.PROJECTMAP_KERNEL_RESOLVE = saved;
     endKernelSession(session);
   }
 }
@@ -473,11 +473,11 @@ run('resolveImportPath in the native kernel', () => {
   describe('the route', () => {
     let owner: object | null = null;
     let session: KernelSession | undefined;
-    const saved = process.env.CODEGRAPH_KERNEL_RESOLVE;
+    const saved = process.env.PROJECTMAP_KERNEL_RESOLVE;
     beforeEach(() => resetKernelRouteCounts());
     afterEach(() => {
-      if (saved === undefined) delete process.env.CODEGRAPH_KERNEL_RESOLVE;
-      else process.env.CODEGRAPH_KERNEL_RESOLVE = saved;
+      if (saved === undefined) delete process.env.PROJECTMAP_KERNEL_RESOLVE;
+      else process.env.PROJECTMAP_KERNEL_RESOLVE = saved;
       endKernelSession(session);
       session = undefined;
       owner = null;
@@ -508,7 +508,7 @@ run('resolveImportPath in the native kernel', () => {
     ];
 
     it('check mode answers every call with both engines and compares the answer, the effects and a second call', () => {
-      process.env.CODEGRAPH_KERNEL_RESOLVE = 'check';
+      process.env.PROJECTMAP_KERNEL_RESOLVE = 'check';
       const { ctx, noted } = bound(DATA);
       const answers = CALLS.map(([a, b, c]) => resolveImportPath(a, b, c as never, ctx));
       expect(answers).toEqual(['index.js', 'src/a.ts', 'src/a.ts', null, 'index.js']);
@@ -519,19 +519,19 @@ run('resolveImportPath in the native kernel', () => {
     });
 
     it('on: the kernel answers and the route performs its effects; off: the reference', () => {
-      delete process.env.CODEGRAPH_KERNEL_RESOLVE;
+      delete process.env.PROJECTMAP_KERNEL_RESOLVE;
       const { ctx, noted } = bound(DATA);
       expect(CALLS.map(([a, b, c]) => resolveImportPath(a, b, c as never, ctx))).toEqual(['index.js', 'src/a.ts', 'src/a.ts', null, 'index.js']);
       expect(noted).toEqual(['package.json']);
       expect(kernelRouteCounts().resolveImportPath).toMatchObject({ calls: 5, answered: 5 });
-      process.env.CODEGRAPH_KERNEL_RESOLVE = '0';
+      process.env.PROJECTMAP_KERNEL_RESOLVE = '0';
       resetKernelRouteCounts();
       expect(resolveImportPath('./a', 'src/b.ts', 'typescript', ctx)).toBe('src/a.ts');
       expect(kernelRouteCounts().resolveImportPath).toMatchObject({ calls: 1, reference: 1 });
     });
 
     it('the gate: a language outside LANGUAGES and a context no resolver made stay with the reference; a lone surrogate defers', () => {
-      process.env.CODEGRAPH_KERNEL_RESOLVE = 'check';
+      process.env.PROJECTMAP_KERNEL_RESOLVE = 'check';
       const { ctx } = bound(DATA);
       expect(() => resolveImportPath('./a', 'src/b.ts', 'constructor' as never, ctx)).toThrow(TypeError);
       expect(() => resolveImportPathReference('./a', 'src/b.ts', 'constructor' as never, ctx)).toThrow(TypeError);
@@ -542,7 +542,7 @@ run('resolveImportPath in the native kernel', () => {
     });
 
     it('check mode throws on an answer that differs (a context that answers the reference and the kernel differently)', () => {
-      process.env.CODEGRAPH_KERNEL_RESOLVE = 'check';
+      process.env.PROJECTMAP_KERNEL_RESOLVE = 'check';
       let asked = 0;
       const { ctx } = bound({ projectRoot: ROOT, files: {} });
       // True for the reference's first probe only: the kernel, asked after it, finds nothing.
@@ -552,7 +552,7 @@ run('resolveImportPath in the native kernel', () => {
     });
 
     it("the memos live as long as the reference's: dropped by clearImportResolverMemos, kept across an epoch", () => {
-      process.env.CODEGRAPH_KERNEL_RESOLVE = 'check';
+      process.env.PROJECTMAP_KERNEL_RESOLVE = 'check';
       const { ctx } = bound(DATA);
       resolveImportPath('./a', 'src/b.ts', 'typescript', ctx);
       const id = kernelSessionIdOf(ctx);
@@ -599,9 +599,9 @@ run('resolveImportPath in the native kernel', () => {
 
   describe('the views a resolver drops', () => {
     it("a project with a class expression, synced 25 times: the kernel's memos of the views the resolver dropped go with them", async () => {
-      const saved = process.env.CODEGRAPH_KERNEL_RESOLVE;
+      const saved = process.env.PROJECTMAP_KERNEL_RESOLVE;
       // Check mode for every call of the index and the syncs: both engines answer each one.
-      process.env.CODEGRAPH_KERNEL_RESOLVE = 'check';
+      process.env.PROJECTMAP_KERNEL_RESOLVE = 'check';
       const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-import-path-views-'));
       const write = (rel: string, text: string) => {
         fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
@@ -615,9 +615,9 @@ run('resolveImportPath in the native kernel', () => {
       for (let i = 0; i < 12; i++) write(`src/m${i}.ts`, `import { helper } from './util';\nimport { Base } from './base';\nexport function f${i}(): number { return helper() + new Base().run(); }\n`);
       const main = (n: number) => `import { helper } from './util';\nimport { Mixed } from './mixed';\nexport function main(): number { return helper() + new Mixed().go() + ${n}; }\n`;
       write('src/main.ts', main(0));
-      let cg: CodeGraph | undefined;
+      let cg: ProjectMap | undefined;
       try {
-        cg = await CodeGraph.init(root, { index: true });
+        cg = await ProjectMap.init(root, { index: true });
         const views = (): number => {
           const resolver = (cg as unknown as { resolver: { context: ResolutionContext } }).resolver;
           return kernel!.debugResolveImportMemoViews!(kernelSessionIdOf(resolver.context));
@@ -643,8 +643,8 @@ run('resolveImportPath in the native kernel', () => {
       } finally {
         cg?.close();
         fs.rmSync(root, { recursive: true, force: true });
-        if (saved === undefined) delete process.env.CODEGRAPH_KERNEL_RESOLVE;
-        else process.env.CODEGRAPH_KERNEL_RESOLVE = saved;
+        if (saved === undefined) delete process.env.PROJECTMAP_KERNEL_RESOLVE;
+        else process.env.PROJECTMAP_KERNEL_RESOLVE = saved;
       }
     }, 120000);
   });

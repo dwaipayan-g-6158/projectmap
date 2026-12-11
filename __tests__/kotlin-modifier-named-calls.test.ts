@@ -12,7 +12,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { tryKernelExtract } from '../src/extraction/kernel';
@@ -20,10 +20,10 @@ import { tryKernelExtract } from '../src/extraction/kernel';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -87,8 +87,8 @@ const callNames = (refs: { referenceKind: string; referenceName: string }[]) =>
   refs.filter((r) => r.referenceKind === 'calls').map((r) => r.referenceName);
 
 describe('Kotlin calls named after a modifier keyword (#3410)', () => {
-  const savedLangs = process.env.CODEGRAPH_KERNEL_LANGS;
-  const savedKernel = process.env.CODEGRAPH_KERNEL;
+  const savedLangs = process.env.PROJECTMAP_KERNEL_LANGS;
+  const savedKernel = process.env.PROJECTMAP_KERNEL;
 
   beforeAll(async () => {
     await initGrammars();
@@ -96,10 +96,10 @@ describe('Kotlin calls named after a modifier keyword (#3410)', () => {
   });
 
   afterEach(() => {
-    if (savedLangs === undefined) delete process.env.CODEGRAPH_KERNEL_LANGS;
-    else process.env.CODEGRAPH_KERNEL_LANGS = savedLangs;
-    if (savedKernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = savedKernel;
+    if (savedLangs === undefined) delete process.env.PROJECTMAP_KERNEL_LANGS;
+    else process.env.PROJECTMAP_KERNEL_LANGS = savedLangs;
+    if (savedKernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = savedKernel;
   });
 
   it('a Gradle script calling annotation(…) in allOpen / noArg parses clean and keeps the calls', () => {
@@ -111,8 +111,8 @@ describe('Kotlin calls named after a modifier keyword (#3410)', () => {
   });
 
   it.runIf(kernelBuilt)('the kernel extracts that script instead of deferring it, as the wasm does', () => {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('build.gradle.kts', GRADLE, 'kotlin');
     expect(viaKernel).not.toBeNull();
     expect(callNames(viaKernel!.unresolvedReferences).filter((n) => n === 'annotation')).toHaveLength(3);
@@ -143,7 +143,7 @@ describe('Kotlin calls named after a modifier keyword (#3410)', () => {
 
 describe('Kotlin calls named after a modifier keyword, end to end (#3410)', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-kotlin-modifier-calls-'));
@@ -155,7 +155,7 @@ describe('Kotlin calls named after a modifier keyword, end to end (#3410)', () =
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {

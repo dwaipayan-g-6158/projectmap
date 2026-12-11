@@ -18,7 +18,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import * as importResolver from '../src/resolution/import-resolver';
 
 const MODULE = 'def check(x):\n    return x\n';
@@ -141,9 +141,9 @@ const AT_THE_TOP: Record<string, string> = {
 
 describe.each(['default', 'wasm'])('Python import roots a project declares (%s)', (backend) => {
   const roots: string[] = [];
-  const open: CodeGraph[] = [];
-  let declared: CodeGraph | undefined;
-  let top: CodeGraph | undefined;
+  const open: ProjectMap[] = [];
+  let declared: ProjectMap | undefined;
+  let top: ProjectMap | undefined;
   let kernel: string | undefined;
 
   function write(root: string, files: Record<string, string>): void {
@@ -153,19 +153,19 @@ describe.each(['default', 'wasm'])('Python import roots a project declares (%s)'
     }
   }
 
-  async function project(files: Record<string, string>): Promise<CodeGraph> {
+  async function project(files: Record<string, string>): Promise<ProjectMap> {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-python-declared-roots-'));
     roots.push(root);
     write(root, files);
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     open.push(cg);
     return cg;
   }
 
   beforeAll(async () => {
-    kernel = process.env.CODEGRAPH_KERNEL;
-    if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-    else delete process.env.CODEGRAPH_KERNEL;
+    kernel = process.env.PROJECTMAP_KERNEL;
+    if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+    else delete process.env.PROJECTMAP_KERNEL;
     declared = await project(DECLARED);
     top = await project(AT_THE_TOP);
   }, 60_000);
@@ -173,12 +173,12 @@ describe.each(['default', 'wasm'])('Python import roots a project declares (%s)'
   afterAll(() => {
     for (const cg of open) cg.close();
     for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
-    if (kernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernel;
+    if (kernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernel;
   });
 
   /** What the function `name` calls, as `target@file`. */
-  function calls(cg: CodeGraph | undefined, name: string): string[] {
+  function calls(cg: ProjectMap | undefined, name: string): string[] {
     const from = cg!.getNodesByKind('function').find((n) => n.name === name);
     expect(from, name).toBeDefined();
     return cg!
@@ -190,7 +190,7 @@ describe.each(['default', 'wasm'])('Python import roots a project declares (%s)'
   }
 
   /** Both tests of a service: through `import mod` and through `from mod import check`. */
-  function reached(cg: CodeGraph | undefined, name: string): string[][] {
+  function reached(cg: ProjectMap | undefined, name: string): string[][] {
     return [calls(cg, `test_${name}_attr`), calls(cg, `test_${name}_name`)];
   }
 
@@ -443,7 +443,7 @@ testpaths = ["tests"]
 
 describe('a build config with Windows line endings', () => {
   let root: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterAll(() => {
     cg?.close();
@@ -461,7 +461,7 @@ describe('a build config with Windows line endings', () => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     const from = cg.getNodesByKind('function').find((n) => n.name === 'test_go')!;
     const called = cg
       .getOutgoingEdges(from.id)

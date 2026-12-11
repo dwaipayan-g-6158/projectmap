@@ -3,7 +3,7 @@
  *
  * The native kernel receives a file's text through N-API as UTF-8, which
  * cannot hold half of a surrogate pair: the kernel would read U+FFFD where
- * the reference (the TypeScript engine, CODEGRAPH_KERNEL=0) reads the string
+ * the reference (the TypeScript engine, PROJECTMAP_KERNEL=0) reads the string
  * as it is, and a name, docstring, signature or import specifier holding the
  * half would differ. No file read from disk holds one (a UTF-8 decode writes
  * U+FFFD itself); a string made in memory and passed to `extractFromSource`
@@ -16,7 +16,7 @@
  * result holds the units), for languages of different walkers and for a
  * Svelte document; the same text with a whole pair there is still the
  * kernel's, and equal to the reference. Skips when no kernel binary is
- * staged; CODEGRAPH_KERNEL_EXPECT=1 turns that into a failure
+ * staged; PROJECTMAP_KERNEL_EXPECT=1 turns that into a failure
  * (kernel-scaffold.test.ts).
  */
 
@@ -41,10 +41,10 @@ import type { ExtractionResult, Language } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -101,7 +101,7 @@ const ILL_FORMED: Array<[string, string]> = [
 /** The control: a whole pair (U+1F600). */
 const WHOLE_PAIR = '😀';
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 /**
@@ -141,11 +141,11 @@ function kernelCalls<T>(fn: () => T): { value: T; calls: number } {
 }
 
 function reference(file: string, text: string, language: Language): ExtractionResult {
-  process.env.CODEGRAPH_KERNEL = '0';
+  process.env.PROJECTMAP_KERNEL = '0';
   try {
     return extractFromSource(file, text, language);
   } finally {
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
   }
 }
 

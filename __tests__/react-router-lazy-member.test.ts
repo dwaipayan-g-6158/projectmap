@@ -9,10 +9,10 @@ import { describe, it, expect, afterAll, afterEach, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rr-lazy-member-'));
@@ -281,7 +281,7 @@ export default function LogoutPage() {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 }, 60_000);
 
 afterAll(() => {
@@ -362,7 +362,7 @@ describe('a data-router lazy loader that picks the export it renders', () => {
 
 describe('a lazy route in a project that also has Vue Router', () => {
   let vueRoot = '';
-  let graph: CodeGraph;
+  let graph: ProjectMap;
   beforeAll(async () => {
     vueRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rr-lazy-member-vue-'));
     const files: Record<string, string> = {
@@ -397,7 +397,7 @@ export function Login() {
       fs.mkdirSync(path.dirname(path.join(vueRoot, rel)), { recursive: true });
       fs.writeFileSync(path.join(vueRoot, rel), content);
     }
-    graph = await CodeGraph.init(vueRoot, { index: true });
+    graph = await ProjectMap.init(vueRoot, { index: true });
   }, 60_000);
   afterAll(() => {
     graph?.close();
@@ -447,7 +447,7 @@ export const router = createBrowserRouter([
   const LINKED = { '/reports': ['ReportList@src/reports/report_list.tsx'] };
 
   let dirs: string[] = [];
-  let graphs: CodeGraph[] = [];
+  let graphs: ProjectMap[] = [];
   afterEach(() => {
     for (const graph of graphs) graph.close();
     for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
@@ -462,16 +462,16 @@ export const router = createBrowserRouter([
     }
   };
   /** A project of `files`, indexed from scratch in a folder of its own. */
-  const indexed = async (files: Files): Promise<{ dir: string; graph: CodeGraph }> => {
+  const indexed = async (files: Files): Promise<{ dir: string; graph: ProjectMap }> => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rr-lazy-member-sync-'));
     dirs.push(dir);
     write(dir, files);
-    const graph = await CodeGraph.init(dir, { index: true });
+    const graph = await ProjectMap.init(dir, { index: true });
     graphs.push(graph);
     return { dir, graph };
   };
   /** Each route's `references` edges, as `name@file`. */
-  const routeLinks = (graph: CodeGraph): Record<string, string[]> => Object.fromEntries(
+  const routeLinks = (graph: ProjectMap): Record<string, string[]> => Object.fromEntries(
     graph.getNodesByKind('route').map((route) => [route.name, graph.getOutgoingEdges(route.id)
       .filter((e) => e.kind === 'references')
       .map((e) => graph.getNode(e.target)!)

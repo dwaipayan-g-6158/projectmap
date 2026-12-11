@@ -15,7 +15,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import type { Node } from '../src/types';
 
 const FILES: Record<string, string> = {
@@ -438,7 +438,7 @@ public class WriteTest {
 
 describe('a Java call\'s arguments pick its overload', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let lines: Record<string, string[]>;
 
   /** The parameter lists a method's call on the given line text reaches (of `only`, when there are two on the line). */
@@ -461,7 +461,7 @@ describe('a Java call\'s arguments pick its overload', () => {
       fs.writeFileSync(path.join(dir, rel), text);
       lines[rel] = text.split('\n');
     }
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
   }, 60_000);
 
   afterAll(() => {

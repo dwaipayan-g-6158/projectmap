@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm Swift extraction parity (R7b of the kernel migration).
  *
- * Asserts the native walker (codegraph-kernel/src/swift.rs) produces the SAME
+ * Asserts the native walker (projectmap-kernel/src/swift.rs) produces the SAME
  * ExtractionResult as the wasm TreeSitterExtractor — nodes, edges, and
  * unresolved refs compared as canonicalized multisets — over the checked-in
  * torture fixture (torture.swift: the DEDICATED in-class property branch
@@ -25,7 +25,7 @@
  * The full-repo sweep lives in scripts/kernel-parity.mjs (Alamofire/vapor/
  * swift-nio, --max-deferral 0.3 — swift error incidence is structurally
  * 9–27% on BOTH arms); this suite keeps the invariant alive in `npm test`.
- * Skips when no kernel binary is staged; CODEGRAPH_KERNEL_EXPECT=1 turns
+ * Skips when no kernel binary is staged; PROJECTMAP_KERNEL_EXPECT=1 turns
  * that into a failure (kernel-scaffold.test.ts).
  */
 
@@ -40,10 +40,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -61,7 +61,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel Swift extraction parity', () => {
@@ -84,14 +84,14 @@ describe.skipIf(!kernelBuilt)('kernel Swift extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): void {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'swift');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'swift');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -150,7 +150,7 @@ describe.skipIf(!kernelBuilt)('kernel Swift extraction parity', () => {
     assertParity('fixtures/TortureTry.swift', source, 10);
     assertParity('fixtures/TortureTry.swift (crlf)', source.replace(/(?<!\r)\n/g, '\r\n'), 10);
 
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const refs = tryKernelExtract('fixtures/TortureTry.swift', source, 'swift')!.unresolvedReferences;
     const lines = source.split(/\r?\n/);
     // Where `token` starts on the first line containing `text`.
@@ -189,7 +189,7 @@ describe.skipIf(!kernelBuilt)('kernel Swift extraction parity', () => {
     assertParity('fixtures/TortureWrappedCalls.swift', source, 5);
     assertParity('fixtures/TortureWrappedCalls.swift (crlf)', source.replace(/(?<!\r)\n/g, '\r\n'), 5);
 
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const refs = tryKernelExtract('fixtures/TortureWrappedCalls.swift', source, 'swift')!.unresolvedReferences;
     const lines = source.split(/\r?\n/);
     // The `kind` refs on the first line containing `text`, by name.
@@ -230,21 +230,21 @@ describe.skipIf(!kernelBuilt)('kernel Swift extraction parity', () => {
     // The kernel parses such a file again as UTF-16, the reference's own tree,
     // when it is all ASCII (policy Ascii, docs/design/kernel-error-trees.md).
     const broken = 'func run<T>(body: () throws -> sending T) -> T { fatalError() }\n';
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/Broken.swift', broken, 'swift');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
     assertParity('src/Broken.swift', broken, 1);
 
     // The same text with one character outside ASCII (in a comment) still
     // defers: tree-sitter-swift's scanner asks the platform about characters.
     const wide = `// é\n${broken}`;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     expect(tryKernelExtract('src/BrokenWide.swift', wide, 'swift')).toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const wideViaWasm = extractFromSource('src/BrokenWide.swift', wide, 'swift');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(wideViaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
   });
 });

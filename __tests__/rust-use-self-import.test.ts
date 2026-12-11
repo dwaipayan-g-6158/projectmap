@@ -19,10 +19,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 
 afterEach(() => {
   cg?.close();
@@ -45,7 +45,7 @@ async function index(files: Record<string, string>, manifest = true): Promise<vo
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, text);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 }
 
 interface Graph {
@@ -63,7 +63,7 @@ function graphOf(): Graph {
   cg = undefined;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
-  const db = new DatabaseSync(path.join(root, '.codegraph', 'codegraph.db'), { readOnly: true });
+  const db = new DatabaseSync(path.join(root, '.projectmap', 'projectmap.db'), { readOnly: true });
   try {
     const label = (file: unknown, name: unknown, kind: unknown): string => `${file}:${kind === 'file' ? '' : name}`;
     const edges = db.prepare(`SELECT e.kind, e.line, s.file_path AS sf, s.qualified_name AS sn, s.kind AS sk,

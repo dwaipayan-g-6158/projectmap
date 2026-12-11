@@ -1,4 +1,4 @@
--- codegraph telemetry — what the dashboard used to count on every page load.
+-- projectmap telemetry — what the dashboard used to count on every page load.
 --
 -- Three of its numbers were worked out from `machine_days` each time the page was
 -- opened: the distinct machines of the range (twice, with and without CI), the

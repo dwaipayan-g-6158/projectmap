@@ -13,7 +13,7 @@
  *         path = build_report()     # a search hit too: its signature names it
  *
  * the one-line `path` took that guarantee, the function then did not fit beside
- * it, and `codegraph_explore build_report` returned the file's last six lines,
+ * it, and `projectmap_explore build_report` returned the file's last six lines,
  * under a header calling the block the verbatim source. Asking for the file by
  * path did the same. A body the window does cut now carries the line range and
  * the explore query that returns the rest, since asking for the symbol by name
@@ -23,7 +23,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 
 const STATEMENTS = 200;
@@ -95,12 +95,12 @@ function limitsSource(): string {
   ].join('\n');
 }
 
-type Project = { dir: string; cg: CodeGraph };
+type Project = { dir: string; cg: ProjectMap };
 
 async function project(files: Record<string, string>): Promise<Project> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-2486-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-2486-'));
   for (const [rel, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, rel), text);
-  const cg = CodeGraph.initSync(dir);
+  const cg = ProjectMap.initSync(dir);
   await cg.indexAll();
   return { dir, cg };
 }
@@ -113,7 +113,7 @@ function destroy(p: Project | undefined): void {
 
 /** A handler per call: a session that already holds a file's lines elides them. */
 async function explore(p: Project, query: string): Promise<string> {
-  const result = await new ToolHandler(p.cg).execute('codegraph_explore', { query });
+  const result = await new ToolHandler(p.cg).execute('projectmap_explore', { query });
   return result.content?.[0]?.text ?? '';
 }
 
@@ -124,17 +124,17 @@ describe('#2486 — the queried symbol renders when it alone overruns its file\'
   let report: Project | undefined;
   let byName = '';
   // The default tool surface: a shell that exports an allowlist must not change what this asserts.
-  const allowlist = process.env.CODEGRAPH_MCP_TOOLS;
+  const allowlist = process.env.PROJECTMAP_MCP_TOOLS;
 
   beforeAll(async () => {
-    delete process.env.CODEGRAPH_MCP_TOOLS;
+    delete process.env.PROJECTMAP_MCP_TOOLS;
     report = await project({ 'report_gen.py': reportSource() });
     byName = await explore(report, 'build_report');
   }, 120_000);
   afterAll(() => {
     destroy(report);
-    if (allowlist === undefined) delete process.env.CODEGRAPH_MCP_TOOLS;
-    else process.env.CODEGRAPH_MCP_TOOLS = allowlist;
+    if (allowlist === undefined) delete process.env.PROJECTMAP_MCP_TOOLS;
+    else process.env.PROJECTMAP_MCP_TOOLS = allowlist;
   });
 
   it('fixture shape: one function far bigger than the whole response budget, beside a one-line search hit', () => {
@@ -156,7 +156,7 @@ describe('#2486 — the queried symbol renders when it alone overruns its file\'
   });
 
   it('says inside the block where the body was cut, and that query returns the rest', async () => {
-    const note = byName.match(/… lines (\d+)-(\d+) of `build_report` elided — codegraph_explore `(report_gen\.py:\d+-\d+)` returns them/);
+    const note = byName.match(/… lines (\d+)-(\d+) of `build_report` elided — projectmap_explore `(report_gen\.py:\d+-\d+)` returns them/);
     expect(note, 'no cut note in:\n' + byName.slice(-1500)).not.toBeNull();
     const [, from, to, followUp] = note!;
     expect(Number(to)).toBe(STATEMENTS + 10);
@@ -170,14 +170,14 @@ describe('#2486 — the queried symbol renders when it alone overruns its file\'
 
   it('names no follow-up tool the default surface does not list', () => {
     expect(byName).toContain('Some file sections were trimmed for size');
-    expect(byName).not.toContain('codegraph_node');
+    expect(byName).not.toContain('projectmap_node');
   });
 
   it('a file asked for by path renders from its first definition, not its tail', async () => {
     const byPath = await explore(report!, 'report_gen.py');
     expect(byPath).toContain(rendered(5, DEF));
     expect(byPath).toContain("section 0 of the report'");
-    expect(byPath).toContain('of `build_report` elided — codegraph_explore `report_gen.py:');
+    expect(byPath).toContain('of `build_report` elided — projectmap_explore `report_gen.py:');
     expect(byPath.length).toBeLessThanOrEqual(19_500);
   });
 
@@ -187,12 +187,12 @@ describe('#2486 — the queried symbol renders when it alone overruns its file\'
     expect(both).toContain("section 0 of the report'");
   });
 
-  it('still names codegraph_node when the tool is served', async () => {
-    process.env.CODEGRAPH_MCP_TOOLS = 'explore,node';
+  it('still names projectmap_node when the tool is served', async () => {
+    process.env.PROJECTMAP_MCP_TOOLS = 'explore,node';
     try {
-      expect(await explore(report!, 'build_report')).toContain('(or `codegraph_node`)');
+      expect(await explore(report!, 'build_report')).toContain('(or `projectmap_node`)');
     } finally {
-      delete process.env.CODEGRAPH_MCP_TOOLS;
+      delete process.env.PROJECTMAP_MCP_TOOLS;
     }
   });
 });
@@ -206,7 +206,7 @@ describe('#2486 — a name the query spelled outranks a search hit of the same i
     const text = await explore(publish, 'build_report');
     expect(text).toContain(rendered(4, DEF));
     expect(text).toContain("section 0 of the report body'");
-    expect(text).toContain('of `build_report` elided — codegraph_explore `report_gen.py:');
+    expect(text).toContain('of `build_report` elided — projectmap_explore `report_gen.py:');
   }, 120_000);
 });
 

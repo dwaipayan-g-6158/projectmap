@@ -15,10 +15,10 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 const files: Record<string, string> = {
   // The issue's own files.
@@ -300,7 +300,7 @@ beforeAll(async () => {
   for (const [rel, text] of Object.entries(files)) {
     fs.writeFileSync(path.join(dir, rel), text);
   }
-  cg = await CodeGraph.init(dir, { index: true });
+  cg = await ProjectMap.init(dir, { index: true });
 });
 
 afterAll(() => {
@@ -424,7 +424,7 @@ describe('Python builtin-named methods through typed locals and parameters (#258
 
 describe('sync after an edit to the file a typed local reads (#2583)', () => {
   let tmp: string;
-  let graph: CodeGraph | undefined;
+  let graph: ProjectMap | undefined;
 
   afterEach(() => {
     graph?.close();
@@ -436,7 +436,7 @@ describe('sync after an edit to the file a typed local reads (#2583)', () => {
     for (const [rel, text] of Object.entries(map)) fs.writeFileSync(path.join(tmp, rel), text);
   };
 
-  const getCalls = (g: CodeGraph, qualifiedName: string): string[] => {
+  const getCalls = (g: ProjectMap, qualifiedName: string): string[] => {
     const src = g.getNodesInFile('use.py').find((n) => n.qualifiedName === qualifiedName)!;
     return g.getOutgoingEdges(src.id).filter((e) => e.kind === 'calls')
       .map((e) => g.getNode(e.target)!).filter((n) => n.kind === 'method')
@@ -448,8 +448,8 @@ describe('sync after an edit to the file a typed local reads (#2583)', () => {
     await graph!.sync();
     const synced = getCalls(graph!, qualifiedName);
     graph!.close();
-    fs.rmSync(path.join(tmp, '.codegraph'), { recursive: true, force: true });
-    graph = await CodeGraph.init(tmp, { index: true });
+    fs.rmSync(path.join(tmp, '.projectmap'), { recursive: true, force: true });
+    graph = await ProjectMap.init(tmp, { index: true });
     expect(synced).toEqual(getCalls(graph, qualifiedName));
     return synced;
   };
@@ -460,7 +460,7 @@ describe('sync after an edit to the file a typed local reads (#2583)', () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-2583-sync-'));
     const classes = 'class Registry:\n    def get(self, k):\n        return k\n\n\nclass Other:\n    def get(self, k):\n        return k\n\n\n';
     write({ 'loader.py': `${classes}def make() -> Registry:\n    return Registry()\n`, 'use.py': USE });
-    graph = await CodeGraph.init(tmp, { index: true });
+    graph = await ProjectMap.init(tmp, { index: true });
     expect(getCalls(graph, 'factory')).toEqual(['Registry::get@loader.py']);
     write({ 'loader.py': `${classes}def make() -> Other:\n    return Other()\n` });
     expect(await syncedMatchesFresh('factory')).toEqual(['Other::get@loader.py']);
@@ -470,7 +470,7 @@ describe('sync after an edit to the file a typed local reads (#2583)', () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-2583-sync-'));
     const cls = 'class Registry:\n    def get(self, k):\n        return k\n\n\n';
     write({ 'loader.py': `${cls}def make(kind):\n    return kind()\n`, 'use.py': USE });
-    graph = await CodeGraph.init(tmp, { index: true });
+    graph = await ProjectMap.init(tmp, { index: true });
     expect(getCalls(graph, 'factory')).toEqual([]);
     write({ 'loader.py': `${cls}def make(kind) -> Registry:\n    return kind()\n` });
     expect(await syncedMatchesFresh('factory')).toEqual(['Registry::get@loader.py']);
@@ -481,7 +481,7 @@ describe('sync after an edit to the file a typed local reads (#2583)', () => {
     const without = 'class Registry:\n    def other(self):\n        pass\n\n\ndef make():\n    return Registry()\n';
     const withGet = 'class Registry:\n    def other(self):\n        pass\n\n    def get(self, k):\n        return k\n\n\ndef make():\n    return Registry()\n';
     write({ 'loader.py': without, 'use.py': USE });
-    graph = await CodeGraph.init(tmp, { index: true });
+    graph = await ProjectMap.init(tmp, { index: true });
     expect(getCalls(graph, 'ctor')).toEqual([]);
     write({ 'loader.py': withGet });
     expect(await syncedMatchesFresh('ctor')).toEqual(['Registry::get@loader.py']);

@@ -17,12 +17,12 @@ import { describe, it, expect, afterAll, beforeAll, beforeEach, afterEach } from
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 
 const roots: string[] = [];
-const graphs: Record<'issue' | 'chains', CodeGraph> = {} as never;
+const graphs: Record<'issue' | 'chains', ProjectMap> = {} as never;
 
 function write(root: string, files: Record<string, string>): void {
   for (const [rel, content] of Object.entries(files)) {
@@ -35,7 +35,7 @@ async function index(name: keyof typeof graphs, files: Record<string, string>): 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), `cg-rust-chain-${name}-`));
   roots.push(root);
   write(root, files);
-  graphs[name] = await CodeGraph.init(root, { index: true });
+  graphs[name] = await ProjectMap.init(root, { index: true });
 }
 
 const crate = (name: string, deps = ''): string =>
@@ -188,7 +188,7 @@ describe('a Rust call on a receiver chain', () => {
 });
 
 describe('Rust call references keep their receiver chain', () => {
-  const ENV_KEYS = ['CODEGRAPH_KERNEL'] as const;
+  const ENV_KEYS = ['PROJECTMAP_KERNEL'] as const;
   let savedEnv: Record<string, string | undefined>;
 
   beforeAll(async () => {
@@ -197,7 +197,7 @@ describe('Rust call references keep their receiver chain', () => {
   });
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
   });
   afterEach(() => {
     for (const k of ENV_KEYS) {
@@ -246,7 +246,7 @@ describe('Rust call references keep their receiver chain', () => {
 
 describe('a Rust call on a receiver chain that names no method yet', () => {
   let root: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rust-chain-sync-')); });
   afterEach(() => { cg?.close(); cg = undefined; fs.rmSync(root, { recursive: true, force: true }); });
 
@@ -266,7 +266,7 @@ describe('a Rust call on a receiver chain that names no method yet', () => {
       ].join('\n'),
       'src/disk.rs': 'pub struct Disk;\n',
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     const parked = cg.getUnresolvedReferencesInFile('src/lib.rs').filter((r) => r.referenceKind === 'calls');
     expect(parked.map((r) => r.referenceName)).toEqual(['self.services.disk.flush']);
 

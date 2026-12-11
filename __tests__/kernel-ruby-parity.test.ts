@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm Ruby extraction parity (R7b of the kernel migration).
  *
- * Asserts the native walker (codegraph-kernel/src/ruby.rs) produces the SAME
+ * Asserts the native walker (projectmap-kernel/src/ruby.rs) produces the SAME
  * ExtractionResult as the wasm TreeSitterExtractor — nodes, edges, and
  * unresolved refs compared as canonicalized multisets — over the checked-in
  * torture fixture (torture.rb: the importTypes:['call'] funnel and its
@@ -16,7 +16,7 @@
  *
  * The full-repo sweep lives in scripts/kernel-parity.mjs (sinatra/jekyll/
  * rails for the §5 gate); this suite keeps the invariant alive in `npm test`.
- * Skips when no kernel binary is staged; CODEGRAPH_KERNEL_EXPECT=1 turns that
+ * Skips when no kernel binary is staged; PROJECTMAP_KERNEL_EXPECT=1 turns that
  * into a failure (kernel-scaffold.test.ts).
  */
 
@@ -31,10 +31,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -52,7 +52,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel Ruby extraction parity', () => {
@@ -75,14 +75,14 @@ describe.skipIf(!kernelBuilt)('kernel Ruby extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): void {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'ruby');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'ruby');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -131,11 +131,11 @@ describe.skipIf(!kernelBuilt)('kernel Ruby extraction parity', () => {
       '',
     ].join('\n');
     assertParity('src/callers.rb', src);
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const refs = extractFromSource('src/callers.rb', src, 'ruby').unresolvedReferences
       .filter((r) => r.referenceKind === 'references' || r.referenceKind === 'instantiates')
       .map((r) => `${r.referenceKind} ${r.referenceName} ${r.line}:${r.column}`);
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(refs.sort()).toEqual([
       'instantiates ChargeCard 12:4',
       'references ::Billing::ChargeCard 4:4',
@@ -171,11 +171,11 @@ describe.skipIf(!kernelBuilt)('kernel Ruby extraction parity', () => {
       '',
     ].join('\n');
     assertParity('src/callers.rb', src);
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const calls = extractFromSource('src/callers.rb', src, 'ruby').unresolvedReferences
       .filter((r) => r.referenceKind === 'calls' && /[.(]/.test(r.referenceName))
       .map((r) => `${r.referenceName} ${r.line}`);
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(calls.sort()).toEqual([
       'CacheWriter.new.first.second 11',
       'Widget.create 10',
@@ -217,8 +217,8 @@ describe.skipIf(!kernelBuilt)('kernel Ruby extraction parity', () => {
       '',
     ].join('\n');
     assertParity('src/widget.rb', src);
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/widget.rb', src, 'ruby');
     const statics = viaKernel!.nodes
       .filter((n) => n.kind === 'method' || n.kind === 'function')
@@ -240,8 +240,8 @@ describe.skipIf(!kernelBuilt)('kernel Ruby extraction parity', () => {
 
   it('mixin implements refs carry filePath through the v2 ref-flag wire path', () => {
     const src = 'class Widget\n  include Comparable\nend\n';
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/widget.rb', src, 'ruby');
     expect(viaKernel).not.toBeNull();
     const impl = viaKernel!.unresolvedReferences.find((r) => r.referenceKind === 'implements');
@@ -257,24 +257,24 @@ describe.skipIf(!kernelBuilt)('kernel Ruby extraction parity', () => {
   // reference's own, and one with a character outside ASCII still defers.
   it('an all-ASCII file with a parse error is read by the kernel at parity', () => {
     const broken = 'def broken(\n  x = [1,\nend\n';
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     expect(tryKernelExtract('src/broken.rb', broken, 'ruby')).not.toBeNull();
     assertParity('src/broken.rb', broken, 1);
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/broken.rb', broken, 'ruby');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
   });
 
   it('a file with a parse error and a character outside ASCII defers to the wasm extractor (recovery is encoding-dependent)', () => {
     const broken = 'def broken(\n  x = ["é",\nend\n';
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     expect(tryKernelExtract('src/broken.rb', broken, 'ruby')).toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/broken.rb', broken, 'ruby');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
   });
 });

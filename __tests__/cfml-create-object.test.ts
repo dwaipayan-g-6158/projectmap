@@ -11,7 +11,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let dir = '';
 let edges: string[] = [];
@@ -69,7 +69,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), body);
   }
-  const cg = await CodeGraph.init(dir, { silent: true });
+  const cg = await ProjectMap.init(dir, { silent: true });
   await cg.indexAll();
   const db = (cg as any).db.db;
   edges = db

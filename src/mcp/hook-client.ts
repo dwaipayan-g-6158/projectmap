@@ -22,7 +22,7 @@ import * as path from 'path';
 import { daemonOptOutSet, getDaemonSocketCandidates, isDaemonSocketFolderPrivate } from './daemon-paths';
 import { daemonProofMatches, newDaemonChallenge, readDaemonKey } from './daemon-proof';
 import { PROMPT_EXPLORE_METHOD } from './prompt-explore';
-import { CodeGraphPackageVersion } from './version';
+import { ProjectMapPackageVersion } from './version';
 
 /**
  * - `answered`: the daemon's explore, ready to inject.
@@ -43,9 +43,9 @@ export type DaemonExplore =
 /** How long the hook waits for the daemon before it injects nothing. */
 const DEFAULT_PROMPT_HOOK_DAEMON_TIMEOUT_MS = 15_000;
 
-/** The wait, from `CODEGRAPH_PROMPT_HOOK_DAEMON_TIMEOUT_MS` when that is a positive number. */
+/** The wait, from `PROJECTMAP_PROMPT_HOOK_DAEMON_TIMEOUT_MS` when that is a positive number. */
 export function promptHookDaemonTimeoutMs(): number {
-  const n = Number(process.env.CODEGRAPH_PROMPT_HOOK_DAEMON_TIMEOUT_MS);
+  const n = Number(process.env.PROJECTMAP_PROMPT_HOOK_DAEMON_TIMEOUT_MS);
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_PROMPT_HOOK_DAEMON_TIMEOUT_MS;
 }
 
@@ -148,13 +148,13 @@ function connectProven(socketPath: string, timeoutMs: number): Promise<net.Socke
         if (!message || typeof message !== 'object') return finish(false);
         if (challenge === null) {
           // The daemon's hello. Another version gets no prompt: the hook explores itself.
-          if (message.protocol !== 1 || message.codegraph !== CodeGraphPackageVersion) return finish(false);
+          if (message.protocol !== 1 || message.projectmap !== ProjectMapPackageVersion) return finish(false);
           challenge = newDaemonChallenge();
-          socket.write(JSON.stringify({ codegraph_client: 1, pid: process.pid, hostPid: null, challenge }) + '\n');
+          socket.write(JSON.stringify({ projectmap_client: 1, pid: process.pid, hostPid: null, challenge }) + '\n');
         } else {
           // Read after the proof arrives: a daemon answering the first challenge makes the key.
           const key = readDaemonKey();
-          return finish(key !== null && daemonProofMatches(key, challenge, socketPath, message.codegraph_proof));
+          return finish(key !== null && daemonProofMatches(key, challenge, socketPath, message.projectmap_proof));
         }
       }
     };

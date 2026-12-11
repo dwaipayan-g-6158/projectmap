@@ -19,7 +19,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 const FILES: Record<string, string> = {
   'go.mod': 'module repro\n\ngo 1.21\n',
@@ -162,25 +162,25 @@ func declaredInInnerBlock(mk Maker2, r *Route) {
 
 describe.each(['default', 'wasm'])('a Go local given what a local closure returns (%s)', (backend) => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   let kernel: string | undefined;
 
   beforeAll(async () => {
-    kernel = process.env.CODEGRAPH_KERNEL;
-    if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-    else delete process.env.CODEGRAPH_KERNEL;
+    kernel = process.env.PROJECTMAP_KERNEL;
+    if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+    else delete process.env.PROJECTMAP_KERNEL;
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-go-closure-results-'));
     for (const [rel, content] of Object.entries(FILES)) {
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {
     cg?.close();
     if (root) fs.rmSync(root, { recursive: true, force: true });
-    if (kernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernel;
+    if (kernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernel;
   });
 
   /** The `Path` methods the function `name` calls, as their qualified names. */

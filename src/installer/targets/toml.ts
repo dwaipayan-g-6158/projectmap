@@ -1,6 +1,6 @@
 /**
  * Tiny TOML helpers — just enough to inject / replace / remove a
- * single dotted-key table block (`[mcp_servers.codegraph]`) inside an
+ * single dotted-key table block (`[mcp_servers.projectmap]`) inside an
  * existing `~/.codex/config.toml`. We deliberately do NOT try to be a
  * general TOML parser/serializer; that would mean pulling in a
  * dependency (~50KB) for ~6 lines of output.
@@ -9,14 +9,14 @@
  * statement — table header, array-of-tables header, key/value — with its
  * key path decoded the way TOML reads it, and skips the lines of a value
  * that spans several (a multiline string, array or inline table). The
- * `[mcp_servers.codegraph]` block (its header line and the lines that follow
+ * `[mcp_servers.projectmap]` block (its header line and the lines that follow
  * until the next header or EOF) is spliced in or out. Everything outside
  * that block is preserved verbatim, byte-for-byte.
  *
  * Limitations (acceptable for our narrow use):
  *   - Only writes a top-level table header. Array-of-tables and sibling
  *     subtables are preserved as opaque blocks (we always write the full
- *     dotted key `[mcp_servers.codegraph]`).
+ *     dotted key `[mcp_servers.projectmap]`).
  *   - Doesn't validate sibling TOML — if the file is malformed
  *     elsewhere, our injection won't fix it but won't make it worse.
  *   - Quotes string values with double quotes; escapes `\` and `"`.
@@ -85,7 +85,7 @@ export interface TomlConflict {
  * The existing table is found however its header line is written —
  * indented, spaced inside the brackets or around the dots, keys quoted,
  * a comment after it, CRLF — and a header-shaped line inside a multiline
- * value is never taken for it (#2562: only a column-0 `[mcp_servers.codegraph]`
+ * value is never taken for it (#2562: only a column-0 `[mcp_servers.projectmap]`
  * was found, so an indented one got a second table appended and the file
  * stopped parsing). Further tables of the same name, as that bug left,
  * are removed. The block is written with the file's own line breaks.
@@ -208,16 +208,16 @@ export function writeTomlTable(
   if (result.action === 'conflict') {
     const { conflict } = result;
     if (conflict.kind === 'defined') {
-      // The user's own entry, in a form CodeGraph doesn't rewrite: it already
+      // The user's own entry, in a form ProjectMap doesn't rewrite: it already
       // configures the agent, so it is left exactly as written.
       return {
         file: { path: file, action: 'unchanged' },
-        note: `Left the ${header} entry in ${file} as you wrote it (${conflict.form}, line ${conflict.line}): CodeGraph only rewrites a [${header}] table.`,
+        note: `Left the ${header} entry in ${file} as you wrote it (${conflict.form}, line ${conflict.line}): ProjectMap only rewrites a [${header}] table.`,
       };
     }
     throw new Error(
       `${file} sets ${conflict.key} as ${conflict.form} (line ${conflict.line}), so a [${header}] table can't be added without breaking the file. ` +
-      `Nothing was changed: add CodeGraph's server to ${conflict.key} yourself, or rewrite it as [${conflict.key}.<name>] tables, then run this again.`,
+      `Nothing was changed: add ProjectMap's server to ${conflict.key} yourself, or rewrite it as [${conflict.key}.<name>] tables, then run this again.`,
     );
   }
   if (result.action === 'unchanged' || (result.action === 'replaced' && options.keepExisting)) {
@@ -240,7 +240,7 @@ export function deleteTomlTable(file: string, header: string): TomlFileResult {
     const { conflict } = result;
     return {
       file: { path: file, action: 'not-found' },
-      note: `${file} sets ${header} inside ${conflict.key} (${conflict.form}, line ${conflict.line}), which CodeGraph can't edit safely. Remove it from there yourself.`,
+      note: `${file} sets ${header} inside ${conflict.key} (${conflict.form}, line ${conflict.line}), which ProjectMap can't edit safely. Remove it from there yourself.`,
     };
   }
   if (result.action === 'not-found') return { file: { path: file, action: 'not-found' } };
@@ -301,7 +301,7 @@ interface TableLayout {
   defined: TomlConflict | null;
   /** The first statement that makes a `[path]` header invalid. */
   blocked: TomlConflict | null;
-  /** `path` set inside a parent's value (e.g. `mcp_servers = { codegraph = … }`). */
+  /** `path` set inside a parent's value (e.g. `mcp_servers = { projectmap = … }`). */
   inParentValue: TomlConflict | null;
 }
 

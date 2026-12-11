@@ -13,10 +13,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 /** What `file` links `name` to on `line`, as `kind qualifiedName file@line`, sorted. */
-const targetsOn = (cg: CodeGraph, file: string, line: number, name: string): string[] => {
+const targetsOn = (cg: ProjectMap, file: string, line: number, name: string): string[] => {
   const out: string[] = [];
   for (const node of cg.getNodesInFile(file)) {
     for (const edge of cg.getOutgoingEdges(node.id)) {
@@ -30,7 +30,7 @@ const targetsOn = (cg: CodeGraph, file: string, line: number, name: string): str
 
 describe('a Rust trait\'s associated type, named through its trait', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rust-assoc-qself-'));
@@ -93,7 +93,7 @@ describe('a Rust trait\'s associated type, named through its trait', () => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {

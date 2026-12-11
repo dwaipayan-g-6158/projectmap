@@ -13,12 +13,12 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 
 describe('an Objective-C struct and the types of its members', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.destroy();
@@ -34,7 +34,7 @@ describe('an Objective-C struct and the types of its members', () => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    const graph = (cg = await CodeGraph.init(root, { index: true }));
+    const graph = (cg = await ProjectMap.init(root, { index: true }));
     return (holder, file) => {
       const node = graph.getNodesByName(holder).find((n) =>
         (n.kind === 'struct' || n.kind === 'union' || n.kind === 'type_alias') && (!file || n.filePath === file));
@@ -166,7 +166,7 @@ describe('an Objective-C struct and the types of its members', () => {
       ].join('\n'),
     });
     expect(referenced('Reader')).toHaveLength(600);
-    const result = await new ToolHandler(cg!).execute('codegraph_explore', { query: 'Reader reader_get reader_size lookup' });
+    const result = await new ToolHandler(cg!).execute('projectmap_explore', { query: 'Reader reader_get reader_size lookup' });
     const text = result.content[0]!.text;
     expect(text).toContain('return lookup(key) + reader_size(r);');
     expect(text).not.toContain('(references)');

@@ -148,7 +148,7 @@ function scanFile(file) {
 
 function loadKernel(noKernel) {
   if (noKernel) return undefined;
-  const p = path.join(REPO, 'codegraph-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'codegraph-kernel.node');
+  const p = path.join(REPO, 'projectmap-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'projectmap-kernel.node');
   if (!fs.existsSync(p)) return undefined;
   const k = require(p);
   if (typeof k.debugJsRegexInfo !== 'function') return undefined;

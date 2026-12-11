@@ -1,7 +1,7 @@
 /**
  * Regression: a symbol written with its package resolves.
  *
- * Explore's token resolution (and codegraph_node's lookup) dropped every Go
+ * Explore's token resolution (and projectmap_node's lookup) dropped every Go
  * symbol written the way Go code names it: `refresh.Discovery.refresh`,
  * `storage.Queryable.Querier` and `gin.Context.Next` resolved to nothing, and so
  * did `binding.Default`. Three gaps, each pinned below:
@@ -18,7 +18,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import type { Node } from '../src/types';
 import { matchesSymbol, lookupSymbolNodes } from '../src/graph/symbol-lookup';
 import { goPackageClause, goPackageReaderFor } from '../src/graph/go-package';
@@ -99,7 +99,7 @@ describe('goPackageClause', () => {
 
 describe('package-qualified Go names resolve on every surface', () => {
   let dir = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-go-package-names-'));
@@ -127,7 +127,7 @@ describe('package-qualified Go names resolve on every surface', () => {
       'discovery/uyuni/uyuni.go',
       'package uyuni\n\ntype Discovery struct{}\n\nfunc (d *Discovery) refresh() error {\n\treturn nil\n}\n'
     );
-    cg = CodeGraph.initSync(dir, { config: { include: ['**/*.go'], exclude: [] } });
+    cg = ProjectMap.initSync(dir, { config: { include: ['**/*.go'], exclude: [] } });
     await cg.indexAll();
   }, 120_000);
 
@@ -159,8 +159,8 @@ describe('package-qualified Go names resolve on every surface', () => {
     expect(where(named)).toEqual(['Context::Next@context.go', 'Discovery::refresh@discovery/refresh/refresh.go']);
   });
 
-  it('codegraph_node and the CLI lookup agree', async () => {
-    const res = await new ToolHandler(cg).execute('codegraph_node', { symbol: 'uyuni.Discovery.refresh' });
+  it('projectmap_node and the CLI lookup agree', async () => {
+    const res = await new ToolHandler(cg).execute('projectmap_node', { symbol: 'uyuni.Discovery.refresh' });
     const text = res.content[0].text as string;
     expect(text).toContain('discovery/uyuni/uyuni.go');
     expect(text).not.toContain('discovery/refresh/refresh.go');

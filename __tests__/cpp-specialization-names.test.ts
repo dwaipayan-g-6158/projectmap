@@ -17,7 +17,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { tryKernelExtract, resetKernelForTests } from '../src/extraction/kernel';
@@ -26,12 +26,12 @@ import type { ExtractionResult, Node } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 
 const lines = (...l: string[]): string => [...l, ''].join('\n');
 
@@ -70,7 +70,7 @@ const WIRE_H = lines(
   '}  // namespace pb',
 );
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 /** `<kind> <name> <qualified name> <line>` of every function and method, sorted. */
 function callables(result: ExtractionResult): string[] {
@@ -103,11 +103,11 @@ describe('a C++ explicit specialization is named after its template', () => {
 
   function extract(backend: 'kernel' | 'wasm', source: string): ExtractionResult {
     if (backend === 'wasm') {
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       return extractFromSource('src/wire.h', source, 'cpp');
     }
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const result = tryKernelExtract('src/wire.h', source, 'cpp');
     expect(result, 'kernel extraction of src/wire.h').not.toBeNull();
     return result!;
@@ -153,10 +153,10 @@ describe('a C++ explicit specialization is named after its template', () => {
  */
 describe('a C++ call reaches the specialization its template arguments name', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-specialization-calls-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-specialization-calls-'));
     const write = (file: string, text: string): void => fs.writeFileSync(path.join(root, 'src', file), text);
     fs.mkdirSync(path.join(root, 'src'));
     write('wire.h', WIRE_H);
@@ -365,7 +365,7 @@ describe('a C++ call reaches the specialization its template arguments name', ()
       'template <> inline void Field::Visit<int>(int value) {}',
       '}  // namespace pb',
     ));
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 120_000);
 
   afterAll(() => {

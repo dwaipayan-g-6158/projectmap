@@ -20,7 +20,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 describe('c-fnptr dispatch synthesizer', () => {
   let dir: string;
@@ -34,7 +34,7 @@ describe('c-fnptr dispatch synthesizer', () => {
   };
 
   const load = async () => {
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const db = (cg as any).db.db;
     const edges: { src: string; tgt: string; via: string }[] = db
@@ -189,7 +189,7 @@ static struct ops the_ops = { .read = impl_read, .probe = gen_probe };
 int use(struct ops *o, int fd) { return o->read(fd) + o->probe(fd); }
 `);
     write('aaa/gen.py', `def impl_read():\n    return 1\n\ndef gen_probe():\n    return 2\n`);
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const rows: { tgt: string; file: string }[] = (cg as any).db.db
       .prepare(
@@ -436,7 +436,7 @@ void setup(int *L) {
     // Enough files to cross the per-16-files reporting cadence several times
     // across the four file sweeps.
     for (let i = 0; i < 33; i++) write(`f${i}.c`, `void fn${i}(void) { }\n`);
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const { cFnPointerDispatchEdges } = await import('../src/resolution/c-fnptr-synthesizer');
     const fractions: number[] = [];

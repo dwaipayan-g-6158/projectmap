@@ -16,10 +16,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 const FILES: Record<string, string> = {
   'package.json': JSON.stringify({ name: 'app', type: 'module', dependencies: { crossws: '^0.3.0', chalk: '^5.0.0' } }),
@@ -86,7 +86,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 }, 60_000);
 
 afterAll(() => {
@@ -148,7 +148,7 @@ describe('sync reads the dynamic import an edit adds or removes (#2491)', () => 
     const dynamic = "export async function a(p: string) {\n  const { readFile } = await import('node:fs/promises');\n  return readFile(p);\n}\n";
     write('src/io.ts', 'export function readFile(p: string): string { return p; }\n');
     write('src/use.ts', plain);
-    const graph = await CodeGraph.init(dir, { index: true });
+    const graph = await ProjectMap.init(dir, { index: true });
     const calls = (): string[] =>
       graph.getNodesInFile('src/use.ts').flatMap((n) =>
         graph.getOutgoingEdges(n.id).filter((e) => e.kind === 'calls').map((e) => `${graph.getNode(e.target)!.filePath}:${graph.getNode(e.target)!.name}`));

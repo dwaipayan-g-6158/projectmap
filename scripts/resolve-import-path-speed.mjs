@@ -17,15 +17,15 @@ async function main() {
   const i = args.indexOf('--rounds');
   const rounds = i >= 0 ? Number(args.splice(i, 2)[1]) : 7;
   const root = path.resolve(args[0]);
-  const { CodeGraph } = require('../dist/index.js');
+  const { ProjectMap } = require('../dist/index.js');
   const { resolveImportPath } = require('../dist/resolution/import-resolver.js');
   const { withRouteMode, kernelRouteCounts, resetKernelRouteCounts } = require('../dist/resolution/kernel-route.js');
-  process.env.CODEGRAPH_KERNEL_RESOLVE = '0';
+  process.env.PROJECTMAP_KERNEL_RESOLVE = '0';
   let cg;
   try {
-    cg = await CodeGraph.open(root);
+    cg = await ProjectMap.open(root);
   } catch {
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }
   const resolver = cg.resolver;
   const ctx = resolver.context;
@@ -37,8 +37,8 @@ async function main() {
     for (const m of ctx.getImportMappings(f, lang)) calls.push([m.source, f, lang]);
   }
   const time = (mode) => {
-    if (mode === 'off') process.env.CODEGRAPH_KERNEL_RESOLVE = '0';
-    else delete process.env.CODEGRAPH_KERNEL_RESOLVE;
+    if (mode === 'off') process.env.PROJECTMAP_KERNEL_RESOLVE = '0';
+    else delete process.env.PROJECTMAP_KERNEL_RESOLVE;
     resolver.clearCaches();
     resetKernelRouteCounts();
     let found = 0;

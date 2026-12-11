@@ -1,8 +1,8 @@
 /**
- * What `codegraph summarize` may send to the model, decided in one place and
+ * What `projectmap summarize` may send to the model, decided in one place and
  * failing closed: a file is sent only when every rule here lets it through.
  */
-import type CodeGraph from '../index';
+import type ProjectMap from '../index';
 import type { DocStore } from '../docs/doc-store';
 import { isSecretPath } from '../docs/doc-files';
 import { isGeneratedFile } from '../extraction/generated-detection';
@@ -69,7 +69,7 @@ export function looksSecret(text: string): boolean {
 const estimate = (text: string) => Math.ceil(text.length / 4);
 
 export function selectSummaryInputs(
-  cg: CodeGraph, docs: DocStore | null, root: string, opts: { exclude?: string[] } = {},
+  cg: ProjectMap, docs: DocStore | null, root: string, opts: { exclude?: string[] } = {},
 ): { inputs: SummaryInput[]; skipped: SkippedFile[] } {
   const inputs: SummaryInput[] = [];
   const skipped: SkippedFile[] = [];

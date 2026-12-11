@@ -1,5 +1,5 @@
 /**
- * resolveViaImport in the native kernel (codegraph-kernel/src/resolve/via_import.rs,
+ * resolveViaImport in the native kernel (projectmap-kernel/src/resolve/via_import.rs,
  * via_import_exports.rs, via_import_python.rs, via_import_jvm.rs, ambient_modules.rs,
  * dart_libraries.rs, name_matcher.rs, test_paths.rs), held to the TypeScript
  * reference (docs/design/kernel-resolution.md, "resolveViaImport").
@@ -34,7 +34,7 @@ import { getKernel } from '../src/extraction/kernel/loader';
 import { resolveImportPath, resolveViaImport, resolveViaImportReference, REEXPORT_MAX_DEPTH } from '../src/resolution/import-resolver';
 import { kernelRouteCounts, kernelSessionIdOf, resetKernelRouteCounts, kernelHelperCounts } from '../src/resolution/kernel-route';
 import type { ResolutionContext, UnresolvedRef } from '../src/resolution/types';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { runProject } from '../scripts/resolve-via-import-harness.mjs';
 import { READERS, GAPS, LINE_ENDS, compareReader, enumerate } from '../scripts/resolve-via-import-readers.mjs';
 
@@ -54,7 +54,7 @@ function writeProject(files: Files): string {
 }
 
 const roots: string[] = [];
-const graphs: CodeGraph[] = [];
+const graphs: ProjectMap[] = [];
 afterEach(() => {
   for (const g of graphs.splice(0)) g.close();
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
@@ -65,20 +65,20 @@ const crossed: Record<string, number> = {};
 
 /** Index `files` with the route in `mode`, on this thread: the graph and the route's counts of resolveViaImport. */
 async function indexed(files: Files, mode: 'check' | 'on' | '0' = 'check') {
-  const saved = { r: process.env.CODEGRAPH_KERNEL_RESOLVE, p: process.env.CODEGRAPH_NO_PARALLEL_RESOLVE };
-  process.env.CODEGRAPH_KERNEL_RESOLVE = mode;
-  process.env.CODEGRAPH_NO_PARALLEL_RESOLVE = '1';
+  const saved = { r: process.env.PROJECTMAP_KERNEL_RESOLVE, p: process.env.PROJECTMAP_NO_PARALLEL_RESOLVE };
+  process.env.PROJECTMAP_KERNEL_RESOLVE = mode;
+  process.env.PROJECTMAP_NO_PARALLEL_RESOLVE = '1';
   resetKernelRouteCounts();
   const root = writeProject(files);
   roots.push(root);
   try {
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     graphs.push(cg);
     const helpers = kernelHelperCounts();
     for (const [h, n] of Object.entries(helpers)) crossed[h] = (crossed[h] ?? 0) + n;
     return { cg, root, counts: kernelRouteCounts().resolveViaImport, helpers };
   } finally {
-    for (const [k, v] of [['CODEGRAPH_KERNEL_RESOLVE', saved.r], ['CODEGRAPH_NO_PARALLEL_RESOLVE', saved.p]] as const) {
+    for (const [k, v] of [['PROJECTMAP_KERNEL_RESOLVE', saved.r], ['PROJECTMAP_NO_PARALLEL_RESOLVE', saved.p]] as const) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
@@ -86,7 +86,7 @@ async function indexed(files: Files, mode: 'check' | 'on' | '0' = 'check') {
 }
 
 /** Every edge out of nodes named `from` of `kind`, as `targetName@file`. */
-function edges(cg: CodeGraph, from: string, kind: string = 'calls'): string[] {
+function edges(cg: ProjectMap, from: string, kind: string = 'calls'): string[] {
   const out: string[] = [];
   for (const k of ['function', 'method', 'file', 'class', 'variable', 'constant'] as const) {
     for (const n of cg.getNodesByKind(k).filter((x) => x.name === from)) {
@@ -379,8 +379,8 @@ run('resolveViaImport in the native kernel', () => {
     }, 60000);
 
     it('a context no resolver made defers (the memos are a session\'s), and the reference answers', () => {
-      const saved = process.env.CODEGRAPH_KERNEL_RESOLVE;
-      process.env.CODEGRAPH_KERNEL_RESOLVE = 'on';
+      const saved = process.env.PROJECTMAP_KERNEL_RESOLVE;
+      process.env.PROJECTMAP_KERNEL_RESOLVE = 'on';
       resetKernelRouteCounts();
       try {
         const ctx = {
@@ -393,8 +393,8 @@ run('resolveViaImport in the native kernel', () => {
         const counts = kernelRouteCounts().resolveViaImport!;
         expect(counts.deferred).toBe(1);
       } finally {
-        if (saved === undefined) delete process.env.CODEGRAPH_KERNEL_RESOLVE;
-        else process.env.CODEGRAPH_KERNEL_RESOLVE = saved;
+        if (saved === undefined) delete process.env.PROJECTMAP_KERNEL_RESOLVE;
+        else process.env.PROJECTMAP_KERNEL_RESOLVE = saved;
       }
     });
 
@@ -470,8 +470,8 @@ run('resolveViaImport in the native kernel', () => {
     }, 60000);
 
     it("synced 25 times: the kernel's memos of the views the resolver dropped go with them, never growing", async () => {
-      const saved = process.env.CODEGRAPH_KERNEL_RESOLVE;
-      process.env.CODEGRAPH_KERNEL_RESOLVE = 'check';
+      const saved = process.env.PROJECTMAP_KERNEL_RESOLVE;
+      process.env.PROJECTMAP_KERNEL_RESOLVE = 'check';
       const files: Files = {
         'package.json': '{"name":"views","main":"src/main.ts"}',
         'src/base.ts': 'export class Base {\n  run(): number { return 1; }\n}\n',
@@ -484,9 +484,9 @@ run('resolveViaImport in the native kernel', () => {
       files['src/main.ts'] = main(0);
       const root = writeProject(files);
       roots.push(root);
-      let cg: CodeGraph | undefined;
+      let cg: ProjectMap | undefined;
       try {
-        cg = await CodeGraph.init(root, { index: true });
+        cg = await ProjectMap.init(root, { index: true });
         const session = (): number => kernelSessionIdOf((cg as unknown as { resolver: { context: ResolutionContext } }).resolver.context);
         // Both the resolver's context and its class-expression-free view answered (the references inside
         // the class expression through one, the rest through the other), each into memos of its own: an
@@ -510,8 +510,8 @@ run('resolveViaImport in the native kernel', () => {
         expect(edges(cg, 'main')).toEqual(['helper@src/util.ts', 'more@src/more.ts']);
       } finally {
         cg?.close();
-        if (saved === undefined) delete process.env.CODEGRAPH_KERNEL_RESOLVE;
-        else process.env.CODEGRAPH_KERNEL_RESOLVE = saved;
+        if (saved === undefined) delete process.env.PROJECTMAP_KERNEL_RESOLVE;
+        else process.env.PROJECTMAP_KERNEL_RESOLVE = saved;
       }
     }, 180000);
   });

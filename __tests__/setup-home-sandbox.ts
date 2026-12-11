@@ -3,9 +3,9 @@
  *
  * The suite exercises code that writes to the user's GLOBAL state: the Claude
  * prompt hook in `~/.claude/settings.json`, the daemon registry under
- * `~/.codegraph/daemons`, every agent target's global config. A test that
+ * `~/.projectmap/daemons`, every agent target's global config. A test that
  * forgot to redirect the home dir wrote to the developer's real one — a
- * successful fake `codegraph upgrade` wired the prompt hook into their own
+ * successful fake `projectmap upgrade` wired the prompt hook into their own
  * Claude profile, and the daemon suites left thousands of registry records
  * behind. CI never noticed: its runners have no Claude profile to edit.
  *
@@ -28,7 +28,7 @@ import * as path from 'path';
 
 // Resolved, so a comparison against a realpath'd cwd (macOS `/var` →
 // `/private/var`) sees the same home everything else does.
-const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-test-home-')));
+const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-test-home-')));
 
 // Recorded for the end of the run, which removes the home if the afterAll
 // below never runs (a file whose every test is skipped runs no hooks) or
@@ -61,7 +61,7 @@ for (const override of ['CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'COPILOT_HOME', 'HERM
 // Both spellings: GIT_CONFIG_GLOBAL for git >= 2.32, and `$HOME/.gitconfig`
 // (the same file) for older ones.
 const gitConfig = path.join(home, '.gitconfig');
-fs.writeFileSync(gitConfig, '[user]\n\tname = CodeGraph Test\n\temail = test@codegraph.invalid\n');
+fs.writeFileSync(gitConfig, '[user]\n\tname = ProjectMap Test\n\temail = test@projectmap.invalid\n');
 process.env.GIT_CONFIG_GLOBAL = gitConfig;
 
 afterAll(() => {

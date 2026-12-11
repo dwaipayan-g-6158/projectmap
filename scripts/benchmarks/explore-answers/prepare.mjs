@@ -15,8 +15,8 @@ import { fileURLToPath } from 'node:url';
 
 const [distArg, projectsArg, workArg] = process.argv.slice(2);
 const require = createRequire(import.meta.url);
-Object.assign(process.env, { CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_DAEMON: '1' });
-const { CodeGraph } = require(join(resolve(distArg), 'index.js'));
+Object.assign(process.env, { PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_DAEMON: '1' });
+const { ProjectMap } = require(join(resolve(distArg), 'index.js'));
 const projects = resolve(projectsArg);
 const work = resolve(workArg);
 mkdirSync(work, { recursive: true });
@@ -53,14 +53,14 @@ for (const source of sources) {
   }
   let failed = '';
   try {
-    if (!existsSync(join(dir, '.codegraph', 'codegraph.db'))) (await CodeGraph.init(dir, { index: true })).close();
+    if (!existsSync(join(dir, '.projectmap', 'projectmap.db'))) (await ProjectMap.init(dir, { index: true })).close();
   } catch (error) {
     failed = String(error?.message ?? error).slice(0, 160);
   }
   let symbols = 0;
   const sets = [];
   if (!failed) {
-    const db = new DatabaseSync(join(dir, '.codegraph', 'codegraph.db'));
+    const db = new DatabaseSync(join(dir, '.projectmap', 'projectmap.db'));
     const rows = db
       .prepare("SELECT name, kind, file_path AS file, start_line AS line, end_line AS last FROM nodes WHERE kind NOT IN ('file','import','export','parameter') ORDER BY file_path, start_line")
       .all();

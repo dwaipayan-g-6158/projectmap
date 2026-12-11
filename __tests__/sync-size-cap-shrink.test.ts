@@ -15,11 +15,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { MAX_SOURCE_FILE_SIZE_BYTES } from '../src/file-limits';
 
 /** Every node and edge by natural key, so two indexes of the same files compare directly. */
-function graphOf(cg: CodeGraph): { nodes: string[]; edges: string[] } {
+function graphOf(cg: ProjectMap): { nodes: string[]; edges: string[] } {
   const keys = new Map(
     cg.getFiles()
       .flatMap((file) => cg.getNodesInFile(file.path))
@@ -35,7 +35,7 @@ const BIG = (padding: number) =>
 
 describe('sync links the importers of a file that shrinks under the size limit', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   const write = (rel: string, content: string) => fs.writeFileSync(path.join(dir, rel), content);
   const importsOfUser = (): string[] => {
     const ids = cg.getNodesInFile('user.ts').map((n) => n.id);
@@ -47,7 +47,7 @@ describe('sync links the importers of a file that shrinks under the size limit',
   const matchesFullIndex = async () => {
     const synced = graphOf(cg);
     cg.close();
-    cg = await CodeGraph.recreate(dir);
+    cg = await ProjectMap.recreate(dir);
     await cg.indexAll();
     expect(synced).toEqual(graphOf(cg));
   };
@@ -56,7 +56,7 @@ describe('sync links the importers of a file that shrinks under the size limit',
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-sizecap-'));
     write('big.ts', BIG(MAX_SOURCE_FILE_SIZE_BYTES + 1000));
     write('user.ts', "import { f1 } from './big';\nexport const x = f1();\n");
-    cg = CodeGraph.initSync(dir);
+    cg = ProjectMap.initSync(dir);
     await cg.indexAll();
     // Over the limit: nothing in big.ts to import.
     expect(importsOfUser()).toEqual([]);
@@ -91,11 +91,11 @@ describe('sync links the importers of a file that shrinks under the size limit',
     // nodes, so the same importers wait on it.
     cg.close();
     const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
-    const db = new DatabaseSync(path.join(dir, '.codegraph', 'codegraph.db'));
+    const db = new DatabaseSync(path.join(dir, '.projectmap', 'projectmap.db'));
     db.prepare(`UPDATE files SET errors = ? WHERE path = 'big.ts'`)
       .run(JSON.stringify([{ message: 'parse failed', filePath: 'big.ts', severity: 'error', code: 'parse_error' }]));
     db.close();
-    cg = await CodeGraph.open(dir);
+    cg = await ProjectMap.open(dir);
     write('big.ts', BIG(10));
     const result = await cg.sync();
     expect(result.addedFilePaths).toEqual(['big.ts']);
@@ -118,7 +118,7 @@ describe('sync links what a barrel passes on from a file that shrinks under the 
   // while big.ts was over the limit, the barrel's `export *` of it failed and
   // so did the names user.ts reads through the barrel.
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   const write = (rel: string, content: string) => {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), content);
@@ -135,13 +135,13 @@ describe('sync links what a barrel passes on from a file that shrinks under the 
     write('lib/big.ts', BIG(MAX_SOURCE_FILE_SIZE_BYTES + 1000));
     write('lib/small.ts', 'export function s1(): number { return 2; }\n');
     write('user.ts', "import { f1, s1 } from './lib';\nexport const x = f1() + s1();\n");
-    cg = CodeGraph.initSync(dir);
+    cg = ProjectMap.initSync(dir);
     await cg.indexAll();
     write('lib/big.ts', BIG(10));
     await cg.sync();
     const synced = graphOf(cg);
     cg.close();
-    cg = await CodeGraph.recreate(dir);
+    cg = await ProjectMap.recreate(dir);
     await cg.indexAll();
     expect(synced).toEqual(graphOf(cg));
   }, 60_000);

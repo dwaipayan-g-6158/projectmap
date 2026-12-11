@@ -29,19 +29,19 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler, EXPLORE_ALLOCATION } from '../src/mcp/tools';
 import type { ExploreDiagnosticReport } from '../src/mcp/explore-diagnostics';
 
-interface Project { dir: string; cg: CodeGraph }
+interface Project { dir: string; cg: ProjectMap }
 
 async function buildProject(files: Record<string, string>): Promise<Project> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-named-valve-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-named-valve-'));
   for (const [rel, body] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), body);
   }
-  const cg = CodeGraph.initSync(dir);
+  const cg = ProjectMap.initSync(dir);
   await cg.indexAll();
   return { dir, cg };
 }
@@ -53,23 +53,23 @@ function destroyProject(p?: Project): void {
 }
 
 async function explore(p: Project, query: string) {
-  const sidecar = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-named-valve-diag-')), 'r.jsonl');
-  const previous = process.env.CODEGRAPH_EXPLORE_DEBUG;
-  process.env.CODEGRAPH_EXPLORE_DEBUG = sidecar;
+  const sidecar = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-named-valve-diag-')), 'r.jsonl');
+  const previous = process.env.PROJECTMAP_EXPLORE_DEBUG;
+  process.env.PROJECTMAP_EXPLORE_DEBUG = sidecar;
   // These queries are lists of exact names, which explore now sizes to the
   // code they name (explore-named-sizing.test.ts). The valve is a rule of the
   // tier's own budget, so it is measured with that budget in force.
-  const sizing = process.env.CODEGRAPH_EXPLORE_NAMED_SIZING;
-  process.env.CODEGRAPH_EXPLORE_NAMED_SIZING = '0';
+  const sizing = process.env.PROJECTMAP_EXPLORE_NAMED_SIZING;
+  process.env.PROJECTMAP_EXPLORE_NAMED_SIZING = '0';
   let text = '';
   try {
-    const res = await new ToolHandler(p.cg).execute('codegraph_explore', { query });
+    const res = await new ToolHandler(p.cg).execute('projectmap_explore', { query });
     text = res.content?.[0]?.text ?? '';
   } finally {
-    if (previous === undefined) delete process.env.CODEGRAPH_EXPLORE_DEBUG;
-    else process.env.CODEGRAPH_EXPLORE_DEBUG = previous;
-    if (sizing === undefined) delete process.env.CODEGRAPH_EXPLORE_NAMED_SIZING;
-    else process.env.CODEGRAPH_EXPLORE_NAMED_SIZING = sizing;
+    if (previous === undefined) delete process.env.PROJECTMAP_EXPLORE_DEBUG;
+    else process.env.PROJECTMAP_EXPLORE_DEBUG = previous;
+    if (sizing === undefined) delete process.env.PROJECTMAP_EXPLORE_NAMED_SIZING;
+    else process.env.PROJECTMAP_EXPLORE_NAMED_SIZING = sizing;
   }
   const lines = fs.readFileSync(sidecar, 'utf-8').trim().split('\n').filter(Boolean);
   fs.rmSync(path.dirname(sidecar), { recursive: true, force: true });

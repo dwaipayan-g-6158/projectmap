@@ -18,7 +18,7 @@ import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 
@@ -78,7 +78,7 @@ describe('an Objective-C file-scope variable', () => {
 
 describe('an indexed Objective-C project with globals', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.destroy();
@@ -94,7 +94,7 @@ describe('an indexed Objective-C project with globals', () => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    const graph = (cg = await CodeGraph.init(root, { index: true }));
+    const graph = (cg = await ProjectMap.init(root, { index: true }));
     return (method: string) => {
       const node = graph.getNodesByName(method).find((n) => n.kind === 'method')!;
       expect(node, method).toBeDefined();

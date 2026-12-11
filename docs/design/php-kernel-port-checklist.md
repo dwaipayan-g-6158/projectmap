@@ -1,6 +1,6 @@
 # PHP kernel port (R7b) — the bug-for-bug checklist
 
-**Status: PORT COMPLETE (2026-07-20)** — walker `codegraph-kernel/src/php.rs`,
+**Status: PORT COMPLETE (2026-07-20)** — walker `projectmap-kernel/src/php.rs`,
 all gates passed (grammar bump validated standalone with the diff enumerated +
 classified — see §Grammar-bump deltas incl. the bump-gate-found category 4 and
 the ripple-proof note; parity sweeps 0-diff monolog 217/217 /
@@ -63,10 +63,10 @@ a 2023-era **ABI-14** build of npm tree-sitter-php ^0.22 (sha256 `55bb617b…`,
   scratchpad `svy-php/tree-sitter-php.wasm`.)
 - **Staging plan:** vendor to `src/extraction/wasm/tree-sitter-php.wasm`, add
   `'php'` to `VENDORED_WASM_LANGS` (grammars.ts:291), pin
-  `tree-sitter-php = "=0.24.2"` in codegraph-kernel/Cargo.toml (crate + wasm
+  `tree-sitter-php = "=0.24.2"` in projectmap-kernel/Cargo.toml (crate + wasm
   move TOGETHER), add `'php'` to `GRAMMAR_LANGUAGES` in
   `__tests__/kernel-grammar-parity.test.ts:39` and to `grammar_for` in
-  `codegraph-kernel/src/langs.rs` (+ the `LANGUAGES` const). MIT license, same
+  `projectmap-kernel/src/langs.rs` (+ the `LANGUAGES` const). MIT license, same
   family as the other vendored grammars. `copy-assets` already globs
   `src/extraction/wasm/*.wasm`.
 - **Bump lands FIRST with the full suite green and the old-vs-new full-init
@@ -207,7 +207,7 @@ per-file.
    run in extractFromSource:6736-6758 after either arm) — but they pin parts of
    the walker's output contract (§Frameworks): drupal reconstructs extraction
    node IDs with `generateNodeId(filePath,'function',name,line)`.
-4. **One walker module** (suggest `codegraph-kernel/src/php.rs`), registered in
+4. **One walker module** (suggest `projectmap-kernel/src/php.rs`), registered in
    `langs.rs` (`grammar_for` → `tree_sitter_php::LANGUAGE_PHP.into()`,
    `LANGUAGES` const += "php"); per-file `has_error()` → `defer:` like every
    walker. Skeleton mapping: **java.rs is the closest crib** (class-like scope
@@ -506,7 +506,7 @@ extractImport, hook-first (:3176). Four php shapes:
    suffix/relative file matching, `.php` appended if missing, except for a
    `./` or `../` path, which loads exactly as written, and a
    `$_SERVER['DOCUMENT_ROOT']/` one, which loads exactly as written under the
-   project's `codegraph.json` `webRoot` and links nothing without one.
+   project's `projectmap.json` `webRoot` and links nothing without one.
 2. **Single `use`** (incl. `use function`/`use const`/aliased): hook finds
    `namespace_use_clause` → its `qualified_name` (full text, e.g.
    `App\Contracts\Logger` — alias NOT included) else its `name` (bare
@@ -758,7 +758,7 @@ enum_members, NOT to import nodes.
 
 ### Value-reference edges (:398-931) — php IS in VALUE_REF_LANGS (:401)
 
-Port the full machinery (crib go.rs/java.rs): `CODEGRAPH_VALUE_REFS=0` kill;
+Port the full machinery (crib go.rs/java.rs): `PROJECTMAP_VALUE_REFS=0` kill;
 MAX_VALUE_REF_NODES = 20,000 caps the prune DFS and each reader scan;
 isGeneratedFile skip.
 
@@ -898,7 +898,7 @@ walker:5137, and scanFnRefSubtree (hook-consumed subtrees). Rules
 - **Defer policy**: per-file `has_error()` → `defer:` — wasm recovery is
   canonical. Expected incidence ≈0.0–0.1% on the NEW grammar (§table);
   `--max-deferral 0.1` default stands. *Superseded 2026-12-03:* policy
-  `Ascii` (`codegraph-kernel/src/tree.rs`): an all-ASCII file whose tree has
+  `Ascii` (`projectmap-kernel/src/tree.rs`): an all-ASCII file whose tree has
   an error is parsed again as UTF-16, the reference's tree, and walked; only
   one with a character outside ASCII defers (docs/design/kernel-error-trees.md,
   PHP). A damage or scramble sweep then needs `--max-deferral 1`.
@@ -919,17 +919,17 @@ walker:5137, and scanFnRefSubtree (hook-consumed subtrees). Rules
   derived in-memory), exercised by the new parity suite.
 - **Parity sweeps** (`scripts/kernel-parity.mjs <dir>`, order-sensitive
   full-object, `--max-deferral 0.1`):
-  - `/private/tmp/claude-501/-Users-colby-Development-CodeGraph-codegraph/765a9532-0a92-43de-8d50-7c8ca1cb345c/scratchpad/monolog` (small, 217 files)
+  - `/private/tmp/claude-501/-Users-colby-Development-ProjectMap-projectmap/765a9532-0a92-43de-8d50-7c8ca1cb345c/scratchpad/monolog` (small, 217 files)
   - `…/scratchpad/framework` (laravel/framework, medium, 2,999 files)
   - `…/scratchpad/symfony` (large, 10,736 files)
   (already cloned; re-clone fresh if gone). Then **full-init dump-diffs
-  byte-identical** (kernel arm vs `CODEGRAPH_KERNEL=0`, `dump-graph.mjs`,
+  byte-identical** (kernel arm vs `PROJECTMAP_KERNEL=0`, `dump-graph.mjs`,
   cmp) on the same three.
 - **Suite**: new `__tests__/kernel-php-parity.test.ts` — torture + CRLF
   variants + leading-HTML fixture + an intentionally-erroring defer fixture
   (genuinely broken syntax — e.g. an unclosed `function f( {` — NOT an
   8.4 feature, those parse clean on v0.24.2) asserting the kernel defers and
-  wasm output is served; full suite ×2 green with `CODEGRAPH_KERNEL_EXPECT=1`.
+  wasm output is served; full suite ×2 green with `PROJECTMAP_KERNEL_EXPECT=1`.
 - **`DEFAULT_ROUTED += 'php'`** (kernel/index.ts:37) only after ALL of the
   above; changelog rides the existing kernel entry.
 - Post-route sanity: remember §arch-2 — gate repos ride the raw path; a

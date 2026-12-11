@@ -16,7 +16,7 @@
  *
  * Read-only and query-time: nothing here writes the index.
  */
-import type CodeGraph from '../index';
+import type ProjectMap from '../index';
 import type { Edge, EdgeKind, Node, NodeKind, UnresolvedReference } from '../types';
 import { goPackageReaderFor } from './go-package';
 
@@ -335,7 +335,7 @@ export function innermostOwner(nodes: readonly Node[], line: number): Node | nul
 }
 
 /** The class-like symbol `def` is a member of, or null for a top-level definition. */
-export function memberContainer(cg: CodeGraph, def: Node, incoming?: readonly Edge[]): Node | null {
+export function memberContainer(cg: ProjectMap, def: Node, incoming?: readonly Edge[]): Node | null {
   const edges = incoming ?? cg.getIncomingEdges(def.id);
   for (const e of edges) {
     if (e.kind !== 'contains') continue;
@@ -352,7 +352,7 @@ export function memberContainer(cg: CodeGraph, def: Node, incoming?: readonly Ed
  * A module name is left out: `config.get(…)` is as often a dict that happens to
  * be called `config`, and an import-qualified use of a module resolves anyway.
  */
-export function homeQualifiers(cg: CodeGraph, def: Node, container: Node | null): string[] {
+export function homeQualifiers(cg: ProjectMap, def: Node, container: Node | null): string[] {
   if (container) return [container.name];
   if (def.language !== 'go') return [];
   const pkg = goPackageReaderFor(cg)?.(def.filePath);
@@ -368,7 +368,7 @@ function relationOfKind(kind: string): ReferenceRelation {
  * Every site that refers to `def`. See the module comment for where the lines
  * come from.
  */
-export function collectReferenceSites(cg: CodeGraph, def: Node, opts: ReferenceReadOptions): SymbolReferences {
+export function collectReferenceSites(cg: ProjectMap, def: Node, opts: ReferenceReadOptions): SymbolReferences {
   const incoming = cg.getIncomingEdges(def.id);
   const container = memberContainer(cg, def, incoming);
   const pattern = wholeNamePattern(def.name);

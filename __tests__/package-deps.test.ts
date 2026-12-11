@@ -16,7 +16,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { buildDeadCodeReport } from '../src/graph/dead-code';
 import { declaredDependencies, dependsOn } from '../src/resolution/frameworks/package-deps';
 import type { ResolutionContext } from '../src/resolution/types';
@@ -111,7 +111,7 @@ ${body}
 
 describe('an ASP.NET solution with its single-page apps three levels down, indexed', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-deep-manifest-'));
@@ -197,7 +197,7 @@ export function NavMenu() {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {

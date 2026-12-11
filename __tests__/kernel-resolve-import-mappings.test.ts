@@ -1,6 +1,6 @@
 /**
  * `extractImportMappings` and `extractReExports` (src/resolution/import-resolver.ts) in the
- * native kernel (codegraph-kernel/src/resolve/import_mappings.rs), list for list, through
+ * native kernel (projectmap-kernel/src/resolve/import_mappings.rs), list for list, through
  * `debugResolveLookup('extractImportMappings' | 'extractReExports', …)`
  * (docs/design/kernel-resolution.md, "Import mappings and re-exports").
  *
@@ -15,7 +15,7 @@
  * - Texts of megabytes on the shapes where the reference reads more than it needs, bounded in
  *   time and held to the reference on a small copy (the reference never gets the large one).
  *
- * Skipped when no kernel is built (CODEGRAPH_KERNEL_EXPECT=1 makes that a failure elsewhere).
+ * Skipped when no kernel is built (PROJECTMAP_KERNEL_EXPECT=1 makes that a failure elsewhere).
  */
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
@@ -26,8 +26,8 @@ import { getKernel } from '../src/extraction/kernel/loader';
 import { ALPHABETS, ENUMERATIONS, FAMILY_OF, FAMILY_VOCAB, FUNCTIONS, GRAMMAR, LANGUAGES, crlf, damaged, enumerate, grammarTexts, kernelAnswers, kernelTime, randomText, refAnswer, rng, verdict } from '../scripts/resolve-imports-lib.mjs';
 
 const REPO = path.resolve(__dirname, '..');
-const KERNEL_PATH = path.join(REPO, 'codegraph-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'codegraph-kernel.node');
-const kernelBuilt = fs.existsSync(KERNEL_PATH) || !!process.env.CODEGRAPH_KERNEL_PATH;
+const KERNEL_PATH = path.join(REPO, 'projectmap-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'projectmap-kernel.node');
+const kernelBuilt = fs.existsSync(KERNEL_PATH) || !!process.env.PROJECTMAP_KERNEL_PATH;
 
 interface Case {
   test: string;

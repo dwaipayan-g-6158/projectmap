@@ -1,7 +1,7 @@
 /**
  * The call path among a bag of named symbols — the one path finder.
  *
- * `codegraph_explore` leads its answer with a "Flow" section: the longest call
+ * `projectmap_explore` leads its answer with a "Flow" section: the longest call
  * chain among the symbols an agent named, riding synthesized dynamic-dispatch
  * edges so a controller reaches its implementation through the interface. The
  * viewer's Flow strip (`/api/flow`, design spec §3.5) draws the same thing as
@@ -32,7 +32,7 @@
  * whole query is two words.
  */
 
-import type CodeGraph from '../index';
+import type ProjectMap from '../index';
 import type { Node, Edge } from '../types';
 import { isTestFile, splitAtCjkSwitches, isQueryNameToken } from '../search/query-utils';
 
@@ -50,7 +50,7 @@ export { RUST_PATH_PREFIXES, lastQualifierPart, matchesSymbol } from './symbol-l
  * resolve to the top fuzzy FTS hit under the caller's typed label. Closest
  * hits may appear in `note` as a did-you-mean hint when `nodes` is empty.
  */
-export function findAllSymbols(cg: CodeGraph, symbol: string): { nodes: Node[]; note: string } {
+export function findAllSymbols(cg: ProjectMap, symbol: string): { nodes: Node[]; note: string } {
   // Nix option paths: the declaration is stored as `options.<path>` and
   // config writes carry longer/quoted tails (`<path>."git/config".text`),
   // so a dotted option token (`xdg.configFile`, `launchd.user.agents`) has
@@ -80,7 +80,7 @@ export function findAllSymbols(cg: CodeGraph, symbol: string): { nodes: Node[]; 
     // ranking a differently-cased sibling above the real node (#1473 Fetch).
     exactNodes = cg.getNodesByName(symbol);
   } else {
-    // Shared with codegraph_node's lookup: search rank first, the complete
+    // Shared with projectmap_node's lookup: search rank first, the complete
     // exact-name index when the search's cut misses the definition.
     exactNodes = qualifiedSymbolMatches(cg, symbol, goPackageReaderFor(cg));
   }
@@ -243,7 +243,7 @@ const EMPTY_FLOW = (): NamedSymbolFlow => ({
  * Only used for a directed question, where the candidates are the two ends of
  * "how does X reach Y" and a fixture's `main` is never what was meant. In
  * `named` mode the agent's own co-naming does this job and re-ranking would
- * change what `codegraph_explore` answers.
+ * change what `projectmap_explore` answers.
  */
 function rankForDirected(nodes: readonly Node[]): Node[] {
   return [...nodes].sort(
@@ -281,7 +281,7 @@ export function flowTokens(query: string): string[] {
  * module header. No graph traversal happens here.
  */
 export function resolveNamedTokens(
-  cg: CodeGraph,
+  cg: ProjectMap,
   query: string,
   opts: NamedSymbolFlowOptions = {}
 ): NamedSymbolFlow {
@@ -404,7 +404,7 @@ interface WalkStep {
 }
 
 /** A node's callees, read once per search however many routes reach it. */
-type CalleesOf = (id: string) => ReturnType<CodeGraph['getCallees']>;
+type CalleesOf = (id: string) => ReturnType<ProjectMap['getCallees']>;
 
 /** Whether the route ending at `key` passes `nodeId`: a walk back of at most `maxHops` steps. */
 function onRoute(parent: ReadonlyMap<string, WalkStep>, key: string, nodeId: string): boolean {
@@ -539,7 +539,7 @@ function walkCalls(
  * the payload claims to be shortest, only to be a path the graph records.
  */
 function walkBidirectional(
-  cg: CodeGraph,
+  cg: ProjectMap,
   seed: Node,
   sinks: ReadonlySet<string>,
   maxHops: number
@@ -650,7 +650,7 @@ function chainTo(
  * the two modes mean and why they differ.
  */
 export function resolveNamedSymbolFlow(
-  cg: CodeGraph,
+  cg: ProjectMap,
   query: string,
   opts: NamedSymbolFlowOptions = {}
 ): NamedSymbolFlow {
@@ -680,7 +680,7 @@ export function resolveNamedSymbolFlow(
         if (steps) found.push(steps);
       }
     } else {
-      const callees = new Map<string, ReturnType<CodeGraph['getCallees']>>();
+      const callees = new Map<string, ReturnType<ProjectMap['getCallees']>>();
       const calleesOf: CalleesOf = (id) => {
         let out = callees.get(id);
         if (!out) {

@@ -1,18 +1,18 @@
 /**
- * The summaries file: its own SQLite file beside codegraph.db, so a full
- * re-index (which deletes codegraph.db) never throws paid-for summaries away.
+ * The summaries file: its own SQLite file beside projectmap.db, so a full
+ * re-index (which deletes projectmap.db) never throws paid-for summaries away.
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
-import { getCodeGraphDir } from '../src/directory';
+import ProjectMap from '../src/index';
+import { getProjectMapDir } from '../src/directory';
 import { SummaryStore, SUMMARIES_FILE, type SummaryRow } from '../src/summaries/summary-store';
 
 const dirs: string[] = [];
 function tmp(): string {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summary-store-'));
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-summary-store-'));
   dirs.push(d);
   return d;
 }
@@ -25,7 +25,7 @@ const row = (target: string, over: Partial<SummaryRow> = {}): SummaryRow => ({
 describe('SummaryStore', () => {
   it('round-trips a row', () => {
     const root = tmp();
-    fs.mkdirSync(path.join(root, '.codegraph'));
+    fs.mkdirSync(path.join(root, '.projectmap'));
     const s = SummaryStore.open(root, { readOnly: false })!;
     s.put(row('src/a.ts'));
     expect(s.get('src/a.ts', 'file')).toEqual(row('src/a.ts'));
@@ -37,14 +37,14 @@ describe('SummaryStore', () => {
 
   it('opens read-only as null when the file is missing, and creates nothing', () => {
     const root = tmp();
-    fs.mkdirSync(path.join(root, '.codegraph'));
+    fs.mkdirSync(path.join(root, '.projectmap'));
     expect(SummaryStore.open(root, { readOnly: true })).toBeNull();
-    expect(fs.existsSync(path.join(root, '.codegraph', SUMMARIES_FILE))).toBe(false);
+    expect(fs.existsSync(path.join(root, '.projectmap', SUMMARIES_FILE))).toBe(false);
   });
 
   it('deleteExcept removes only the rows not kept, of that kind', () => {
     const root = tmp();
-    fs.mkdirSync(path.join(root, '.codegraph'));
+    fs.mkdirSync(path.join(root, '.projectmap'));
     const s = SummaryStore.open(root, { readOnly: false })!;
     s.put(row('a')); s.put(row('b')); s.put(row('c')); s.put(row('src', { kind: 'dir' }));
     expect(s.deleteExcept('file', new Set(['b']))).toBe(2);
@@ -57,16 +57,16 @@ describe('SummaryStore', () => {
     const root = tmp();
     fs.mkdirSync(path.join(root, 'src'));
     fs.writeFileSync(path.join(root, 'src', 'a.ts'), 'export function a() { return 1; }\n');
-    const cg = CodeGraph.initSync(root);
+    const cg = ProjectMap.initSync(root);
     await cg.indexAll();
     cg.close();
     const s = SummaryStore.open(root, { readOnly: false })!;
     s.put(row('src/a.ts'));
     s.close();
-    const rebuilt = await CodeGraph.recreate(root);
+    const rebuilt = await ProjectMap.recreate(root);
     await rebuilt.indexAll();
     rebuilt.close();
-    expect(fs.existsSync(path.join(getCodeGraphDir(root), SUMMARIES_FILE))).toBe(true);
+    expect(fs.existsSync(path.join(getProjectMapDir(root), SUMMARIES_FILE))).toBe(true);
     const again = SummaryStore.open(root, { readOnly: true })!;
     expect(again.get('src/a.ts', 'file')?.text).toBe('Does src/a.ts');
     again.close();

@@ -21,11 +21,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { getKernel, resetKernelForTests } from '../src/extraction/kernel';
 
-const kernelBuilt = fs.existsSync(path.join(__dirname, '../codegraph-kernel/prebuilds',
-  `${process.platform}-${process.arch}`, 'codegraph-kernel.node'));
+const kernelBuilt = fs.existsSync(path.join(__dirname, '../projectmap-kernel/prebuilds',
+  `${process.platform}-${process.arch}`, 'projectmap-kernel.node'));
 
 /** The issue's files, as written there. */
 const ISSUE: Record<string, string> = {
@@ -75,11 +75,11 @@ const ISSUE: Record<string, string> = {
 describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kernelBuilt))(
   'constructor and module-object methods (%s, #2966)', (backend) => {
   let dir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeEach(() => {
-    vi.stubEnv('CODEGRAPH_KERNEL', backend === 'wasm' ? '0' : '1');
-    vi.stubEnv('CODEGRAPH_KERNEL_LANGS', 'all');
+    vi.stubEnv('PROJECTMAP_KERNEL', backend === 'wasm' ? '0' : '1');
+    vi.stubEnv('PROJECTMAP_KERNEL_LANGS', 'all');
     resetKernelForTests();
     if (backend === 'native') expect(getKernel()).not.toBeNull();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-2966-'));
@@ -93,23 +93,23 @@ describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kerne
     resetKernelForTests();
   });
 
-  async function index(files: Record<string, string>): Promise<CodeGraph> {
+  async function index(files: Record<string, string>): Promise<ProjectMap> {
     for (const [rel, body] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), body);
     }
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
     return cg;
   }
 
   /** The one node with this qualified name (in `file`, when several share it). */
-  function node(g: CodeGraph, qualifiedName: string, file?: string) {
+  function node(g: ProjectMap, qualifiedName: string, file?: string) {
     const found = g.getNodesByQualifiedName(qualifiedName).filter((n) => !file || n.filePath === file);
     expect(found, qualifiedName).toHaveLength(1);
     return found[0]!;
   }
   /** `qualifiedName@file` at the other end of a node's `calls` edges. */
-  const callees = (g: CodeGraph, qn: string, file?: string) =>
+  const callees = (g: ProjectMap, qn: string, file?: string) =>
     g.getOutgoingEdges(node(g, qn, file).id)
       .filter((e) => e.kind === 'calls')
       .map((e) => { const t = g.getNode(e.target)!; return `${t.qualifiedName}@${t.filePath}`; })

@@ -9,7 +9,7 @@
  * session opens a project (at launch with `--path`, or when the client names
  * one), so hang protection still covers every operation that can block.
  *
- * `CODEGRAPH_MCP_DEBUG=1` makes the watchdog log `armed (child pid N)` the
+ * `PROJECTMAP_MCP_DEBUG=1` makes the watchdog log `armed (child pid N)` the
  * moment its process is spawned, which is what these tests read.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -17,22 +17,22 @@ import { spawn, ChildProcessWithoutNullStreams } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
-const ARMED = /\[CodeGraph watchdog\] armed \(child pid (\d+)\)/;
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
+const ARMED = /\[ProjectMap watchdog\] armed \(child pid (\d+)\)/;
 
 function spawnServer(cwd: string, args: string[] = []): { child: ChildProcessWithoutNullStreams; stderr: () => string } {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     // Direct mode: the folder has no index, or the test asks for it.
-    CODEGRAPH_NO_DAEMON: '1',
+    PROJECTMAP_NO_DAEMON: '1',
     // No --liftoff-only re-exec, so the server is this child, not a grandchild
     // that outlives it on Windows (see mcp-unindexed.test.ts).
-    CODEGRAPH_WASM_RELAUNCHED: '1',
-    CODEGRAPH_MCP_DEBUG: '1',
+    PROJECTMAP_WASM_RELAUNCHED: '1',
+    PROJECTMAP_MCP_DEBUG: '1',
   };
-  delete env.CODEGRAPH_NO_WATCHDOG;
+  delete env.PROJECTMAP_NO_WATCHDOG;
   const child = spawn(process.execPath, [BIN, 'serve', '--mcp', ...args], { cwd, stdio: ['pipe', 'pipe', 'pipe'], env }) as ChildProcessWithoutNullStreams;
   let err = '';
   child.stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
@@ -114,13 +114,13 @@ describe('a direct session arms its liveness watchdog when work begins (#3250)',
     await new Promise((r) => setTimeout(r, 1000));
     expect(server.stderr()).not.toMatch(ARMED);
 
-    const call = await request(child, { id: 3, method: 'tools/call', params: { name: 'codegraph_status', arguments: {} } });
+    const call = await request(child, { id: 3, method: 'tools/call', params: { name: 'projectmap_status', arguments: {} } });
     expect(call.result).toBeDefined();
     expect(server.stderr()).toMatch(ARMED);
   }, 60_000);
 
   it('arms it at launch when started with --path on an indexed project', async () => {
-    const cg = await CodeGraph.init(tempDir, { index: true });
+    const cg = await ProjectMap.init(tempDir, { index: true });
     cg.close();
     const server = spawnServer(tempDir, ['--path', tempDir]);
     child = server.child;
@@ -131,7 +131,7 @@ describe('a direct session arms its liveness watchdog when work begins (#3250)',
 
   it('arms it when the client names an indexed project in initialize, before any tool call', async () => {
     fs.writeFileSync(path.join(tempDir, 'a.ts'), 'export function a(): number { return 1; }\n');
-    const cg = await CodeGraph.init(tempDir, { index: true });
+    const cg = await ProjectMap.init(tempDir, { index: true });
     cg.close();
     const launchDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-lazy-watchdog-launch-'));
     try {
@@ -151,7 +151,7 @@ describe('a direct session arms its liveness watchdog when work begins (#3250)',
     const server = spawnServer(tempDir);
     child = server.child;
     await initialize(child);
-    await request(child, { id: 2, method: 'tools/call', params: { name: 'codegraph_status', arguments: {} } });
+    await request(child, { id: 2, method: 'tools/call', params: { name: 'projectmap_status', arguments: {} } });
     const watchdogPid = Number(ARMED.exec(server.stderr())?.[1]);
     expect(watchdogPid).toBeGreaterThan(0);
     const exited = new Promise<number | null>((resolve) => child!.once('exit', (code) => resolve(code)));

@@ -170,7 +170,7 @@ const DURATION_BUCKETS = ['<10s', '10-60s', '1-5m', '5m+'] as const;
 const DIMS: Record<string, DimSpec> = {
   os: { label: 'Operating system', metric: 'machines', order: 'value_desc' },
   arch: { label: 'Architecture', metric: 'machines', order: 'value_desc' },
-  codegraph_version: { label: 'Version', metric: 'machines', order: 'version_desc' },
+  projectmap_version: { label: 'Version', metric: 'machines', order: 'version_desc' },
   node_major: { label: 'Node major', metric: 'machines', order: 'version_desc' },
   language: { label: 'Language', metric: 'count', order: 'value_desc' },
   file_count_bucket: {
@@ -316,7 +316,7 @@ async function meta(env: Env): Promise<ApiResult> {
     (latestUsage === null || latestUsage < addDays(today, -2));
   // The first run after midnight UTC rolls up yesterday, so the day before that must
   // always be in by now. Only "behind" if there was activity after the last rolled-up day — a day
-  // nobody used codegraph would be a silent rollup, not a missed one.
+  // nobody used projectmap would be a silent rollup, not a missed one.
   const rollupBehind =
     latestActive !== null &&
     (latestRollup === null || (latestRollup < addDays(today, -2) && latestActive > latestRollup));
@@ -434,7 +434,7 @@ interface WindowRow {
  * numbers, and says so: counting them here is the 10-million-row scan this
  * endpoint used to run.
  *
- * `users` is the number to read as people: machines outside CI on which CodeGraph
+ * `users` is the number to read as people: machines outside CI on which ProjectMap
  * has been installed for an AI agent (the installer ran, or an agent started the
  * engine; telemetry-worker/migrations/0006). Most machine ids are seen on one day
  * only, a fresh container or a cloud sandbox that indexed once, so
@@ -512,7 +512,7 @@ async function summary(env: Env, range: Range): Promise<ApiResult> {
       /** The window lengths that are counted, for the page to name when the range is not one. */
       counted_windows: WINDOW_DAYS,
       /**
-       * Machines outside CI with CodeGraph installed for an AI agent, seen in the
+       * Machines outside CI with ProjectMap installed for an AI agent, seen in the
        * window. Null for a range that is not counted, and for a day rolled up before
        * users were.
        */

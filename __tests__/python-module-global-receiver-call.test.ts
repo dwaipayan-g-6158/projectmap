@@ -9,18 +9,18 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 let tempDir: string;
-let cg: CodeGraph | null = null;
+let cg: ProjectMap | null = null;
 
 async function calls(files: Record<string, string>, fromName: string): Promise<string[]> {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-2582-'));
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-2582-'));
   for (const [rel, source] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(tempDir, rel)), { recursive: true });
     fs.writeFileSync(path.join(tempDir, rel), source);
   }
-  cg = await CodeGraph.init(tempDir, { index: true });
+  cg = await ProjectMap.init(tempDir, { index: true });
   cg.resolveReferences();
   const from = cg.getNodesByKind('function').find((n) => n.name === fromName)!;
   expect(from).toBeDefined();
@@ -92,10 +92,10 @@ describe('a Python call through a module-level instance (#2582)', () => {
 
   it('keeps a recursive call through the global', async () => {
     const code = 'class A:\n    def run(self, n):\n        if n:\n            _svc.run(n - 1)\n\n\n_svc = A()\n';
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-2582-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-2582-'));
     fs.writeFileSync(path.join(tempDir, 'svc.py'), code);
     fs.writeFileSync(path.join(tempDir, 'other.py'), 'class Z:\n    def run(self, n):\n        return n\n');
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     cg.resolveReferences();
     const run = cg.getNodesByKind('method').find((n) => n.qualifiedName === 'A::run')!;
     const targets = cg.getOutgoingEdges(run.id).filter((e) => e.kind === 'calls').map((e) => cg!.getNode(e.target)?.qualifiedName);

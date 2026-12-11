@@ -11,11 +11,11 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 describe('Kotlin property receivers resolve on the declared type', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-kt-prop-'));
@@ -234,7 +234,7 @@ class Wiring {
     }
 }
 `);
-    cg = CodeGraph.initSync(dir, { config: { include: ['**/*.kt'], exclude: [] } });
+    cg = ProjectMap.initSync(dir, { config: { include: ['**/*.kt'], exclude: [] } });
     await cg.indexAll();
   });
 

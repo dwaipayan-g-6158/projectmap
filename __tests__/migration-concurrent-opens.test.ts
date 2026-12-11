@@ -15,7 +15,7 @@ import { spawn, type ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src';
+import ProjectMap from '../src';
 import { DatabaseConnection } from '../src/db';
 import { createDatabase } from '../src/db/sqlite-adapter';
 import { CURRENT_SCHEMA_VERSION, getCurrentVersion } from '../src/db/migrations';
@@ -27,11 +27,11 @@ const V16_INDEX = 'idx_unresolved_failed_module_member';
 /** Opens the project once the test writes a byte to its stdin, and says how it went. */
 const OPENER = `
 const fs = require('fs');
-const CodeGraph = require(process.argv[1]).default;
+const ProjectMap = require(process.argv[1]).default;
 process.stdout.write('READY\\n');
 try { fs.readSync(0, Buffer.alloc(1), 0, 1, null); } catch (_) {}
 try {
-  CodeGraph.openSync(process.argv[2]).close();
+  ProjectMap.openSync(process.argv[2]).close();
   process.stdout.write('OPENED\\n');
 } catch (err) {
   process.stdout.write('FAILED ' + String((err && err.message) || err).replace(/\\s+/g, ' ') + '\\n');
@@ -79,8 +79,8 @@ describe('opening an index with a pending migration from several processes (#298
 
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-migrate-'));
-    CodeGraph.initSync(dir).close();
-    dbPath = path.join(dir, '.codegraph', 'codegraph.db');
+    ProjectMap.initSync(dir).close();
+    dbPath = path.join(dir, '.projectmap', 'projectmap.db');
   });
 
   afterEach(async () => {

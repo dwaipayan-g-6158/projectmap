@@ -8,7 +8,7 @@
  * once-per-client warning, joins no client's explore history and counts as no
  * tool call. See `./hook-client` and `MCPSession`.
  */
-export const PROMPT_EXPLORE_METHOD = 'codegraph/promptExplore';
+export const PROMPT_EXPLORE_METHOD = 'projectmap/promptExplore';
 
 /**
  * The daemon's answer to {@link PROMPT_EXPLORE_METHOD} when it cannot start the

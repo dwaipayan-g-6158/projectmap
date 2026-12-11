@@ -2,7 +2,7 @@
  * The text leaves of resolution in the native kernel
  * (docs/design/kernel-resolution.md, "The text leaves"): strip-comments.ts,
  * jsx-code.ts and cpp-raw-strings.ts against their ports
- * (codegraph-kernel/src/resolve/strip.rs, jsx_code.rs, cpp_raw_strings.rs),
+ * (projectmap-kernel/src/resolve/strip.rs, jsx_code.rs, cpp_raw_strings.rs),
  * unit for unit, through `debugResolveStep('json:<step>', …)`.
  *
  * - Written cases: the references' own tests and every quirk their comments
@@ -15,7 +15,7 @@
  *   reference reads more than the text (the port must not), each answer checked
  *   against one built by hand and held to the reference on a small copy.
  *
- * Skipped when no kernel is built (CODEGRAPH_KERNEL_EXPECT=1 makes that a failure elsewhere).
+ * Skipped when no kernel is built (PROJECTMAP_KERNEL_EXPECT=1 makes that a failure elsewhere).
  */
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
@@ -29,8 +29,8 @@ import type { ResolutionContext } from '../src/resolution/types';
 import { ALPHABETS, damaged, enumerate, enumerationSize, makeLeaves, randomText, rng, scrambled } from '../scripts/resolve-leaves-lib.mjs';
 
 const REPO = path.resolve(__dirname, '..');
-const KERNEL_PATH = path.join(REPO, 'codegraph-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'codegraph-kernel.node');
-const kernelBuilt = fs.existsSync(KERNEL_PATH) || !!process.env.CODEGRAPH_KERNEL_PATH;
+const KERNEL_PATH = path.join(REPO, 'projectmap-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'projectmap-kernel.node');
+const kernelBuilt = fs.existsSync(KERNEL_PATH) || !!process.env.PROJECTMAP_KERNEL_PATH;
 
 type Input = string | [string, number, Array<[number, Array<[number, number]>]>];
 interface Leaves {
@@ -198,7 +198,7 @@ describe.skipIf(!kernelBuilt)('the text leaves in the native kernel', () => {
 
   it("this repository's own sources, as written, damaged and scrambled", () => {
     const rand = rng(5);
-    const files = ['src/resolution/strip-comments.ts', 'src/resolution/jsx-code.ts', 'src/resolution/cpp-raw-strings.ts', 'ui/src/App.svelte', 'codegraph-kernel/src/resolve/strip.rs']
+    const files = ['src/resolution/strip-comments.ts', 'src/resolution/jsx-code.ts', 'src/resolution/cpp-raw-strings.ts', 'ui/src/App.svelte', 'projectmap-kernel/src/resolve/strip.rs']
       .map((f) => path.join(REPO, f))
       .filter((f) => fs.existsSync(f));
     const fixtures = path.join(REPO, '__tests__', 'fixtures');

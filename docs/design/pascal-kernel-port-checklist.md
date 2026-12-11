@@ -1,6 +1,6 @@
 # Pascal / Delphi kernel port (milestone 1) — the bug-for-bug checklist
 
-The survey behind `codegraph-kernel/src/pascal.rs`: every branch of the reference a Pascal
+The survey behind `projectmap-kernel/src/pascal.rs`: every branch of the reference a Pascal
 file reaches, with anchors into the base `dc0d6caa` (main on 2026-12-01), what the walker does
 for it, and the reference quirks it keeps. Each behaviour claim below was probed against the
 real `dist/` extractor (`D:\cgwork\rkport\pascal\tools\probe.cjs`, which runs both arms on a
@@ -21,7 +21,7 @@ UTF-16 only, the reference's own tree, and walked, the reference's broken-tree
 branches ported (the routine headers and declarations read from the source text, a type the
 grammar swallowed, a routine's range around an error, a `declClass` or `declIntf` left outside
 its `declType`, the parse warning of a file with no symbol). No Pascal file defers for a parse
-error. `CODEGRAPH_KERNEL=0` still sends every file to the reference. Before that (2026-12-01)
+error. `PROJECTMAP_KERNEL=0` still sends every file to the reference. Before that (2026-12-01)
 Pascal was opt-in: 24–84% of real Pascal files have parse errors on both arms, and each deferred
 after paying a native parse. The "1.35–2× the wasm parse" measured then was on Windows x64
 with MSVC; on macOS (clang) the native Pascal parse is 0.6× the wasm parse, and on Windows
@@ -56,7 +56,7 @@ switch; its other cases still route Pascal by name.
   (after preParse) to the same `rootNode.toString()` and the same `hasError`
   (`incidence.txt`, column `wasm2`). The kernel-grammar-parity row checks ABI, kinds and fields
   in `npm test`.
-- So: `tree-sitter-pascal = "=0.10.2"` in `codegraph-kernel/Cargo.toml`, `grammar_for("pascal")`
+- So: `tree-sitter-pascal = "=0.10.2"` in `projectmap-kernel/Cargo.toml`, `grammar_for("pascal")`
   in `langs.rs`. **The wasm is not touched.**
 
 ## Architecture decisions
@@ -348,13 +348,13 @@ DWScript language that exercise the compiler's error paths): Source 87/129, Libr
 Demos 21/40, Tools 17/19, 0 diffs. The 2,535 clean files at parity include 301 that preParse
 changed, whose signatures the kernel read from the source as written.
 
-**Full-index dumps** (`codegraph init -y` per arm, private HOME and `CODEGRAPH_DIR`,
-`scripts/dump-graph.mjs`, compared as streams; every step exited 0; since the routing change the kernel arm opts in with `CODEGRAPH_KERNEL_LANGS=all`): SynEdit 73,534 lines,
+**Full-index dumps** (`projectmap init -y` per arm, private HOME and `PROJECTMAP_DIR`,
+`scripts/dump-graph.mjs`, compared as streams; every step exited 0; since the routing change the kernel arm opts in with `PROJECTMAP_KERNEL_LANGS=all`): SynEdit 73,534 lines,
 HeidiSQL 162,631, mORMot2 431,299, doublecmd 291,207 — identical. Against the real base
 (`compare-graphs.mjs` with the base arm `dc0d6caa`'s dist): SynEdit, HeidiSQL, mORMot2, doublecmd
-and `__tests__/fixtures` the same, with the kernel and with `CODEGRAPH_KERNEL=0`; after
+and `__tests__/fixtures` the same, with the kernel and with `PROJECTMAP_KERNEL=0`; after
 verification round 1, SynEdit, HeidiSQL, mORMot2 and `__tests__/fixtures` the same in the default
-environment, opted in (`CODEGRAPH_KERNEL_LANGS=all`) and with `CODEGRAPH_KERNEL=0`.
+environment, opted in (`PROJECTMAP_KERNEL_LANGS=all`) and with `PROJECTMAP_KERNEL=0`.
 
 **Large files** (`other-languages.mjs`, whole index, median of three, kernel vs reference):
 mixed 1.4 / 4.0 / 6.9 s vs 1.5 / 4.2 / 7.8 s at 0.3 / 1.2 / 3.9 MB; members 1.0 / 2.7 / 5.1 vs
@@ -383,7 +383,7 @@ then by the wasm path, and native Pascal parsing costs 1.35–2× the wasm parse
 machine (mORMot's `mormot.core.base.pas`, 470 KB: 79 ms native, 59 ms wasm; the same check on
 `tree-sitter.ts` with the TypeScript grammar: 50 ms against 54 ms, so it is this grammar's
 compiled parser, not the machine alone). mORMot2's failing files are 21.2 of its 23.1 MB, so the
-whole repository's extraction is slower on the kernel arm. Whole `codegraph init` of mORMot2,
+whole repository's extraction is slower on the kernel arm. Whole `projectmap init` of mORMot2,
 median of three: 14,703 ms kernel, 14,483 ms reference (extraction runs in parallel workers;
 resolution dominates). A test that would send the files that must fail (a `uses X in 'file'`
 clause) straight to wasm catches only small program files (0.2 of the 21.2 MB) and was not

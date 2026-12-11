@@ -55,7 +55,7 @@ export function createClaudeCodeSummaryClient(
       try {
         res = JSON.parse(out.stdout.trim()) as PrintResult;
       } catch {
-        throw new Error(`Claude Code exited with code ${out.code} without a readable answer: run codegraph summarize again; finished summaries are kept.`);
+        throw new Error(`Claude Code exited with code ${out.code} without a readable answer: run projectmap summarize again; finished summaries are kept.`);
       }
       // Claude Code's own error text (a usage limit, a sign-in problem); the prompt is never in it.
       if (res.is_error) throw new Error(`Claude Code reported an error: ${String(res.result ?? 'unknown').slice(0, 200)}`);

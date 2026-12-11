@@ -1,7 +1,7 @@
-# codegraph telemetry ingest worker
+# projectmap telemetry ingest worker
 
 The first-party endpoint behind `telemetry.getcodegraph.com`. This directory is in the
-public repo **on purpose**: it is the exact code that receives codegraph's anonymous usage
+public repo **on purpose**: it is the exact code that receives projectmap's anonymous usage
 telemetry, so anyone can audit what is stored. The schema contract (every event, every
 field, and everything that is never collected) is in
 [`docs/design/telemetry.md`](../docs/design/telemetry.md).
@@ -16,7 +16,7 @@ excludes it.
 
 ## Endpoint contract
 
-- `POST /v1/events` — JSON body: envelope (`machine_id` UUID, `codegraph_version`, `os`,
+- `POST /v1/events` — JSON body: envelope (`machine_id` UUID, `projectmap_version`, `os`,
   `arch`, `node_major`, `ci`, `schema_version`) + `events: [{event, ts?, props?}]`.
   Responds `204` when accepted (including events dropped by the allowlist), honest `4xx`
   for malformed/oversized/rate-limited requests. Clients treat every response as final —
@@ -26,7 +26,7 @@ excludes it.
 
 ## Storage (Cloudflare D1)
 
-Telemetry is stored in the `codegraph-telemetry` D1 database on the same account, bound as
+Telemetry is stored in the `projectmap-telemetry` D1 database on the same account, bound as
 `env.DB` — this database is the only place accepted events go. Each request's surviving
 events are written in a single `batch()` (one implicit transaction) under `ctx.waitUntil`,
 so the write is off the response path. It is deliberately **fail-silent**: a D1 error is
@@ -48,13 +48,13 @@ events exist for drill-down and are purged past the retention window.
 
 ```bash
 npm run db:migrate:local     # apply to the local .wrangler state (offline, no account needed)
-npm run db:migrate           # apply to the remote codegraph-telemetry database
+npm run db:migrate           # apply to the remote projectmap-telemetry database
 npm run db:migrations        # which migrations are applied remotely
 npm run db:sql "select count(*) from events"
 ```
 
 Both applies bootstrap from empty and are a no-op when already current. A schema change is a
-new numbered file (`npx wrangler d1 migrations create codegraph-telemetry <name>`) — never an
+new numbered file (`npx wrangler d1 migrations create projectmap-telemetry <name>`) — never an
 edit to a migration that has been applied.
 
 Volume, at ~97k accepted POSTs/day: ≈30M D1 row writes/month against the 50M included on
@@ -67,7 +67,7 @@ constraint, and it is what sets the window: the estimate here was ≈74 MB/day o
 (≈6.7 GB at 90 days against D1's 10 GB per-database cap), but it assumed one usage row per
 machine × day × tool. Clients actually sent one per process — ≈3.8M rows a day by early
 August — and the database hit the cap on 2026-08-11. `usage_daily` bounds that by
-construction; re-measure with `npx wrangler d1 info codegraph-telemetry` before widening the
+construction; re-measure with `npx wrangler d1 info projectmap-telemetry` before widening the
 window. Full
 arithmetic and the remaining levers are in the migration's footer comment.
 
@@ -76,7 +76,7 @@ Free), and upgrading cannot raise it. Once full, nearly every write fails with
 `D1_ERROR: Exceeded maximum DB size`: ingest stops storing events (the client never retries,
 so they are lost) and the nightly rollup stops too, while deletes and reads still work, so
 nothing looks broken from the outside. That ran from 2026-08-11 to October 2026.
-`npx wrangler d1 info codegraph-telemetry` shows the current size.
+`npx wrangler d1 info projectmap-telemetry` shows the current size.
 
 ## Rollups & retention (hourly cron)
 
@@ -262,11 +262,11 @@ breakdown.)
 Both banners mean a writer stopped. The rollup banner quotes what the cron's last run
 failed with (`rollup_state.last_error`); when it has no error to quote, the runs are not
 starting at all, which is the cron trigger or a deployment. Then, in order:
-`npx wrangler deployments list --name codegraph-telemetry` (is the code that is running the
+`npx wrangler deployments list --name projectmap-telemetry` (is the code that is running the
 code in this repo? from October to November 2026 it was not: a fix sat merged and
-undeployed for eight weeks), `npx wrangler tail codegraph-telemetry` (look for `d1 write
+undeployed for eight weeks), `npx wrangler tail projectmap-telemetry` (look for `d1 write
 failed` / `rollup day failed` and the error text), and `npx wrangler d1 info
-codegraph-telemetry` against the plan's database cap (see Storage above). Once the runs
+projectmap-telemetry` against the plan's database cap (see Storage above). Once the runs
 succeed again the next hours catch the rollup up on their own; events that arrived while
 ingest writes were failing are gone.
 
@@ -316,7 +316,7 @@ that reads zero forever.
    is under [Storage](#storage-cloudflare-d1); at ~97k POSTs/day it fits, with the retention
    window sized to the 10 GB per-database cap.
 
-2. **Bring the production database up to schema.** `codegraph-telemetry`
+2. **Bring the production database up to schema.** `projectmap-telemetry`
    (`5ed36dfb-d2d7-4e35-9e63-a1b99d0b1ed3`) already exists on the account and is bound in
    `wrangler.jsonc`; this only applies migrations, and is a no-op if it is already current.
 
@@ -407,14 +407,14 @@ npm run smoke:cutover        # the whole chain: a client batch → D1 → rollup
 
 curl -i localhost:8787/v1/events -H 'content-type: application/json' -d '{
   "machine_id": "00000000-0000-4000-8000-000000000000",
-  "codegraph_version": "0.9.9", "os": "darwin", "arch": "arm64",
+  "projectmap_version": "0.9.9", "os": "darwin", "arch": "arm64",
   "node_major": 22, "ci": false, "schema_version": 1,
   "events": [{ "event": "usage_rollup",
-               "props": { "kind": "mcp_tool", "name": "codegraph_explore",
+               "props": { "kind": "mcp_tool", "name": "projectmap_explore",
                           "count": 12, "error_count": 0, "client_name": "Claude Code" } }]
 }'
 
-npx wrangler d1 execute codegraph-telemetry --local \
+npx wrangler d1 execute projectmap-telemetry --local \
   --command "select day, event, machine_id, props from events order by id desc limit 5"
 ```
 

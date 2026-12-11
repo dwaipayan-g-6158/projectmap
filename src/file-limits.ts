@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as fsp from 'fs/promises';
 
 /**
- * Largest source file CodeGraph will parse or read during resolution. Generated
+ * Largest source file ProjectMap will parse or read during resolution. Generated
  * bundles, minified sources, and dependency archives above this limit provide no
  * useful symbols.
  *
@@ -25,7 +25,7 @@ export const MAX_SOURCE_FILE_SIZE_BYTES = 4 * 1024 * 1024;
  * indexed), while crossing the limit in either direction is.
  */
 export function oversizeStamp(size: number): string {
-  return `codegraph:oversize:${size}`;
+  return `projectmap:oversize:${size}`;
 }
 
 /**
@@ -87,7 +87,7 @@ export function readRegularFileSync(file: string, encoding?: BufferEncoding): st
  * `fs.writeFileSync` for the same kind of name: it replaces a regular file's
  * text, or creates the file. Opening a FIFO to write waits for a reader as
  * opening it to read waits for a writer, so a reader that writes its file back
- * (`codegraph.json`, `.codegraph/.gitignore`) hangs there instead. With
+ * (`projectmap.json`, `.projectmap/.gitignore`) hangs there instead. With
  * O_NONBLOCK that open fails at once when nothing reads the FIFO; when
  * something does, the check on the open file stops the write. Either way this
  * throws, having written nothing, and nothing is emptied before it is known

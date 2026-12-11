@@ -10,14 +10,14 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ToolHandler } from '../src/mcp/tools';
 
 const KELVIN = 'Kelvin';
 
 describe('search path: and name: filters apply before the limit (#2254)', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   const names = (query: string, limit: number, offset?: number): string[] =>
     cg.searchNodes(query, { limit, offset }).map((r) => r.node.name);
 
@@ -57,7 +57,7 @@ describe('search path: and name: filters apply before the limit (#2254)', () => 
     // `%` and `_` are literal in a filter: LIKE would let these decoys match.
     write('percent%/under_score/literal.ts', 'export function percent_name(): void {}');
     write('percentX/underXscore/decoy.ts', 'export function percentXname(): void {}');
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {
@@ -118,13 +118,13 @@ describe('search path: and name: filters apply before the limit (#2254)', () => 
     expect(names('authenticate', 3)).toEqual(['authenticate', 'authenticate0', 'authenticate1']);
   });
 
-  it('codegraph_search shows the match at limit 1 instead of "No results found"', async () => {
+  it('projectmap_search shows the match at limit 1 instead of "No results found"', async () => {
     const handler = new ToolHandler(cg);
     try {
-      const found = await handler.execute('codegraph_search', { query: 'authenticate path:product/', limit: 1 });
+      const found = await handler.execute('projectmap_search', { query: 'authenticate path:product/', limit: 1 });
       expect(found.isError).not.toBe(true);
       expect(JSON.stringify(found.content)).toContain('authenticateUserHandler');
-      const absent = await handler.execute('codegraph_search', { query: 'authenticate path:absent/', limit: 1 });
+      const absent = await handler.execute('projectmap_search', { query: 'authenticate path:absent/', limit: 1 });
       expect(absent.isError).not.toBe(true);
       expect(JSON.stringify(absent.content)).toContain('No results found');
     } finally {

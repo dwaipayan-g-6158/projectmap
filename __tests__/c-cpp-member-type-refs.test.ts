@@ -25,7 +25,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
@@ -35,12 +35,12 @@ import type { Edge, ExtractionResult, Language, Node } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 
 /** What a real C header holds. */
 const C_SOURCE = `typedef struct pause_event { int paused_actions; long end; } pause_event;
@@ -165,7 +165,7 @@ class Holder : public Global {
 };
 `;
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 /** `<holder> <name>` for every `references` ref, in the order written. */
 function typeRefs(result: ExtractionResult): string[] {
@@ -199,11 +199,11 @@ describe('a C or C++ type references the types it is declared with', () => {
 
   function extract(backend: 'kernel' | 'wasm', file: string, source: string, language: Language): ExtractionResult {
     if (backend === 'wasm') {
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       return extractFromSource(file, source, language);
     }
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const result = tryKernelExtract(file, source, language);
     expect(result, `kernel extraction of ${file}`).not.toBeNull();
     return result!;
@@ -294,7 +294,7 @@ describe('a C or C++ type references the types it is declared with', () => {
 
 describe('the types of C and C++ members in an indexed project', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.destroy();
@@ -303,10 +303,10 @@ describe('the types of C and C++ members in an indexed project', () => {
     root = '';
   });
 
-  async function index(files: Record<string, string>): Promise<CodeGraph> {
+  async function index(files: Record<string, string>): Promise<ProjectMap> {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-member-types-'));
     write(files);
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     return cg;
   }
 
@@ -777,7 +777,7 @@ describe('the types of C and C++ members in an indexed project', () => {
       ].join('\n'),
     });
     expect(referenced(named('Reader'))).toHaveLength(600);
-    const result = await new ToolHandler(cg!).execute('codegraph_explore', { query: 'Reader::Get Size Lookup' });
+    const result = await new ToolHandler(cg!).execute('projectmap_explore', { query: 'Reader::Get Size Lookup' });
     const text = result.content[0]!.text;
     expect(text).toContain('return Lookup(key) + Size();');
     expect(text).toContain('int Size() const');

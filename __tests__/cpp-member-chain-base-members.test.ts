@@ -10,17 +10,17 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { Node } from '../src/types';
 
 const lines = (...l: string[]): string => [...l, ''].join('\n');
 
 describe('a C++ call on a member chain through an inherited member', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-member-chain-base-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-member-chain-base-'));
     const write = (file: string, text: string): void => {
       fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       fs.writeFileSync(path.join(root, file), text);
@@ -93,7 +93,7 @@ describe('a C++ call on a member chain through an inherited member', () => {
       '};',
       'void Deep(Holder* h) { h->opts.statistics->getTickerCount(1); }',
     ));
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 120_000);
 
   afterAll(() => {

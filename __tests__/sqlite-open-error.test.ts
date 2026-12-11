@@ -1,6 +1,6 @@
 /**
  * A database SQLite cannot open is reported as what went wrong, with the path
- * and a short hint, not as "CodeGraph requires node:sqlite (Node.js 22.5+)".
+ * and a short hint, not as "ProjectMap requires node:sqlite (Node.js 22.5+)".
  *
  * Before, every failure inside the SQLite connection's constructor came out as
  * that Node-version hint, so a database another program held open, one in a
@@ -15,7 +15,7 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { DatabaseConnection, DatabaseOpenError, NodeSqliteUnavailableError, getDatabasePath } from '../src/db';
 import { toDatabaseOpenError } from '../src/db/open-error';
 import { WslSharedIndexError } from '../src/db/wsl-shared-index';
@@ -25,7 +25,7 @@ import { __setWslWindowsDriveForTests } from '../src/sync/watch-policy';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { DatabaseSync } = require('node:sqlite') as { DatabaseSync: new (path: string) => { exec(sql: string): void; close(): void } };
 const DIST = path.resolve(__dirname, '../dist');
-const BIN = path.join(DIST, 'bin', 'codegraph.js');
+const BIN = path.join(DIST, 'bin', 'projectmap.js');
 const { MCPEngine } = require(path.join(DIST, 'mcp', 'engine.js')) as typeof import('../src/mcp/engine');
 
 beforeAll(() => {
@@ -62,7 +62,7 @@ function tempDir(): string {
 async function indexedProject(): Promise<{ root: string; dbPath: string }> {
   const root = tempDir();
   fs.writeFileSync(path.join(root, 'a.ts'), 'export function alpha(): number { return 1; }\n');
-  (await CodeGraph.init(root, { index: true })).close();
+  (await ProjectMap.init(root, { index: true })).close();
   return { root, dbPath: getDatabasePath(root) };
 }
 
@@ -102,7 +102,7 @@ function thrownBy(fn: () => unknown): unknown {
 }
 
 describe('naming a failed open', () => {
-  const dbPath = path.join('/projects', 'app', '.codegraph', 'codegraph.db');
+  const dbPath = path.join('/projects', 'app', '.projectmap', 'projectmap.db');
 
   it.each([
     [14, 'unable to open database file', 'SQLITE_CANTOPEN', 'Check that the folder exists'],
@@ -110,8 +110,8 @@ describe('naming a failed open', () => {
     [10, 'disk I/O error', 'SQLITE_IOERR', 'network share'],
     [3850, 'disk I/O error', 'SQLITE_IOERR', 'local disk'],
     [5, 'database is locked', 'SQLITE_BUSY', 'locked'],
-    [26, 'file is not a database', 'SQLITE_NOTADB', 'codegraph init'],
-    [11, 'database disk image is malformed', 'SQLITE_CORRUPT', 'codegraph index'],
+    [26, 'file is not a database', 'SQLITE_NOTADB', 'projectmap init'],
+    [11, 'database disk image is malformed', 'SQLITE_CORRUPT', 'projectmap index'],
     [8, 'attempt to write a readonly database', 'SQLITE_READONLY', 'read-only'],
   ])('reports SQLite code %i as %s, with the path and a hint', (errcode, message, name, hint) => {
     const original = sqliteError(errcode, message);
@@ -130,7 +130,7 @@ describe('naming a failed open', () => {
 
   it('names a code it has no hint for, without one', () => {
     const err = toDatabaseOpenError(sqliteError(1, 'no such table: nodes'), dbPath) as DatabaseOpenError;
-    expect(err.message).toBe(`Could not open the CodeGraph database at ${dbPath}: no such table: nodes (SQLITE_ERROR).`);
+    expect(err.message).toBe(`Could not open the ProjectMap database at ${dbPath}: no such table: nodes (SQLITE_ERROR).`);
   });
 
   it('leaves alone what SQLite did not report', () => {
@@ -142,14 +142,14 @@ describe('naming a failed open', () => {
 
   it('keeps the Windows/WSL guidance for an index the two share', () => {
     __setWslWindowsDriveForTests(() => true);
-    const err = toDatabaseOpenError(sqliteError(10, 'disk I/O error'), '/mnt/c/app/.codegraph/codegraph.db');
+    const err = toDatabaseOpenError(sqliteError(10, 'disk I/O error'), '/mnt/c/app/.projectmap/projectmap.db');
     expect(err).toBeInstanceOf(WslSharedIndexError);
-    expect(toDatabaseOpenError(err, '/mnt/c/app/.codegraph/codegraph.db')).toBe(err);
+    expect(toDatabaseOpenError(err, '/mnt/c/app/.projectmap/projectmap.db')).toBe(err);
   });
 
   it('keeps the node:sqlite explanation for a runtime that cannot load it', () => {
     const err = new NodeSqliteUnavailableError(new Error('No such built-in module: node:sqlite'));
-    expect(err.message).toContain('CodeGraph requires node:sqlite (Node.js 22.5+)');
+    expect(err.message).toContain('ProjectMap requires node:sqlite (Node.js 22.5+)');
     expect(err.message).toContain('No such built-in module: node:sqlite');
   });
 });
@@ -157,22 +157,22 @@ describe('naming a failed open', () => {
 describe('a database SQLite cannot open', () => {
   it('reports a path SQLite cannot open as that, not as a Node version problem', () => {
     // A directory where the file should be: SQLITE_CANTOPEN in the open itself.
-    const dbPath = path.join(tempDir(), 'codegraph.db');
+    const dbPath = path.join(tempDir(), 'projectmap.db');
     fs.mkdirSync(dbPath);
     const err = thrownBy(() => DatabaseConnection.open(dbPath)) as Error;
     expect(err).toBeInstanceOf(DatabaseOpenError);
-    expect(err.message).toContain(`Could not open the CodeGraph database at ${dbPath}: unable to open database file (SQLITE_CANTOPEN).`);
+    expect(err.message).toContain(`Could not open the ProjectMap database at ${dbPath}: unable to open database file (SQLITE_CANTOPEN).`);
     expect(err.message).not.toContain('node:sqlite');
   });
 
   it('reports a file that is not a database, with its path', () => {
-    const dbPath = path.join(tempDir(), 'codegraph.db');
+    const dbPath = path.join(tempDir(), 'projectmap.db');
     fs.writeFileSync(dbPath, 'not a database '.repeat(300));
     const err = thrownBy(() => DatabaseConnection.open(dbPath)) as DatabaseOpenError;
     expect(err).toBeInstanceOf(DatabaseOpenError);
     expect(err.sqliteCode).toBe('SQLITE_NOTADB');
     expect(err.message).toContain(dbPath);
-    expect(err.message).toContain('codegraph init');
+    expect(err.message).toContain('projectmap init');
   });
 
   it('reports a database another connection keeps locked, and opens it once released', async () => {
@@ -191,12 +191,12 @@ describe('a database SQLite cannot open', () => {
     holdExclusively(dbPath);
     let err: unknown;
     try {
-      (await CodeGraph.open(root)).close();
+      (await ProjectMap.open(root)).close();
     } catch (e) {
       err = e;
     }
     expect(err).toBeInstanceOf(DatabaseOpenError);
-    expect((err as Error).message).toContain(`Could not open the CodeGraph database at ${dbPath}: unable to open database file (SQLITE_CANTOPEN).`);
+    expect((err as Error).message).toContain(`Could not open the ProjectMap database at ${dbPath}: unable to open database file (SQLITE_CANTOPEN).`);
     expect((err as Error).message).toContain('holds the file open');
     expect((err as Error).message).not.toContain('node:sqlite');
   }, 30_000);
@@ -206,7 +206,7 @@ describe('a database SQLite cannot open', () => {
 function cli(args: string[], nodeFlags: string[] = []): { status: number | null; output: string } {
   const r = spawnSync(process.execPath, [...nodeFlags, '--liftoff-only', '--disable-warning=ExperimentalWarning', BIN, ...args], {
     encoding: 'utf8',
-    env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_UPDATE_CHECK: '1', NO_COLOR: '1' },
+    env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_UPDATE_CHECK: '1', NO_COLOR: '1' },
     timeout: 120_000,
   });
   return { status: r.status, output: `${r.stdout}${r.stderr}`.replace(/\x1b\[[0-9;]*m/g, '') };
@@ -219,7 +219,7 @@ describe('the CLI', () => {
     for (const args of [['status', root], ['sync', root], ['query', 'alpha', '--path', root]]) {
       const { status, output } = cli(args);
       expect(status, output).not.toBe(0);
-      expect(output).toContain(`Could not open the CodeGraph database at ${dbPath}`);
+      expect(output).toContain(`Could not open the ProjectMap database at ${dbPath}`);
       expect(output).toContain('(SQLITE_CANTOPEN)');
       expect(output).not.toContain('requires node:sqlite');
     }
@@ -230,7 +230,7 @@ describe('the CLI', () => {
     for (const args of [['status', root], ['sync', root]]) {
       const { status, output } = cli(args, ['--no-experimental-sqlite']);
       expect(status, output).not.toBe(0);
-      expect(output).toContain('CodeGraph requires node:sqlite (Node.js 22.5+)');
+      expect(output).toContain('ProjectMap requires node:sqlite (Node.js 22.5+)');
       expect(output).not.toContain('Unhandled rejection');
     }
   }, 120_000);
@@ -250,15 +250,15 @@ describe('the MCP server', () => {
     const engine = new MCPEngine({ watch: false });
     engines.push(engine);
     await engine.ensureInitialized(root);
-    expect(engine.hasDefaultCodeGraph()).toBe(false);
-    const result = await engine.getToolHandler().execute('codegraph_search', { query: 'alpha' });
+    expect(engine.hasDefaultProjectMap()).toBe(false);
+    const result = await engine.getToolHandler().execute('projectmap_search', { query: 'alpha' });
     // A malfunction: isError, with the retry-once note, saying what failed.
     expect(result.isError).toBe(true);
-    expect(text(result)).toContain(`Could not open the CodeGraph database at ${dbPath}`);
+    expect(text(result)).toContain(`Could not open the ProjectMap database at ${dbPath}`);
     expect(text(result)).toContain('(SQLITE_BUSY)');
     expect(text(result)).toContain('Retry the call once');
-    expect(text(result)).not.toContain('No CodeGraph project is loaded');
-    expect(text(result)).not.toContain('internal codegraph error');
+    expect(text(result)).not.toContain('No ProjectMap project is loaded');
+    expect(text(result)).not.toContain('internal projectmap error');
   }, 60_000);
 
   it('answers a projectPath call with why that index could not be opened', async () => {
@@ -266,9 +266,9 @@ describe('the MCP server', () => {
     lockDatabase(dbPath);
     const engine = new MCPEngine({ watch: false });
     engines.push(engine);
-    const result = await engine.getToolHandler().execute('codegraph_search', { query: 'alpha', projectPath: root });
+    const result = await engine.getToolHandler().execute('projectmap_search', { query: 'alpha', projectPath: root });
     expect(result.isError).toBe(true);
-    expect(text(result)).toContain(`Could not open the CodeGraph database at ${dbPath}`);
+    expect(text(result)).toContain(`Could not open the ProjectMap database at ${dbPath}`);
     expect(text(result)).toContain('(SQLITE_BUSY)');
     expect(text(result)).toContain('Retry the call once');
     expect(text(result)).not.toContain('node:sqlite');
@@ -279,8 +279,8 @@ describe('the MCP server', () => {
     const engine = new MCPEngine({ watch: false });
     engines.push(engine);
     await engine.ensureInitialized(root);
-    const result = await engine.getToolHandler().execute('codegraph_search', { query: 'alpha' });
+    const result = await engine.getToolHandler().execute('projectmap_search', { query: 'alpha' });
     expect(result.isError).toBeFalsy();
-    expect(text(result)).toContain('No CodeGraph project is loaded');
+    expect(text(result)).toContain('No ProjectMap project is loaded');
   }, 30_000);
 });

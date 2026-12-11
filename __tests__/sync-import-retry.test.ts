@@ -14,7 +14,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { DatabaseConnection } from '../src/db';
 import { CURRENT_SCHEMA_VERSION, getCurrentVersion, runMigrations } from '../src/db/migrations';
 import { QueryBuilder } from '../src/db/queries';
@@ -222,7 +222,7 @@ const CASES: Case[] = [
 ];
 
 let root = '';
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 
 afterEach(() => {
   cg?.destroy();
@@ -260,7 +260,7 @@ describe('sync links an import of a file that appears after the importer', () =>
   it.each(CASES)('$name', async (c) => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-sync-import-'));
     write(c.initial);
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
 
     // Unresolved, the import parks as failed — not as an edge to itself.
     const before = importsOf(c.from);
@@ -278,11 +278,11 @@ describe('sync links an import of a file that appears after the importer', () =>
     expect(cg.getPendingReferenceCount()).toBe(0);
 
     // A full re-index links the same. It has to start from an empty database,
-    // as `codegraph index` does: indexAll over this one skips the unchanged
+    // as `projectmap index` does: indexAll over this one skips the unchanged
     // importer and keeps the edges the sync wrote. Close first: recreate
     // unlinks the database file, which a held handle makes EBUSY on Windows.
     cg.close();
-    cg = await CodeGraph.recreate(root);
+    cg = await ProjectMap.recreate(root);
     await cg.indexAll();
     expect(importsOf(c.from)).toEqual(synced);
   }, 60_000);
@@ -296,7 +296,7 @@ describe('a removed file', () => {
       'lib/a.dart': "import 'package:app/b.dart';\n\nvoid main() {}\n",
       'lib/b.dart': 'class B {}\n',
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     expect(importsOf('lib/a.dart').targets).toEqual(['file lib/b.dart']);
 
     fs.rmSync(path.join(root, 'lib/b.dart'));

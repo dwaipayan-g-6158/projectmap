@@ -11,13 +11,13 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { resolveNamedSymbolFlow } from '../src/graph/named-symbol-flow';
 import { describeSynthesizedHop } from '../src/graph/synthesized-hop';
 import { aliasedPaths } from '../src/resolution/const-alias-synthesizer';
 
 const roots: string[] = [];
-const graphs: CodeGraph[] = [];
+const graphs: ProjectMap[] = [];
 afterEach(() => {
   for (const cg of graphs.splice(0)) cg.close();
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
@@ -30,17 +30,17 @@ function write(root: string, files: Record<string, string>): void {
   }
 }
 
-async function indexProject(files: Record<string, string>): Promise<{ cg: CodeGraph; root: string }> {
+async function indexProject(files: Record<string, string>): Promise<{ cg: ProjectMap; root: string }> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-const-alias-'));
   roots.push(root);
   write(root, files);
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   graphs.push(cg);
   return { cg, root };
 }
 
 /** What the alias named `name` in `file` links on to: `<file>:<qualified name>`, sorted. */
-function aliasTargets(cg: CodeGraph, file: string, name: string): string[] {
+function aliasTargets(cg: ProjectMap, file: string, name: string): string[] {
   const alias = cg.getNodesInFile(file).find((n) => n.name === name && (n.kind === 'constant' || n.kind === 'variable'));
   expect(alias, `${file}: ${name}`).toBeDefined();
   return cg
@@ -54,7 +54,7 @@ function aliasTargets(cg: CodeGraph, file: string, name: string): string[] {
 }
 
 /** The names on the flow a query finds, in order. */
-function flow(cg: CodeGraph, query: string): string[] {
+function flow(cg: ProjectMap, query: string): string[] {
   return resolveNamedSymbolFlow(cg, query).chains[0]?.steps.map((s) => s.node.name) ?? [];
 }
 

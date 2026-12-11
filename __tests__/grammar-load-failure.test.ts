@@ -19,7 +19,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { Language } from '../src/types';
 
 const { failing } = vi.hoisted(() => ({ failing: new Set<string>() }));
@@ -49,18 +49,18 @@ const VIEW_TS =
 
 const SUB_TS = '\nexport function sub(a: number, b: number): number {\n  return a - b;\n}\n';
 
-function names(cg: CodeGraph, file: string): string[] {
+function names(cg: ProjectMap, file: string): string[] {
   return cg.getNodesInFile(file).map((n) => n.name);
 }
 
 describe('grammar load failures are never stored (#2335)', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let kernelEnv: string | undefined;
 
   beforeEach(() => {
-    kernelEnv = process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL = '0';
+    kernelEnv = process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL = '0';
     failing.clear();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-grammar-load-failure-'));
     fs.mkdirSync(path.join(dir, 'src'));
@@ -71,13 +71,13 @@ describe('grammar load failures are never stored (#2335)', () => {
   afterEach(() => {
     failing.clear();
     cg?.destroy();
-    if (kernelEnv === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernelEnv;
+    if (kernelEnv === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernelEnv;
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
   it('sync keeps the previous symbols of a file whose grammar failed to load, then retries it', async () => {
-    cg = await CodeGraph.init(dir);
+    cg = await ProjectMap.init(dir);
     await cg.indexAll();
     const before = cg.getFile('src/math.ts')!;
     expect(before.nodeCount).toBeGreaterThan(1);
@@ -106,7 +106,7 @@ describe('grammar load failures are never stored (#2335)', () => {
 
   it('a full index stores nothing for files whose grammar failed to load, and sync adds them later', async () => {
     failing.add('typescript');
-    cg = await CodeGraph.init(dir);
+    cg = await ProjectMap.init(dir);
     const result = await cg.indexAll();
 
     expect(result.filesErrored).toBe(2);
@@ -122,7 +122,7 @@ describe('grammar load failures are never stored (#2335)', () => {
   });
 
   it('sync re-indexes rows an older engine stored while the grammar was missing', async () => {
-    cg = await CodeGraph.init(dir);
+    cg = await ProjectMap.init(dir);
     await cg.indexAll();
     const before = cg.getFile('src/math.ts')!;
 
@@ -150,7 +150,7 @@ describe('grammar load failures are never stored (#2335)', () => {
       path.join(dir, 'src', 'Counter.svelte'),
       '<script lang="ts">\n  export let start = 0;\n  function increment(): void { start += 1; }\n</script>\n<button on:click={increment}>{start}</button>\n'
     );
-    cg = await CodeGraph.init(dir);
+    cg = await ProjectMap.init(dir);
     await cg.indexAll();
     const before = cg.getFile('src/Counter.svelte')!;
     expect(names(cg, 'src/Counter.svelte')).toContain('increment');

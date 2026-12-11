@@ -1,5 +1,5 @@
 /**
- * `codegraph callers`, `callees` and `impact` print line numbers from the
+ * `projectmap callers`, `callees` and `impact` print line numbers from the
  * index. After a file is edited and before a sync, those lines can point at
  * other code, and `node` and `explore` already said so while these three
  * printed the old lines as if current (#3260). They now name the files that
@@ -15,12 +15,12 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 import { fileDrift, filesChangedSinceIndexed } from '../src/graph/file-drift';
 
 const DIST = path.resolve(__dirname, '../dist');
-const BIN = path.join(DIST, 'bin', 'codegraph.js');
+const BIN = path.join(DIST, 'bin', 'projectmap.js');
 
 const HELPER = 'export function plainHelper(m: { name: string }) { return m.name; }\n';
 const DIRECT =
@@ -38,7 +38,7 @@ describe('callers, callees and impact flag files edited since the last index (#3
   function cli(args: string[]): { status: number | null; stdout: string; stderr: string; loaded: string[] } {
     const r = spawnSync(process.execPath, [...WASM_RUNTIME_FLAGS, '--require', hook, BIN, ...args, '-p', dir], {
       encoding: 'utf-8',
-      env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_WASM_RELAUNCHED: '1', NO_COLOR: '1', DO_NOT_TRACK: '1', CODEGRAPH_TELEMETRY: '0' },
+      env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_WASM_RELAUNCHED: '1', NO_COLOR: '1', DO_NOT_TRACK: '1', PROJECTMAP_TELEMETRY: '0' },
       timeout: 60_000,
     });
     const loaded = (JSON.parse(fs.readFileSync(loadedList, 'utf-8')) as string[])
@@ -50,12 +50,12 @@ describe('callers, callees and impact flag files edited since the last index (#3
   }
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-line-drift-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-line-drift-'));
     dir = path.join(root, 'project');
     fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'src/helper.ts'), HELPER);
     fs.writeFileSync(path.join(dir, 'src/direct.ts'), DIRECT);
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     cg.destroy();
     loadedList = path.join(root, 'loaded.json');
     hook = path.join(root, 'hook.cjs');
@@ -90,7 +90,7 @@ describe('callers, callees and impact flag files edited since the last index (#3
     const text = cli(args);
     expect(text.status, text.stderr).toBe(0);
     expect(text.stdout).toContain('src/direct.ts changed on disk after it was last indexed');
-    expect(text.stdout).toContain('codegraph sync');
+    expect(text.stdout).toContain('projectmap sync');
 
     const json = cli([...args, '--json']);
     expect(json.status, json.stderr).toBe(0);
@@ -117,7 +117,7 @@ describe('callers, callees and impact flag files edited since the last index (#3
   });
 
   it('reads current, changed, missing and unknown the way the MCP tools need', async () => {
-    const cg = await CodeGraph.open(dir, { readOnly: true });
+    const cg = await ProjectMap.open(dir, { readOnly: true });
     try {
       expect(fileDrift(cg, 'src/helper.ts')).toBe('current');
       expect(fileDrift(cg, 'src/not-indexed.ts')).toBe('unknown');

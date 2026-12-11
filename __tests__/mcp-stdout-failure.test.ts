@@ -20,10 +20,10 @@ import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src';
+import ProjectMap from '../src';
 import { WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 const PROXY = path.resolve(__dirname, '../dist/mcp/proxy.js');
 
 const line = (msg: object): string => JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n';
@@ -32,12 +32,12 @@ const INITIALIZE = line({
   method: 'initialize',
   params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0.0.0' } },
 });
-const call = (id: number, name = 'codegraph_status'): string =>
+const call = (id: number, name = 'projectmap_status'): string =>
   line({ id, method: 'tools/call', params: { name, arguments: {} } });
 /** No watchdogs, prompt hook or handshake timer: only the stdout failure can end these processes. */
 const QUIET = {
-  CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_PROMPT_HOOK: '1',
-  CODEGRAPH_NO_WATCHDOG: '1', CODEGRAPH_PPID_POLL_MS: '0', CODEGRAPH_STARTUP_HANDSHAKE_TIMEOUT_MS: '0',
+  PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_PROMPT_HOOK: '1',
+  PROJECTMAP_NO_WATCHDOG: '1', PROJECTMAP_PPID_POLL_MS: '0', PROJECTMAP_STARTUP_HANDSHAKE_TIMEOUT_MS: '0',
 };
 
 interface Child {
@@ -131,11 +131,11 @@ describe('MCP stdio output failure (#2991)', () => {
   it('stops a direct-mode server through its normal shutdown, which releases the writer lock', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-stdout-direct-'));
     dirs.push(dir);
-    CodeGraph.initSync(dir).close();
-    const writerPid = path.join(dir, '.codegraph', 'writer.pid');
+    ProjectMap.initSync(dir).close();
+    const writerPid = path.join(dir, '.projectmap', 'writer.pid');
 
     // The runtime flags make this child the server itself, not a relauncher.
-    const server = start([...WASM_RUNTIME_FLAGS, BIN, 'serve', '--mcp', '--path', dir], { CODEGRAPH_NO_DAEMON: '1' });
+    const server = start([...WASM_RUNTIME_FLAGS, BIN, 'serve', '--mcp', '--path', dir], { PROJECTMAP_NO_DAEMON: '1' });
     server.write(INITIALIZE);
     await until(() => answered(server, 1), 'the initialize response');
     server.write(line({ method: 'notifications/initialized' }));
@@ -162,7 +162,7 @@ describe('MCP stdio output failure (#2991)', () => {
           stop: () => new Promise((resolve) => setTimeout(resolve, 100)).then(() => fs.writeSync(2, 'ENGINE STOPPED\\n')),
         }),
       });
-    `], { CODEGRAPH_DAEMON_RETRY_MS: '0' });
+    `], { PROJECTMAP_DAEMON_RETRY_MS: '0' });
     proxy.write(INITIALIZE);
     proxy.write(call(2, 'test'));
     await until(() => answered(proxy, 2), 'the first tool call');
@@ -220,7 +220,7 @@ describe('MCP stdio output failure (#2991)', () => {
         },
         makeEngine: () => { throw new Error('no in-process engine while the daemon serves'); },
       });
-    `], { CODEGRAPH_DAEMON_RETRY_MS: '0' });
+    `], { PROJECTMAP_DAEMON_RETRY_MS: '0' });
     proxy.write(INITIALIZE);
     proxy.write(call(2, 'test'));
     await until(() => answered(proxy, 2), 'a tool call answered through the daemon');

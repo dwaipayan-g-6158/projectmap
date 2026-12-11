@@ -2,7 +2,7 @@
 
 **Status: PORTED (Rust-port milestone 1, 2026-12-01), ROUTED BY DEFAULT and
 reading trees with errors itself (2026-12-02)** — walker
-`codegraph-kernel/src/cobol.rs`, at parity on every gate (§Results). Since
+`projectmap-kernel/src/cobol.rs`, at parity on every gate (§Results). Since
 2026-12-02 `cobol` is on error-tree policy `All` (a file with a parse error is
 parsed again as UTF-16, the reference's own tree, and read natively: no COBOL
 file defers for a parse error; `docs/design/kernel-error-trees.md`, COBOL)
@@ -12,7 +12,7 @@ its numbers. This doc stays the quirk reference for the walker.
 Survey basis: every TS-side branch a COBOL file exercises, with file:line
 anchors as of base **`0abcff93`** (main after the Objective-C port). Every
 behaviour claim below was **probed against the real `dist/` extractor**
-(`CODEGRAPH_KERNEL=0`, the shipped wasm): probe sources and outputs in the kit
+(`PROJECTMAP_KERNEL=0`, the shipped wasm): probe sources and outputs in the kit
 (`D:\cgwork\rkport\cobol\probes\t1.cbl` … `t6crlf.cbl`, `*.out`;
 `tools/probe.mjs` prints the preParsed text, the tree and the reference
 result). Read WITH `docs/design/rust-kernel-migration-plan.md` (§0a recipe,
@@ -80,7 +80,7 @@ walker skeleton: file node, hook, one cursor for the walk).
 - **No wasm change.** No grammar bump, no `EXTRACTION_VERSION` bump.
 - Build cost: the cc step for the 40 MB `parser.c` plus LTO; an incremental
   kernel build with it is about a minute here. The staged
-  `codegraph-kernel.node` grows from 56 MB to 71 MB.
+  `projectmap-kernel.node` grows from 56 MB to 71 MB.
 
 ## Architecture decisions
 
@@ -297,7 +297,7 @@ decision as it was.
 
 The walker lands, at parity, and `cobol` is **not** in `DEFAULT_ROUTED`
 (`src/extraction/kernel/index.ts`): a default index extracts COBOL on the
-wasm path, as before the port. `CODEGRAPH_KERNEL_LANGS=cobol` (or `all`)
+wasm path, as before the port. `PROJECTMAP_KERNEL_LANGS=cobol` (or `all`)
 routes it, and `scripts/kernel-parity.mjs` routes everything itself.
 
 Why (the routing rule: no slower than the reference on every repository
@@ -336,7 +336,7 @@ lists it in `OPT_IN`.
   3 warnings are pre-existing, go.rs/rustlang.rs). `cargo clippy --release`:
   nothing in cobol.rs (one `map_entry` fixed); the 33 findings it still
   reports are in other modules.
-- **Kernel suites:** `CODEGRAPH_KERNEL_EXPECT=1 npx vitest run
+- **Kernel suites:** `PROJECTMAP_KERNEL_EXPECT=1 npx vitest run
   __tests__/kernel-*.test.ts` — 28 files, 475 tests, all green (base: 27 /
   446), incl. the new kernel-cobol-parity suite (28 tests: five fixtures LF
   and CRLF, the free-format columns, three micros LF and CRLF, eight scanner
@@ -363,16 +363,16 @@ lists it in `OPT_IN`.
   2,709 cut, damaged and synthetic inputs from the preParsed corpus, and as
   many from the raw files): no crash, no timeout, nothing but results and
   `defer:`.
-- **Full-index dumps** (`codegraph init -y` per arm, private HOME,
-  `CODEGRAPH_DIR` per arm, kernel arm `CODEGRAPH_KERNEL_LANGS=all`, every CLI
+- **Full-index dumps** (`projectmap init -y` per arm, private HOME,
+  `PROJECTMAP_DIR` per arm, kernel arm `PROJECTMAP_KERNEL_LANGS=all`, every CLI
   step exit 0): byte-identical on cics-genapp (4,771 lines), CardDemo
   (27,650), CobolCraft (21,285), beg-cobol (3,886) and proleap-cobol-parser
   (405,401; the whole repository, its Java included). `compare-graphs.mjs`
   base `dist` (0abcff93) against this branch's over the five repositories +
   `__tests__/fixtures`: 6 the same, 0 differ, by default, with
-  `CODEGRAPH_KERNEL=0` and with `CODEGRAPH_KERNEL_LANGS=all`.
+  `PROJECTMAP_KERNEL=0` and with `PROJECTMAP_KERNEL_LANGS=all`.
 - **Large files** (`other-languages.mjs`, whole index, kernel arm with
-  `CODEGRAPH_KERNEL_LANGS=cobol` / reference, median of 3 interleaved, s, at
+  `PROJECTMAP_KERNEL_LANGS=cobol` / reference, median of 3 interleaved, s, at
   0.3 · 1.2 · 3.9 MB): `cobol/paragraphs` 1.1 / 1.2 · 2.8 / 3.4 · 6.3 / 7.9;
   `cobol/data` 0.6 / 0.9 · 1.1 / 2.4 · 3.0 / 7.0; `cobol/comments` 0.4 / 0.5 ·
   0.6 / 0.6 · 1.2 / 1.1. Extraction alone (median of 5, ms): paragraphs 74 /
@@ -387,8 +387,8 @@ lists it in `OPT_IN`.
 - **Regression gate** (`scripts/regression/gate.mjs dist`, through the
   Windows wrapper, `-Full`): PASS, 172 projects, 171 growth cases (GRAPH,
   SPEED, GROWTH, ANSWERS), `expected.json` unchanged. Its three COBOL
-  projects with COBOL routed (`CODEGRAPH_KERNEL_LANGS=cobol --only cobol`):
+  projects with COBOL routed (`PROJECTMAP_KERNEL_LANGS=cobol --only cobol`):
   PASS, the kept graph hashes.
-- **Full suite** (`CODEGRAPH_KERNEL_EXPECT=1 npx vitest run
+- **Full suite** (`PROJECTMAP_KERNEL_EXPECT=1 npx vitest run
   --maxWorkers=4`): 1,019 files passed, 5 skipped; 13,138 tests passed, 2
   expected failures, 161 skipped, 0 failed, no reruns.

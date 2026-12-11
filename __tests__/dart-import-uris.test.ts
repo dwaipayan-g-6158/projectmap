@@ -14,7 +14,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 function writeTree(root: string, files: Record<string, string>): void {
   for (const [rel, content] of Object.entries(files)) {
@@ -24,7 +24,7 @@ function writeTree(root: string, files: Record<string, string>): void {
 }
 
 /** `<line> -> <target>` for every `imports` edge out of `file`: a file by its path, anything else by kind, file and name. */
-function importsFrom(cg: CodeGraph, file: string): string[] {
+function importsFrom(cg: ProjectMap, file: string): string[] {
   const ids = cg.getNodesInFile(file).map((n) => n.id);
   return cg.getOutgoingEdgesFrom(ids, ['imports'])
     .map((e) => {
@@ -35,7 +35,7 @@ function importsFrom(cg: CodeGraph, file: string): string[] {
 }
 
 /** The URIs of `file`'s imports left unresolved. */
-function unresolvedImportsOf(cg: CodeGraph, file: string): string[] {
+function unresolvedImportsOf(cg: ProjectMap, file: string): string[] {
   const fileNode = cg.getNodesInFile(file).find((n) => n.kind === 'file')!;
   return cg.getUnresolvedReferencesFrom(fileNode.id)
     .filter((r) => r.referenceKind === 'imports')
@@ -45,7 +45,7 @@ function unresolvedImportsOf(cg: CodeGraph, file: string): string[] {
 
 describe('Dart import and export URIs', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-dart-uris-'));
@@ -154,7 +154,7 @@ void main() {}
 import 'package:riverpod/src/missing_user.dart';
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {

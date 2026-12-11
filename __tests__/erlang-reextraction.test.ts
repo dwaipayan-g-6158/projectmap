@@ -10,10 +10,10 @@
  * read's export set, and a one-function module lost its function, its calls
  * left on an id that was in no result. Now they belong to one extraction.
  *
- * Every test reads with the reference forced (CODEGRAPH_KERNEL=0, restored
+ * Every test reads with the reference forced (PROJECTMAP_KERNEL=0, restored
  * after each test), on paths no other test uses, so that the FIRST read of
  * each path here is a fresh read on any build and can serve as the expected
- * answer. A second block edits and syncs a project twice on one CodeGraph
+ * answer. A second block edits and syncs a project twice on one ProjectMap
  * object, the product path. The last block runs the same reads through the
  * native kernel, which keeps no state between calls, and asks for the same
  * results.
@@ -26,7 +26,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { tryKernelExtract, resetKernelForTests } from '../src/extraction/kernel';
@@ -35,14 +35,14 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 const lines = (...ls: string[]): string => ls.join('\n') + '\n';
@@ -145,7 +145,7 @@ describe('Erlang: a path read again gives what a first read gives (reference)', 
 
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
   });
 
   afterEach(() => {
@@ -213,11 +213,11 @@ describe('Erlang: a path read again gives what a first read gives (reference)', 
   });
 });
 
-describe('Erlang: an edited module synced twice on one CodeGraph (reference)', () => {
+describe('Erlang: an edited module synced twice on one ProjectMap (reference)', () => {
   let dir: string;
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'erlang-reextraction-'));
   });
 
@@ -235,7 +235,7 @@ describe('Erlang: an edited module synced twice on one CodeGraph (reference)', (
     fs.mkdirSync(path.join(dir, 'src'));
     const file = path.join(dir, 'src', 'one.erl');
     fs.writeFileSync(file, lines('-module(one).', '-export([f/1]).', 'f(A) ->', '    g(A).'));
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     try {
       await cg.indexAll();
       const db = (cg as any).db.db;
@@ -287,10 +287,10 @@ describe.skipIf(!kernelBuilt)('Erlang: a path read again, the kernel against the
     it(`${name}: every read gives the kernel's result`, () => {
       // Paths of their own: the reference block above has read the others.
       const own = reads.map(([p, s]): Read => [p.replace(/reread_/, 'reread_k_'), s]);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+      delete process.env.PROJECTMAP_KERNEL;
       const viaKernel = own.map(([p, s]) => tryKernelExtract(p, s, 'erlang'));
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaReference = own.map(([p, s]) => extractFromSource(p, s, 'erlang'));
       own.forEach(([p], i) => {
         expect(viaKernel[i], `read ${i + 1} (${p}): kernel extraction failed`).not.toBeNull();

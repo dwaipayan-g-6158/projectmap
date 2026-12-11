@@ -1,19 +1,19 @@
 /**
- * Windows PowerShell 5.1 started by a CodeGraph that a PowerShell 7 session
+ * Windows PowerShell 5.1 started by a ProjectMap that a PowerShell 7 session
  * started (#3436, #3502).
  *
  * PowerShell 7 puts its module folders at the front of `PSModulePath`, and a
- * child inherits the variable. CodeGraph runs `powershell.exe` (5.1) for the
+ * child inherits the variable. ProjectMap runs `powershell.exe` (5.1) for the
  * bundle upgrade. Under that inherited path 5.1 loaded PowerShell 7's
  * `Microsoft.PowerShell.Archive` in place of its own, built for a .NET it
  * does not have: `Expand-Archive` failed with `Cannot find an overload for
- * "ExtractToDirectory" and the argument count: "3"`, so `codegraph upgrade`
+ * "ExtractToDirectory" and the argument count: "3"`, so `projectmap upgrade`
  * downloaded the release and then rolled back, every time.
  *
  * Two things now hold. The child is started without `PSModulePath`, so it
  * builds its own. And the scripts load the Archive module of the PowerShell
  * running them before they unpack, which also covers `install.ps1` (started by
- * a person or an agent, not by CodeGraph) and a machine whose saved module
+ * a person or an agent, not by ProjectMap) and a machine whose saved module
  * path lists PowerShell 7's folders.
  *
  * The first block runs everywhere and pins the shape. The second runs the real
@@ -57,13 +57,13 @@ describe('the environment and scripts Windows PowerShell is started with (#3436)
   it('reads this process when given nothing', () => {
     const had = process.env.PSModulePath;
     process.env.PSModulePath = 'C:\\Program Files\\PowerShell\\7\\Modules';
-    process.env.CODEGRAPH_TEST_KEPT = '1';
+    process.env.PROJECTMAP_TEST_KEPT = '1';
     try {
       const env = windowsPowerShellEnv();
       expect(Object.keys(env).some((k) => k.toLowerCase() === 'psmodulepath')).toBe(false);
-      expect(env.CODEGRAPH_TEST_KEPT).toBe('1');
+      expect(env.PROJECTMAP_TEST_KEPT).toBe('1');
     } finally {
-      delete process.env.CODEGRAPH_TEST_KEPT;
+      delete process.env.PROJECTMAP_TEST_KEPT;
       if (had === undefined) delete process.env.PSModulePath;
       else process.env.PSModulePath = had;
     }
@@ -73,7 +73,7 @@ describe('the environment and scripts Windows PowerShell is started with (#3436)
     const runs: Array<{ cmd: string; env?: NodeJS.ProcessEnv }> = [];
     const deps: UpgradeDeps = {
       currentVersion: '0.9.8',
-      method: { kind: 'bundle', os: 'windows', bundleRoot: 'C:/x/codegraph/current', installDir: 'C:/x/codegraph' },
+      method: { kind: 'bundle', os: 'windows', bundleRoot: 'C:/x/projectmap/current', installDir: 'C:/x/projectmap' },
       resolveLatest: async () => 'v0.9.9',
       run: (cmd, _args, env) => {
         runs.push({ cmd, env });
@@ -89,11 +89,11 @@ describe('the environment and scripts Windows PowerShell is started with (#3436)
     };
     const had = process.env.PSModulePath;
     process.env.PSModulePath = 'C:\\Program Files\\PowerShell\\7\\Modules';
-    process.env.CODEGRAPH_TEST_KEPT = '1';
+    process.env.PROJECTMAP_TEST_KEPT = '1';
     try {
       expect(await runUpgrade({}, deps)).toBe(0);
     } finally {
-      delete process.env.CODEGRAPH_TEST_KEPT;
+      delete process.env.PROJECTMAP_TEST_KEPT;
       if (had === undefined) delete process.env.PSModulePath;
       else process.env.PSModulePath = had;
     }
@@ -103,7 +103,7 @@ describe('the environment and scripts Windows PowerShell is started with (#3436)
     expect(env, 'the upgrade inherited the whole environment').toBeDefined();
     expect(Object.keys(env!).some((k) => k.toLowerCase() === 'psmodulepath')).toBe(false);
     // The rest of the environment still reaches the script: it reads TEMP.
-    expect(env!.CODEGRAPH_TEST_KEPT).toBe('1');
+    expect(env!.PROJECTMAP_TEST_KEPT).toBe('1');
   });
 
   it('loads the running PowerShell’s own Archive module before unpacking, in both scripts', () => {
@@ -131,7 +131,7 @@ describe('the environment and scripts Windows PowerShell is started with (#3436)
     // Write-Host's text is written a second time, to stderr, as a record.
     expect(upgrade).not.toContain('Write-Host');
     expect(upgrade).toContain('[Console]::Out.WriteLine("Downloading $url")');
-    expect(upgrade).toContain('[Console]::Out.WriteLine("Installed CodeGraph v1.2.3 to $dest")');
+    expect(upgrade).toContain('[Console]::Out.WriteLine("Installed ProjectMap v1.2.3 to $dest")');
   });
 });
 
@@ -183,16 +183,16 @@ describe.runIf(process.platform === 'win32')('Windows PowerShell under a module 
     // A small archive to unpack, made with nothing in the way.
     const src = path.join(dir, 'src');
     fs.mkdirSync(path.join(src, 'bin'), { recursive: true });
-    fs.writeFileSync(path.join(src, 'bin', 'codegraph.cmd'), '@echo off\r\n');
+    fs.writeFileSync(path.join(src, 'bin', 'projectmap.cmd'), '@echo off\r\n');
     zip = path.join(dir, 'cg.zip');
     const made = await powershell(`Compress-Archive -Path ${psq(path.join(src, '*'))} -DestinationPath ${psq(zip)}`, windowsPowerShellEnv());
     expect(made.stderr).toBe('');
     expect(fs.existsSync(zip)).toBe(true);
     // A release bundle as the upgrade downloads it, and a stand-in for github.com to serve it.
-    const bundle = path.join(dir, `codegraph-win32-${arch}`);
+    const bundle = path.join(dir, `projectmap-win32-${arch}`);
     fs.mkdirSync(path.join(bundle, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(bundle, 'node.exe'), 'new');
-    fs.writeFileSync(path.join(bundle, 'bin', 'codegraph.cmd'), '@echo new\r\n');
+    fs.writeFileSync(path.join(bundle, 'bin', 'projectmap.cmd'), '@echo new\r\n');
     bundleZip = path.join(dir, 'bundle.zip');
     const bundled = await powershell(`Compress-Archive -Path ${psq(bundle)} -DestinationPath ${psq(bundleZip)}`, windowsPowerShellEnv());
     expect(bundled.stderr).toBe('');
@@ -210,16 +210,16 @@ describe.runIf(process.platform === 'win32')('Windows PowerShell under a module 
   });
 
   /**
-   * Run the upgrade script CodeGraph ships against the stand-in, into an
+   * Run the upgrade script ProjectMap ships against the stand-in, into an
    * install that holds an older version. `edit` changes the script first.
    */
   async function upgrade(name: string, env: NodeJS.ProcessEnv, edit: (script: string) => string = (s) => s) {
     const current = path.join(dir, name, 'current');
     fs.mkdirSync(path.join(current, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(current, 'node.exe'), 'old');
-    fs.writeFileSync(path.join(current, 'bin', 'codegraph.cmd'), '@echo old\r\n');
+    fs.writeFileSync(path.join(current, 'bin', 'projectmap.cmd'), '@echo old\r\n');
     const shipped = buildWindowsUpgradeScript(current, 'v9.9.9', arch);
-    const url = `https://github.com/${REPO}/releases/download/v9.9.9/codegraph-win32-${arch}.zip`;
+    const url = `https://github.com/${REPO}/releases/download/v9.9.9/projectmap-win32-${arch}.zip`;
     expect(shipped).toContain(url);
     const script = edit(shipped.replace(url, `${base}/bundle.zip`));
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
@@ -248,7 +248,7 @@ describe.runIf(process.platform === 'win32')('Windows PowerShell under a module 
     expect(r.installed).toBe('old');
   }, 120_000);
 
-  it('the upgrade script installs the bundle when started as CodeGraph now starts it', async () => {
+  it('the upgrade script installs the bundle when started as ProjectMap now starts it', async () => {
     // Even the script as it was: the environment alone is enough.
     const r = await upgrade('clean-env', windowsPowerShellEnv(poisoned), withoutOwnModule);
     expect(r.stderr).toBe('');
@@ -272,7 +272,7 @@ describe.runIf(process.platform === 'win32')('Windows PowerShell under a module 
     const r = await upgrade('own-module', poisoned);
     expect(r.code).toBe(0);
     expect(r.installed).toBe('new');
-    expect(r.stdout).toContain('Installed CodeGraph v9.9.9');
+    expect(r.stdout).toContain('Installed ProjectMap v9.9.9');
     // No console here, so nothing but an error may reach stderr (#3502).
     expect(r.stderr).not.toContain('CLIXML');
     expect(r.stderr).toBe('');
@@ -285,20 +285,20 @@ describe.runIf(process.platform === 'win32')('Windows PowerShell under a module 
     const r = await powershell(unpack(path.join(dir, 'out-inherited')), poisoned);
     expect(r.code).not.toBe(0);
     expect(r.stderr).toContain('ExtractToDirectory');
-    expect(fs.existsSync(path.join(dir, 'out-inherited', 'bin', 'codegraph.cmd'))).toBe(false);
+    expect(fs.existsSync(path.join(dir, 'out-inherited', 'bin', 'projectmap.cmd'))).toBe(false);
   }, 120_000);
 
   it('unpacks with its own module when started without the inherited path', async () => {
     const r = await powershell(unpack(path.join(dir, 'out-clean')), windowsPowerShellEnv(poisoned));
     expect(r.stderr).toBe('');
     expect(r.stdout).toMatch(/^1\./);
-    expect(fs.existsSync(path.join(dir, 'out-clean', 'bin', 'codegraph.cmd'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, 'out-clean', 'bin', 'projectmap.cmd'))).toBe(true);
   }, 120_000);
 
   it('unpacks with its own module under the inherited path once the script loads it', async () => {
     const r = await powershell(unpack(path.join(dir, 'out-loaded'), IMPORT_OWN_ARCHIVE_MODULE), poisoned);
     expect(r.stderr).toBe('');
     expect(r.stdout).toMatch(/^1\./);
-    expect(fs.existsSync(path.join(dir, 'out-loaded', 'bin', 'codegraph.cmd'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, 'out-loaded', 'bin', 'projectmap.cmd'))).toBe(true);
   }, 120_000);
 });

@@ -235,12 +235,12 @@ export function hasMpegTsExtension(filePath: string): boolean {
 }
 
 /**
- * Whether a file is one CodeGraph can parse, based purely on its extension.
+ * Whether a file is one ProjectMap can parse, based purely on its extension.
  * This is the single source of truth for "should we index this file" — derived
  * from EXTENSION_MAP so parser support and indexing selection never drift.
  *
  * `overrides` is the project's validated custom extension → language map (from
- * `codegraph.json`); when present its extensions count as indexable in addition
+ * `projectmap.json`); when present its extensions count as indexable in addition
  * to the built-ins. Omitting it is byte-identical to the zero-config behavior.
  *
  * `rootDir` is the project root `filePath` is relative to. A Shopify theme's
@@ -381,7 +381,7 @@ export async function initGrammars(): Promise<void> {
  * TypeScript/TSX/JavaScript (+jsx, which shares the javascript grammar): the
  * tree-sitter-wasms builds are 2023-era (^0.20.x); we vendor wasm built from
  * the SAME grammar revisions the native extraction kernel compiles
- * (codegraph-kernel/Cargo.toml), so the kernel path and the wasm fallback
+ * (projectmap-kernel/Cargo.toml), so the kernel path and the wasm fallback
  * parse identically and per-language routing stays graph-neutral:
  *   - tree-sitter/tree-sitter-typescript v0.23.2 (f975a62) → typescript + tsx
  *   - tree-sitter/tree-sitter-javascript v0.25.0 (44c892e) → javascript + jsx
@@ -417,7 +417,7 @@ const VENDORED_WASM_LANGS: ReadonlySet<GrammarLanguage> = new Set([
   // parser.c is still ABI 14 (predates the ABI-15 generator). scanner.c is
   // upstream's at ad907a69 (a heredoc word of 256 characters or more aborted
   // 0.23.1's scanner; no release carries the fix yet), and the kernel compiles
-  // the same files (codegraph-kernel/grammars/ruby) — see
+  // the same files (projectmap-kernel/grammars/ruby) — see
   // docs/grammars/tree-sitter-ruby.md.
   'ruby',
   // R7b (PHP kernel port prep): tree-sitter-php v0.24.2 (5b5627f), the FULL
@@ -431,7 +431,7 @@ const VENDORED_WASM_LANGS: ReadonlySet<GrammarLanguage> = new Set([
   // since #3212 (0.7.3 read the body of `if try await f() {` as a trailing
   // closure). Built from the CRATE TARBALL's src/ (NOT a tag sha-match:
   // alex-pinkus keeps generated files off main), and the kernel compiles the
-  // same tarball's src/ (codegraph-kernel/grammars/swift) — table identity by
+  // same tarball's src/ (projectmap-kernel/grammars/swift) — table identity by
   // construction. Both carry docs/grammars/tree-sitter-swift.patch (the
   // scanner's out-of-memory report uses stdio, which a wasm parser lacks; and
   // upstream's unreleased 0c5444e4: a directive word at the end of the input
@@ -443,7 +443,7 @@ const VENDORED_WASM_LANGS: ReadonlySet<GrammarLanguage> = new Set([
   // 0.25.10 and emsdk 4.0.4 (docs/grammars/tree-sitter-kotlin.md); ABI 14.
   // No crates.io release carries it and tree-sitter-kotlin-ng is a different
   // grammar, so the kernel compiles the same C sources
-  // (codegraph-kernel/grammars/kotlin).
+  // (projectmap-kernel/grammars/kotlin).
   'kotlin',
   // Built from UserNobody14/tree-sitter-dart master@0038280b774b (Dart 3.13
   // primary constructors, #3270) with tree-sitter-cli 0.25.10 and emsdk 4.0.4
@@ -451,7 +451,7 @@ const VENDORED_WASM_LANGS: ReadonlySet<GrammarLanguage> = new Set([
   // of the tree-sitter-wasms 0.1.13 artifact (d4d8f3e). tree-sitter-wasms'
   // dart dep is an UNPINNED github ref, so a routine tree-sitter-wasms update
   // would have silently changed dart's grammar — vendoring kills that hazard.
-  // The kernel compiles the same-commit vendored C (codegraph-kernel/grammars/
+  // The kernel compiles the same-commit vendored C (projectmap-kernel/grammars/
   // dart); crates.io tree-sitter-dart is a different-lineage fork (rejected).
   'dart',
 ]);
@@ -551,7 +551,7 @@ export async function loadGrammarsForLanguages(languages: Language[], wasmBytes?
       languageCache.set(lang, language);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      console.warn(`[CodeGraph] Failed to load ${lang} grammar — parsing will be unavailable: ${message}`);
+      console.warn(`[ProjectMap] Failed to load ${lang} grammar — parsing will be unavailable: ${message}`);
       unavailableGrammarErrors.set(lang, message);
     }
   }
@@ -597,7 +597,7 @@ export function getParser(language: Language): Parser | null {
  * Detect language from file extension.
  *
  * `overrides` is the project's validated custom extension → language map (from
- * `codegraph.json`); when present its mappings take precedence over the built-in
+ * `projectmap.json`); when present its mappings take precedence over the built-in
  * `EXTENSION_MAP`. Omitting it is byte-identical to the zero-config behavior.
  *
  * `rootDir` is the project root `filePath` is relative to, as for
@@ -633,7 +633,7 @@ export function detectLanguage(filePath: string, source?: string, overrides?: Re
 
   // `.inc` is PHP's include extension (Drupal) and Pascal/Delphi's too
   // (`{$I defs.inc}`: directive blocks, declaration fragments), so it is
-  // decided per file by content (#2279). An explicit codegraph.json mapping
+  // decided per file by content (#2279). An explicit projectmap.json mapping
   // for `.inc` is the user's answer and is not second-guessed.
   if (lang === 'php' && ext === '.inc' && source && !(overrides && overrides[ext]) && looksLikePascalInclude(source)) {
     return 'pascal';

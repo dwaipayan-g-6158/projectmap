@@ -21,7 +21,7 @@ async function fetchStars(fallback: string): Promise<string> {
 		const res = await fetch('https://api.github.com/repos/colbymchenry/codegraph', {
 			headers: {
 				Accept: 'application/vnd.github+json',
-				'User-Agent': 'codegraph-site',
+				'User-Agent': 'projectmap-site',
 			},
 			signal: controller.signal,
 		});

@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { drupalResolver } from '../src/resolution/frameworks/drupal';
 
 const extract = (file: string, source: string) => drupalResolver.extract!(file, source);
@@ -214,7 +214,7 @@ class ShopHooks {
 
 describe('a Drupal module, indexed', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   const write = (rel: string, content: string): void => {
     const full = path.join(dir, rel);
@@ -310,7 +310,7 @@ class Rates {
 `);
     write('shop.api.php', '<?php\nfunction hook_shop_ready() {}\n');
     write('shop.module', '<?php\nfunction shop_form_alter() {}\n');
-    cg = CodeGraph.initSync(dir);
+    cg = ProjectMap.initSync(dir);
     await cg.indexAll();
   });
 
@@ -384,7 +384,7 @@ describe('a sync of a Drupal module', () => {
     };
     write('composer.json', JSON.stringify({ name: 'drupal/shop', type: 'drupal-module' }));
     write('shop.services.yml', 'services:\n  shop.cart:\n    class: Drupal\\shop\\Cart\n');
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     await cg.indexAll();
     const service = (): string[] => {
       const node = cg.getNodesByName('service:shop.cart').find((n) => n.kind === 'component')!;

@@ -16,7 +16,7 @@ import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import { randomBytes } from 'crypto';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { Daemon, parseClientHelloLine } from '../src/mcp/daemon';
 import {
   daemonKey,
@@ -46,8 +46,8 @@ function tempDir(prefix: string): string {
 }
 
 describe('the daemon key (#3284)', () => {
-  it('lives in this user\'s ~/.codegraph', () => {
-    expect(daemonKeyPath()).toBe(path.join(os.homedir(), '.codegraph', 'daemon.key'));
+  it('lives in this user\'s ~/.projectmap', () => {
+    expect(daemonKeyPath()).toBe(path.join(os.homedir(), '.projectmap', 'daemon.key'));
   });
 
   it('is made on first use, private, and the same key every time after', () => {
@@ -112,14 +112,14 @@ describe('the daemon key (#3284)', () => {
 describe('a daemon proof (#3284)', () => {
   const key = randomBytes(32);
   const challenge = newDaemonChallenge();
-  const where = '/project/.codegraph/daemon.sock';
+  const where = '/project/.projectmap/daemon.sock';
 
   it('matches only its own key, challenge and path', () => {
     const proof = daemonProof(key, challenge, where);
     expect(daemonProofMatches(key, challenge, where, proof)).toBe(true);
     expect(daemonProofMatches(randomBytes(32), challenge, where, proof)).toBe(false);
     expect(daemonProofMatches(key, newDaemonChallenge(), where, proof)).toBe(false);
-    expect(daemonProofMatches(key, challenge, '/tmp/codegraph-x.sock', proof)).toBe(false);
+    expect(daemonProofMatches(key, challenge, '/tmp/projectmap-x.sock', proof)).toBe(false);
   });
 
   it('rejects anything that is not a proof', () => {
@@ -134,19 +134,19 @@ describe('a daemon proof (#3284)', () => {
 
   it('rides the client-hello the daemon parses, which still parses without one', () => {
     const c = newDaemonChallenge();
-    expect(parseClientHelloLine(JSON.stringify({ codegraph_client: 1, pid: 7, hostPid: null, challenge: c })))
+    expect(parseClientHelloLine(JSON.stringify({ projectmap_client: 1, pid: 7, hostPid: null, challenge: c })))
       .toEqual({ pid: 7, hostPid: null, challenge: c });
-    expect(parseClientHelloLine('{"codegraph_client":1,"pid":7,"hostPid":null}')).toEqual({ pid: 7, hostPid: null });
+    expect(parseClientHelloLine('{"projectmap_client":1,"pid":7,"hostPid":null}')).toEqual({ pid: 7, hostPid: null });
     // An oversized or non-string challenge is no challenge.
-    expect(parseClientHelloLine(JSON.stringify({ codegraph_client: 1, pid: 7, challenge: 'x'.repeat(300) }))).toEqual({ pid: 7, hostPid: null });
-    expect(parseClientHelloLine(JSON.stringify({ codegraph_client: 1, pid: 7, challenge: 5 }))).toEqual({ pid: 7, hostPid: null });
+    expect(parseClientHelloLine(JSON.stringify({ projectmap_client: 1, pid: 7, challenge: 'x'.repeat(300) }))).toEqual({ pid: 7, hostPid: null });
+    expect(parseClientHelloLine(JSON.stringify({ projectmap_client: 1, pid: 7, challenge: 5 }))).toEqual({ pid: 7, hostPid: null });
   });
 });
 
 /** A socket or named-pipe path no other test uses. */
 function uniqueSocketPath(): string {
   const id = randomBytes(6).toString('hex');
-  return posix ? path.join(tempDir('cg-proofsock-'), `d-${id}.sock`) : `\\\\.\\pipe\\codegraph-prooftest-${id}`;
+  return posix ? path.join(tempDir('cg-proofsock-'), `d-${id}.sock`) : `\\\\.\\pipe\\projectmap-prooftest-${id}`;
 }
 
 /** Read lines off `socket` as they come. */
@@ -207,8 +207,8 @@ describe('the daemon answers a challenge in its handshake (#3284)', () => {
     const hello = JSON.parse(await next());
     expect(hello.protocol).toBe(1);
     const challenge = newDaemonChallenge();
-    socket.write(JSON.stringify({ codegraph_client: 1, pid: process.pid, hostPid: null, challenge }) + '\n');
-    const { codegraph_proof: proof } = JSON.parse(await next());
+    socket.write(JSON.stringify({ projectmap_client: 1, pid: process.pid, hostPid: null, challenge }) + '\n');
+    const { projectmap_proof: proof } = JSON.parse(await next());
 
     expect(daemonProofMatches(readDaemonKey()!, challenge, socketPath, proof)).toBe(true);
     // The session follows, as on any connection.
@@ -224,7 +224,7 @@ describe('the daemon answers a challenge in its handshake (#3284)', () => {
     const { socket, next } = await connect(socketPath);
 
     await next(); // hello
-    socket.write(JSON.stringify({ codegraph_client: 1, pid: process.pid, hostPid: null }) + '\n');
+    socket.write(JSON.stringify({ projectmap_client: 1, pid: process.pid, hostPid: null }) + '\n');
     socket.write(JSON.stringify({ jsonrpc: '2.0', id: 6, method: 'ping' }) + '\n');
 
     expect(JSON.parse(await next())).toMatchObject({ id: 6, result: {} });
@@ -235,7 +235,7 @@ describe('the daemon answers a challenge in its handshake (#3284)', () => {
 async function indexedProject(): Promise<string> {
   const root = tempDir('cg-proofhook-');
   fs.writeFileSync(path.join(root, 'orders.ts'), 'export function placeOrder() { return 1; }\n');
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   cg.close();
   return root;
 }

@@ -1605,7 +1605,7 @@ impl<'t> Walker<'t> {
         let scopes = std::mem::take(&mut self.value_scopes);
         let targets = std::mem::take(&mut self.fs_values);
         let _counts = std::mem::take(&mut self.fs_value_counts);
-        if std::env::var("CODEGRAPH_VALUE_REFS").as_deref() == Ok("0") {
+        if std::env::var("PROJECTMAP_VALUE_REFS").as_deref() == Ok("0") {
             return;
         }
         if targets.is_empty() || scopes.is_empty() || util::is_generated_file(self.file_path) {
@@ -1682,7 +1682,7 @@ fn php_enclosing_call_name(node: Node) -> Option<Node> {
 
 /// PHP_DOCUMENT_ROOT (languages/php.ts, #3298): how an include built from
 /// `$_SERVER['DOCUMENT_ROOT']` is written, followed by the appended path. The
-/// resolver places it under the project's `codegraph.json` `webRoot`.
+/// resolver places it under the project's `projectmap.json` `webRoot`.
 const PHP_DOCUMENT_ROOT: &str = "$_SERVER['DOCUMENT_ROOT']";
 
 /// JS `\s` (WhiteSpace ∪ LineTerminator): unlike Rust's

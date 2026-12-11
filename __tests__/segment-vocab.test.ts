@@ -2,20 +2,20 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractProseCandidates, splitIdentifierSegments } from '../src/search/identifier-segments';
 
 /**
  * The graph-derived gate behind the prompt hook's MEDIUM tier: symbol names
  * are segmented into the words a human uses for them in prose
  * (name_segment_vocab, populated on the node write path), and
- * CodeGraph.getSegmentMatches verifies prompt words against them with
+ * ProjectMap.getSegmentMatches verifies prompt words against them with
  * co-occurrence / rarity rules. Precision comes from the repo's own naming
  * statistics — no keyword vocabulary involved.
  */
 describe('name-segment vocabulary + getSegmentMatches (graph-derived gate)', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeEach(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'segment-vocab-'));
@@ -52,7 +52,7 @@ export function writeConfig(): void {}
 `;
     fs.writeFileSync(path.join(dir, 'src', 'noise.ts'), noise + fpBait + '\n');
 
-    cg = await CodeGraph.init(dir, { silent: true });
+    cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
   });
 
@@ -230,11 +230,11 @@ export function writeConfig(): void {}
     expect(cg.getSegmentMatches(['state', 'machine']).map((m) => m.name)).toContain('OrderStateMachine');
   });
 
-  it('a full index into a fresh database still starts the vocabulary over (`codegraph index`)', async () => {
-    // `codegraph index` recreates the database, then runs a full index.
+  it('a full index into a fresh database still starts the vocabulary over (`projectmap index`)', async () => {
+    // `projectmap index` recreates the database, then runs a full index.
     const before = vocabRows();
     cg.close();
-    cg = await CodeGraph.recreate(dir);
+    cg = await ProjectMap.recreate(dir);
     expect((await cg.indexAll()).success).toBe(true);
     expect(vocabRows()).toEqual(before);
     // An emptied graph counts as fresh too: rows it no longer backs are dropped

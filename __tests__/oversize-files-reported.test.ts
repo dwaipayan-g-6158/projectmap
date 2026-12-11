@@ -17,11 +17,11 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { MAX_SOURCE_FILE_SIZE_BYTES } from '../src/file-limits';
 import { ToolHandler } from '../src/mcp/tools';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 // These index a project and spawn the real CLI.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -34,7 +34,7 @@ describe('files left out of the graph for their size are said to be', () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-oversize-reported-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-oversize-reported-'));
   });
 
   afterEach(() => {
@@ -52,14 +52,14 @@ describe('files left out of the graph for their size are said to be', () => {
   function cli(...args: string[]): { code: number | null; stdout: string; stderr: string } {
     const run = spawnSync(process.execPath, [BIN, ...args], {
       encoding: 'utf-8',
-      env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', NO_COLOR: '1', CODEGRAPH_TELEMETRY: '0' },
+      env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', NO_COLOR: '1', PROJECTMAP_TELEMETRY: '0' },
     });
     return { code: run.status, stdout: run.stdout, stderr: run.stderr };
   }
 
   it('lists them in the index health, with their size, and nothing else as oversize', async () => {
     write({ 'src/small.ts': SMALL, 'src/big.ts': BIG, 'data/big.json': `{"k":"${'y'.repeat(MAX_SOURCE_FILE_SIZE_BYTES)}"}` });
-    const cg = await CodeGraph.init(dir);
+    const cg = await ProjectMap.init(dir);
     await cg.indexAll();
     try {
       const health = cg.getIndexHealth();
@@ -74,7 +74,7 @@ describe('files left out of the graph for their size are said to be', () => {
 
   it('reports none for a project whose files are all within the limit', async () => {
     write({ 'src/small.ts': SMALL });
-    const cg = await CodeGraph.init(dir);
+    const cg = await ProjectMap.init(dir);
     await cg.indexAll();
     try {
       expect(cg.getIndexHealth().oversize).toEqual([]);
@@ -89,7 +89,7 @@ describe('files left out of the graph for their size are said to be', () => {
 
   it('status names them and still says the index is up to date', async () => {
     write({ 'src/small.ts': SMALL, 'src/big.ts': BIG });
-    const cg = await CodeGraph.init(dir);
+    const cg = await ProjectMap.init(dir);
     await cg.indexAll();
     cg.close();
 
@@ -133,12 +133,12 @@ describe('files left out of the graph for their size are said to be', () => {
 
   it('the symbol map of such a file says it was not indexed, not that it is empty', async () => {
     write({ 'src/small.ts': SMALL, 'src/big.ts': BIG });
-    const cg = await CodeGraph.init(dir);
+    const cg = await ProjectMap.init(dir);
     await cg.indexAll();
     try {
       const handler = new ToolHandler(cg);
       const map = async (file: string): Promise<string> =>
-        (await handler.execute('codegraph_node', { file, symbolsOnly: true })).content.map((c) => c.text).join('\n');
+        (await handler.execute('projectmap_node', { file, symbolsOnly: true })).content.map((c) => c.text).join('\n');
       const big = await map('src/big.ts');
       expect(big).toContain('_Not indexed: at 4.0 MB this file is over the size limit for source files');
       expect(big).not.toContain('No indexed symbols in this file');

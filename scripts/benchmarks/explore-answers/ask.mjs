@@ -3,8 +3,8 @@
 // hash, whether it failed, and for every symbol the question names whether the first line of
 // its definition is in the answer.
 //   node scripts/benchmarks/explore-answers/ask.mjs <dist> <work folder> <arm name>
-// The arm's settings come from the environment (CODEGRAPH_EXPLORE_NAMED_SIZING,
-// CODEGRAPH_EXPLORE_MAX_CHARS). A new handler for each question: the engine leaves out what
+// The arm's settings come from the environment (PROJECTMAP_EXPLORE_NAMED_SIZING,
+// PROJECTMAP_EXPLORE_MAX_CHARS). A new handler for each question: the engine leaves out what
 // it already returned in the same session, and every question here stands alone.
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -13,11 +13,11 @@ import { join, resolve } from 'node:path';
 
 const [distArg, workArg, arm] = process.argv.slice(2);
 const require = createRequire(import.meta.url);
-Object.assign(process.env, { CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_DAEMON: '1' });
+Object.assign(process.env, { PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_DAEMON: '1' });
 const dist = resolve(distArg);
 const index = require(join(dist, 'index.js'));
 const tools = require(join(dist, 'mcp', 'tools.js'));
-const CodeGraph = index.CodeGraph ?? index.default?.CodeGraph ?? index.default;
+const ProjectMap = index.ProjectMap ?? index.default?.ProjectMap ?? index.default;
 const ToolHandler = tools.ToolHandler ?? tools.default?.ToolHandler;
 const work = resolve(workArg);
 const cases = JSON.parse(readFileSync(join(work, 'cases.json'), 'utf8'));
@@ -30,7 +30,7 @@ for (const each of cases) {
   if (each.failed) continue;
   let cg;
   try {
-    cg = CodeGraph.openSync(each.dir);
+    cg = ProjectMap.openSync(each.dir);
   } catch (error) {
     out[each.id] = { open: String(error?.message ?? error).slice(0, 200) };
     failed += 1;
@@ -40,7 +40,7 @@ for (const each of cases) {
   for (const [kind, query] of Object.entries(each.queries)) {
     asked += 1;
     try {
-      const result = await new ToolHandler(cg).execute('codegraph_explore', { query });
+      const result = await new ToolHandler(cg).execute('projectmap_explore', { query });
       const text = result?.content?.[0]?.text ?? '';
       const named = [...each.chosen, ...each.plain, ...(each.extra ?? [])].filter((symbol) => new RegExp(`(^|[^\\p{L}\\p{N}_$])${symbol.name.replace(/[$]/g, '\\$')}([^\\p{L}\\p{N}_$]|$)`, 'u').test(query));
       answers[kind] = {

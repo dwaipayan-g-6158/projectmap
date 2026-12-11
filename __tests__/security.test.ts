@@ -17,15 +17,15 @@ import { once } from 'events';
 import { pathToFileURL } from 'url';
 import { WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 import { FileLock, validateProjectPath, validatePathWithinRoot, lexicalPathWithinRoot } from '../src/utils';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { resolveServerRoot } from '../src/directory';
-import { ToolHandler, tools, __setLoadCodeGraphForTests } from '../src/mcp/tools';
+import { ToolHandler, tools, __setLoadProjectMapForTests } from '../src/mcp/tools';
 import { scanDirectory, isSourceFile } from '../src/extraction';
 import { DatabaseConnection, getDatabasePath } from '../src/db';
 import { QueryBuilder } from '../src/db/queries';
 
 function createTempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-security-test-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-security-test-'));
 }
 
 function cleanupTempDir(dir: string): void {
@@ -159,7 +159,7 @@ describe('FileLock', () => {
 
 describe('Path Traversal Prevention', () => {
   let testDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeEach(async () => {
     testDir = createTempDir();
@@ -172,7 +172,7 @@ describe('Path Traversal Prevention', () => {
       `export function hello(): string { return "hi"; }\n`
     );
 
-    cg = CodeGraph.initSync(testDir, {
+    cg = ProjectMap.initSync(testDir, {
       config: { include: ['**/*.ts'], exclude: [] },
     });
     await cg.indexAll();
@@ -225,8 +225,8 @@ describe('Path containment at a filesystem root (#415)', () => {
       expect(validatePathWithinRoot('C:\\', 'Windows')?.toLowerCase()).toBe('c:\\windows');
       // A path that doesn't exist yet is judged by its nearest existing
       // ancestor, which here is the drive root itself.
-      expect(validatePathWithinRoot('C:\\', 'codegraph-no-such-dir-415\\a.ts')).toBe(
-        'C:\\codegraph-no-such-dir-415\\a.ts'
+      expect(validatePathWithinRoot('C:\\', 'projectmap-no-such-dir-415\\a.ts')).toBe(
+        'C:\\projectmap-no-such-dir-415\\a.ts'
       );
     }
   );
@@ -235,8 +235,8 @@ describe('Path containment at a filesystem root (#415)', () => {
 describe('Symlink escape prevention (#527)', () => {
   // An in-repo symlink whose logical path is inside the project root but whose
   // REAL target escapes the root must never be served. validatePathWithinRoot
-  // is the chokepoint both content-serving read sinks go through (codegraph_node
-  // includeCode + codegraph_explore source rendering), so it must resolve
+  // is the chokepoint both content-serving read sinks go through (projectmap_node
+  // includeCode + projectmap_explore source rendering), so it must resolve
   // symlinks, not just compare strings. realpathSync the roots so the test's own
   // expectations don't trip over /tmp -> /private/tmp on macOS.
   let root: string;
@@ -376,7 +376,7 @@ describe('Symlink escape prevention (#527)', () => {
       'export function leaked() { return "LEAKED-ZZZ-9"; }\n');
     if (!link(path.join(root, 'vendored'), path.join(outside, 'pkg'))) return;
 
-    const cg = CodeGraph.initSync(root, { config: { include: ['**/*.ts'], exclude: [] } });
+    const cg = ProjectMap.initSync(root, { config: { include: ['**/*.ts'], exclude: [] } });
     try {
       await cg.indexAll();
       // Whether or not extraction followed the dir symlink, NO node may ever
@@ -400,7 +400,7 @@ describe('Symlink escape prevention (#527)', () => {
       'export function vendoredHelper() { return "LEAKED-ZZZ-9"; }\n');
     if (!link(path.join(root, 'game'), path.join(outside, 'pkg'))) return;
 
-    const cg = CodeGraph.initSync(root, { config: { include: ['**/*.ts'], exclude: [] } });
+    const cg = ProjectMap.initSync(root, { config: { include: ['**/*.ts'], exclude: [] } });
     try {
       await cg.indexAll();
       // The symlinked-in file is now part of the graph...
@@ -601,17 +601,17 @@ describe('MCP projectPath into a sensitive folder (#1930)', () => {
       path.join(config, 'tool', 'secrets.ts'),
       "export function readToken(): string { return 'FAKE-TOKEN-1930'; }\n"
     );
-    const indexed = await CodeGraph.init(config, { index: true });
+    const indexed = await ProjectMap.init(config, { index: true });
     indexed.close();
     // Without the seam an unrefused path fails to load the engine here instead
     // of opening the folder's index, which would hide a leak.
-    __setLoadCodeGraphForTests(CodeGraph);
+    __setLoadProjectMapForTests(ProjectMap);
     handler = new ToolHandler(null);
   });
 
   afterEach(async () => {
     await handler.closeAll();
-    __setLoadCodeGraphForTests(null);
+    __setLoadProjectMapForTests(null);
   });
 
   it('refuses a link to the folder, and a missing folder under it', async () => {
@@ -620,7 +620,7 @@ describe('MCP projectPath into a sensitive folder (#1930)', () => {
     // A path that doesn't exist skips the up-front check and walks up to the
     // folder's own index, so the root the walk lands on is checked too.
     for (const projectPath of [viaLink, path.join(config, 'no-such-dir'), path.join(viaLink, 'no-such-dir')]) {
-      const result = await handler.execute('codegraph_node', {
+      const result = await handler.execute('projectmap_node', {
         symbol: 'readToken',
         includeCode: true,
         projectPath,
@@ -640,7 +640,7 @@ describe('MCP projectPath into a sensitive folder (#1930)', () => {
 describe('MCP default project in a sensitive folder', () => {
   const { state, link } = sensitiveFixture();
   // The built engine and session. Under vitest the src engine can't load the
-  // CodeGraph chain it opens a default project with, so it would open none at
+  // ProjectMap chain it opens a default project with, so it would open none at
   // all and pass these tests with the guard missing.
   const DIST = path.resolve(__dirname, '../dist');
   const { MCPEngine } = require(path.join(DIST, 'mcp', 'engine.js')) as typeof import('../src/mcp/engine');
@@ -664,10 +664,10 @@ describe('MCP default project in a sensitive folder', () => {
       path.join(config, 'tool', 'secrets.ts'),
       `export function readToken(): string { return '${TOKEN}'; }\n`
     );
-    (await CodeGraph.init(config, { index: true })).close();
+    (await ProjectMap.init(config, { index: true })).close();
     project = path.join(state.tmp, 'project');
     fs.writeFileSync(path.join(project, 'app.ts'), 'export function serveApp(): number { return 1; }\n');
-    (await CodeGraph.init(project, { index: true })).close();
+    (await ProjectMap.init(project, { index: true })).close();
     stderr = '';
     vi.spyOn(process.stderr, 'write').mockImplementation(((chunk: unknown) => {
       stderr += String(chunk);
@@ -689,7 +689,7 @@ describe('MCP default project in a sensitive folder', () => {
     // without the guard): stop it before the folder is removed.
     let daemonPid = 0;
     try {
-      daemonPid = JSON.parse(fs.readFileSync(path.join(config, '.codegraph', 'daemon.pid'), 'utf8')).pid;
+      daemonPid = JSON.parse(fs.readFileSync(path.join(config, '.projectmap', 'daemon.pid'), 'utf8')).pid;
     } catch { /* no daemon */ }
     if (daemonPid > 0) {
       try { process.kill(daemonPid, 'SIGKILL'); } catch { /* already gone */ }
@@ -731,7 +731,7 @@ describe('MCP default project in a sensitive folder', () => {
     const initialize = (params: object = {}) =>
       call('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '0' }, ...params });
     const node = (symbol: string) =>
-      call('tools/call', { name: 'codegraph_node', arguments: { symbol, includeCode: true } });
+      call('tools/call', { name: 'projectmap_node', arguments: { symbol, includeCode: true } });
     return { call, initialize, node, asked };
   }
 
@@ -744,18 +744,18 @@ describe('MCP default project in a sensitive folder', () => {
       engines.push(engine);
       await engine.ensureInitialized(searchFrom);
       engine.retryInitializeSync(searchFrom); // what each tool call retries
-      expect(engine.hasDefaultCodeGraph(), searchFrom).toBe(false);
+      expect(engine.hasDefaultProjectMap(), searchFrom).toBe(false);
 
       // The no-default-project guidance: success-shaped, never isError.
-      const bare = await engine.getToolHandler().execute('codegraph_node', { symbol: 'readToken', includeCode: true });
+      const bare = await engine.getToolHandler().execute('projectmap_node', { symbol: 'readToken', includeCode: true });
       expect(bare.isError, searchFrom).toBeFalsy();
-      expect(text(bare), searchFrom).toContain('No CodeGraph project is loaded');
+      expect(text(bare), searchFrom).toContain('No ProjectMap project is loaded');
       expect(text(bare), searchFrom).toMatch(/sensitive directory/i);
       expect(text(bare), searchFrom).toContain('projectPath');
       expect(text(bare), searchFrom).not.toContain(TOKEN);
 
       // Naming the folder is refused as before.
-      const named = await engine.getToolHandler().execute('codegraph_node', {
+      const named = await engine.getToolHandler().execute('projectmap_node', {
         symbol: 'readToken',
         includeCode: true,
         projectPath: config,
@@ -765,7 +765,7 @@ describe('MCP default project in a sensitive folder', () => {
       expect(text(named), searchFrom).not.toContain(TOKEN);
     }
     // Nothing took the folder's writer slot or watched it, and the log says why.
-    expect(fs.existsSync(path.join(config, '.codegraph', 'writer.pid'))).toBe(false);
+    expect(fs.existsSync(path.join(config, '.projectmap', 'writer.pid'))).toBe(false);
     expect(stderr).not.toContain('File watcher active');
     expect(stderr).toMatch(/sensitive directory.*no default project/i);
   }, 60_000);
@@ -774,12 +774,12 @@ describe('MCP default project in a sensitive folder', () => {
     const engine = new MCPEngine({ watch: true });
     engines.push(engine);
     await engine.ensureInitialized(project);
-    expect(engine.hasDefaultCodeGraph()).toBe(true);
-    const result = await engine.getToolHandler().execute('codegraph_node', { symbol: 'serveApp', includeCode: true });
+    expect(engine.hasDefaultProjectMap()).toBe(true);
+    const result = await engine.getToolHandler().execute('projectmap_node', { symbol: 'serveApp', includeCode: true });
     expect(result.isError).toBeFalsy();
     expect(text(result)).toContain('serveApp');
     // The lifecycle the refused folder skips: this engine took the writer slot.
-    expect(fs.existsSync(path.join(project, '.codegraph', 'writer.pid'))).toBe(true);
+    expect(fs.existsSync(path.join(project, '.projectmap', 'writer.pid'))).toBe(true);
   }, 60_000);
 
   it('sends the no-default-project instructions for a sensitive rootUri, workspaceFolders or cwd', async () => {
@@ -799,9 +799,9 @@ describe('MCP default project in a sensitive folder', () => {
         expect(init.instructions, source).toContain(NO_DEFAULT_INSTRUCTIONS);
         const result = await client.node('readToken');
         expect(result.isError, source).toBeFalsy();
-        expect(text(result), source).toContain('No CodeGraph project is loaded');
+        expect(text(result), source).toContain('No ProjectMap project is loaded');
         expect(text(result), source).not.toContain(TOKEN);
-        expect(engine.hasDefaultCodeGraph(), source).toBe(false);
+        expect(engine.hasDefaultProjectMap(), source).toBe(false);
       } finally {
         restoreCwd.mockRestore();
       }
@@ -826,9 +826,9 @@ describe('MCP default project in a sensitive folder', () => {
       const result = await client.node('readToken');
       expect(client.asked).toContain('roots/list');
       expect(result.isError).toBeFalsy();
-      expect(text(result)).toContain('No CodeGraph project is loaded');
+      expect(text(result)).toContain('No ProjectMap project is loaded');
       expect(text(result)).not.toContain(TOKEN);
-      expect(engine.hasDefaultCodeGraph()).toBe(false);
+      expect(engine.hasDefaultProjectMap()).toBe(false);
 
       // roots/list naming an ordinary project still makes it the default.
       const ordinary = new MCPEngine({ watch: true });
@@ -836,7 +836,7 @@ describe('MCP default project in a sensitive folder', () => {
       const other = connect(ordinary, [project]);
       await other.initialize({ capabilities: { roots: {} } });
       expect(text(await other.node('serveApp'))).toContain('serveApp');
-      expect(ordinary.hasDefaultCodeGraph()).toBe(true);
+      expect(ordinary.hasDefaultProjectMap()).toBe(true);
     } finally {
       restoreCwd.mockRestore();
     }
@@ -849,7 +849,7 @@ describe('MCP default project in a sensitive folder', () => {
       for (const child of children) {
         fs.mkdirSync(path.join(base, child));
         fs.writeFileSync(path.join(base, child, 'a.ts'), 'export const a = 1;\n');
-        (await CodeGraph.init(path.join(base, child))).close();
+        (await ProjectMap.init(path.join(base, child))).close();
       }
       return base;
     };
@@ -877,16 +877,16 @@ describe('MCP default project in a sensitive folder', () => {
     for (const [source, cwd, args] of launches) {
       const env: NodeJS.ProcessEnv = {
         ...process.env,
-        CODEGRAPH_WASM_RELAUNCHED: '1',
-        CODEGRAPH_NO_UPDATE_CHECK: '1',
+        PROJECTMAP_WASM_RELAUNCHED: '1',
+        PROJECTMAP_NO_UPDATE_CHECK: '1',
         // Should a daemon start anyway, it leaves soon after its client does.
-        CODEGRAPH_DAEMON_IDLE_TIMEOUT_MS: '1000',
+        PROJECTMAP_DAEMON_IDLE_TIMEOUT_MS: '1000',
       };
-      delete env.CODEGRAPH_NO_DAEMON;
-      delete env.CODEGRAPH_DAEMON_INTERNAL;
+      delete env.PROJECTMAP_NO_DAEMON;
+      delete env.PROJECTMAP_DAEMON_INTERNAL;
       const child = spawn(
         process.execPath,
-        [...WASM_RUNTIME_FLAGS, path.join(DIST, 'bin', 'codegraph.js'), 'serve', '--mcp', ...args],
+        [...WASM_RUNTIME_FLAGS, path.join(DIST, 'bin', 'projectmap.js'), 'serve', '--mcp', ...args],
         { cwd, stdio: ['pipe', 'pipe', 'pipe'], env }
       ) as ChildProcessWithoutNullStreams;
       children.push(child);
@@ -921,18 +921,18 @@ describe('MCP default project in a sensitive folder', () => {
       send({ jsonrpc: '2.0', method: 'notifications/initialized' });
       send({
         jsonrpc: '2.0', id: 1, method: 'tools/call',
-        params: { name: 'codegraph_node', arguments: { symbol: 'readToken', includeCode: true } },
+        params: { name: 'projectmap_node', arguments: { symbol: 'readToken', includeCode: true } },
       });
       const init = await reply(0);
       const result = await reply(1);
 
       expect(init.instructions, source).toContain(NO_DEFAULT_INSTRUCTIONS);
       expect(result.isError, source).toBeFalsy();
-      expect(text(result), source).toContain('No CodeGraph project is loaded');
+      expect(text(result), source).toContain('No ProjectMap project is loaded');
       expect(text(result), source).not.toContain(TOKEN);
       // No daemon lock, no writer slot: nothing was set up in the folder.
-      expect(fs.existsSync(path.join(config, '.codegraph', 'daemon.pid')), source).toBe(false);
-      expect(fs.existsSync(path.join(config, '.codegraph', 'writer.pid')), source).toBe(false);
+      expect(fs.existsSync(path.join(config, '.projectmap', 'daemon.pid')), source).toBe(false);
+      expect(fs.existsSync(path.join(config, '.projectmap', 'writer.pid')), source).toBe(false);
       expect(err, source).toMatch(/sensitive directory/i);
 
       const closed = once(child, 'close');
@@ -944,7 +944,7 @@ describe('MCP default project in a sensitive folder', () => {
 
 describe('MCP Input Validation', () => {
   let testDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let handler: ToolHandler;
 
   beforeEach(async () => {
@@ -958,7 +958,7 @@ describe('MCP Input Validation', () => {
       `export function exampleFunc(): void {}\nexport class ExampleClass {}\n`
     );
 
-    cg = CodeGraph.initSync(testDir, {
+    cg = ProjectMap.initSync(testDir, {
       config: { include: ['**/*.ts'], exclude: [] },
     });
     await cg.indexAll();
@@ -970,43 +970,43 @@ describe('MCP Input Validation', () => {
     cleanupTempDir(testDir);
   });
 
-  it('should reject non-string query in codegraph_search', async () => {
-    const result = await handler.execute('codegraph_search', { query: null });
+  it('should reject non-string query in projectmap_search', async () => {
+    const result = await handler.execute('projectmap_search', { query: null });
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('non-empty string');
   });
 
-  it('should reject empty string query in codegraph_search', async () => {
-    const result = await handler.execute('codegraph_search', { query: '' });
+  it('should reject empty string query in projectmap_search', async () => {
+    const result = await handler.execute('projectmap_search', { query: '' });
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('non-empty string');
   });
 
-  it('should accept valid query in codegraph_search', async () => {
-    const result = await handler.execute('codegraph_search', { query: 'example' });
+  it('should accept valid query in projectmap_search', async () => {
+    const result = await handler.execute('projectmap_search', { query: 'example' });
     expect(result.isError).toBeFalsy();
   });
 
-  it('should clamp limit to valid range in codegraph_search', async () => {
+  it('should clamp limit to valid range in projectmap_search', async () => {
     // Extremely large limit should still work (clamped to 100)
-    const result = await handler.execute('codegraph_search', { query: 'example', limit: 999999 });
+    const result = await handler.execute('projectmap_search', { query: 'example', limit: 999999 });
     expect(result.isError).toBeFalsy();
   });
 
-  it('should reject non-string symbol in codegraph_callers', async () => {
-    const result = await handler.execute('codegraph_callers', { symbol: 123 });
+  it('should reject non-string symbol in projectmap_callers', async () => {
+    const result = await handler.execute('projectmap_callers', { symbol: 123 });
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('non-empty string');
   });
 
-  it('should reject non-string query in codegraph_explore', async () => {
-    const result = await handler.execute('codegraph_explore', { query: undefined });
+  it('should reject non-string query in projectmap_explore', async () => {
+    const result = await handler.execute('projectmap_explore', { query: undefined });
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('non-empty string');
   });
 
   it('should truncate oversized tool output', async () => {
-    // Force a huge result set through codegraph_search; the response must be
+    // Force a huge result set through projectmap_search; the response must be
     // truncated with the sentinel rather than flooding the agent's context.
     const many = Array.from({ length: 3000 }, (_, i) => ({
       node: {
@@ -1028,47 +1028,47 @@ describe('MCP Input Validation', () => {
       // filename alone. No database here — none of these paths is generated.
       generatedFilePredicate: () => () => false,
     };
-    const fakeHandler = new ToolHandler(fakeCg as unknown as CodeGraph);
+    const fakeHandler = new ToolHandler(fakeCg as unknown as ProjectMap);
 
-    const result = await fakeHandler.execute('codegraph_search', { query: 'x' });
+    const result = await fakeHandler.execute('projectmap_search', { query: 'x' });
 
     expect(result.isError).toBeFalsy();
     expect(result.content[0].text).toContain('... (output truncated)');
   });
 
-  it('should reject non-string symbol in codegraph_impact', async () => {
-    const result = await handler.execute('codegraph_impact', { symbol: [] });
+  it('should reject non-string symbol in projectmap_impact', async () => {
+    const result = await handler.execute('projectmap_impact', { symbol: [] });
     expect(result.isError).toBe(true);
   });
 
-  it('should reject non-string symbol in codegraph_node', async () => {
-    const result = await handler.execute('codegraph_node', { symbol: false });
+  it('should reject non-string symbol in projectmap_node', async () => {
+    const result = await handler.execute('projectmap_node', { symbol: false });
     expect(result.isError).toBe(true);
   });
 
-  it('should reject non-string symbol in codegraph_callees', async () => {
-    const result = await handler.execute('codegraph_callees', { symbol: {} });
+  it('should reject non-string symbol in projectmap_callees', async () => {
+    const result = await handler.execute('projectmap_callees', { symbol: {} });
     expect(result.isError).toBe(true);
   });
 
   it('should handle NaN limit gracefully', async () => {
-    const result = await handler.execute('codegraph_search', { query: 'example', limit: 'abc' });
+    const result = await handler.execute('projectmap_search', { query: 'example', limit: 'abc' });
     expect(result.isError).toBeFalsy();
   });
 
   it('should handle negative limit gracefully', async () => {
-    const result = await handler.execute('codegraph_search', { query: 'example', limit: -5 });
+    const result = await handler.execute('projectmap_search', { query: 'example', limit: -5 });
     expect(result.isError).toBeFalsy();
   });
 
-  // #230: getCodeGraph must reject a sensitive system directory passed as
+  // #230: getProjectMap must reject a sensitive system directory passed as
   // projectPath before opening it. The error surfaces through execute()'s
   // catch as an isError result. /etc is sensitive on POSIX; C:\Windows on
   // Windows (path.resolve is platform-specific, so each case is gated).
   it.runIf(process.platform !== 'win32')(
     'rejects a sensitive POSIX projectPath (/etc) via the MCP handler',
     async () => {
-      const result = await handler.execute('codegraph_search', {
+      const result = await handler.execute('projectmap_search', {
         query: 'example',
         projectPath: '/etc',
       });
@@ -1080,7 +1080,7 @@ describe('MCP Input Validation', () => {
   it.runIf(process.platform === 'win32')(
     'rejects a sensitive Windows projectPath (C:\\Windows) via the MCP handler',
     async () => {
-      const result = await handler.execute('codegraph_search', {
+      const result = await handler.execute('projectmap_search', {
         query: 'example',
         projectPath: 'C:\\Windows',
       });

@@ -13,7 +13,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 const FILLER = Array.from({ length: 30 }, (_, i) => `procedure Filler${i};\nbegin\nend;`).join('\n');
 
@@ -75,12 +75,12 @@ end.
 
 describe('a Pascal call reaches the overload its arguments fit', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-pascal-overload-fit-'));
     for (const [rel, content] of Object.entries(FILES)) fs.writeFileSync(path.join(root, rel), content);
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {
@@ -124,7 +124,7 @@ describe('a Pascal call reaches the overload its arguments fit', () => {
 
 describe('a Pascal call through a receiver is not the routine making it', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-pascal-receiver-call-'));
@@ -158,7 +158,7 @@ begin
 end;
 end.
 `);
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {

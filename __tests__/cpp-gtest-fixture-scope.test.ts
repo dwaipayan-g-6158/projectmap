@@ -12,7 +12,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { Node } from '../src/types';
 
 const roots: string[] = [];
@@ -20,20 +20,20 @@ afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 
-async function indexed(files: Record<string, string>): Promise<CodeGraph> {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-fixture-scope-'));
+async function indexed(files: Record<string, string>): Promise<ProjectMap> {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-fixture-scope-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  return CodeGraph.init(root, { index: true });
+  return ProjectMap.init(root, { index: true });
 }
 
 const lines = (...text: string[]): string => [...text, ''].join('\n');
 
 /** The `instantiates` edges of every function named `name`, by its first line, as `startLine -> qualifiedName @confidence`. */
-function made(cg: CodeGraph, name: string): string[] {
+function made(cg: ProjectMap, name: string): string[] {
   return cg.getNodesByKind('function').filter((n: Node) => n.name === name).sort((a, b) => a.startLine - b.startLine)
     .flatMap((fn) => cg.getOutgoingEdgesFrom([fn.id], ['instantiates'])
       .map((e) => `${fn.startLine} -> ${cg.getNode(e.target)?.qualifiedName} @${(e.metadata as { confidence?: number } | undefined)?.confidence}`));

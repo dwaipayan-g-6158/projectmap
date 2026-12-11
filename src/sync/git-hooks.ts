@@ -2,16 +2,16 @@
  * Git Sync Hooks
  *
  * When the live file watcher is disabled (e.g. on WSL2 `/mnt/*` drives,
- * see watch-policy.ts), the CodeGraph index would otherwise go stale until
- * the user runs `codegraph sync` by hand. As an opt-in alternative, we can
+ * see watch-policy.ts), the ProjectMap index would otherwise go stale until
+ * the user runs `projectmap sync` by hand. As an opt-in alternative, we can
  * install git hooks that refresh the index after the operations that change
  * files on disk: commit, merge (covers `git pull`), and checkout.
  *
- * The hooks run `codegraph sync <project root>` in the background so they
- * never block git, and are guarded by `command -v codegraph` so they no-op
+ * The hooks run `projectmap sync <project root>` in the background so they
+ * never block git, and are guarded by `command -v projectmap` so they no-op
  * cleanly when the CLI isn't on PATH. Git runs hooks from the top of the work
  * tree, so the block names its project root explicitly — a sub-project's
- * index (`packages/app/.codegraph`) would otherwise never be found. Each root
+ * index (`packages/app/.projectmap`) would otherwise never be found. Each root
  * gets its own marker-delimited block, placed right after the shebang so a
  * user hook that ends in `exit` can't skip it; install is idempotent per root
  * and removal preserves any user-authored hook content.
@@ -21,10 +21,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
 
-const MARKER_BEGIN = '# >>> codegraph sync hook >>>';
-const MARKER_END = '# <<< codegraph sync hook <<<';
+const MARKER_BEGIN = '# >>> projectmap sync hook >>>';
+const MARKER_END = '# <<< projectmap sync hook <<<';
 /** Names the project root a block syncs. Blocks written before it have none. */
-const ROOT_PREFIX = '# codegraph-root: ';
+const ROOT_PREFIX = '# projectmap-root: ';
 /** Interpreters our shell snippet can be added to. */
 const SHELL_INTERPRETERS = new Set(['sh', 'bash', 'dash', 'zsh', 'ksh', 'mksh', 'ash']);
 
@@ -124,12 +124,12 @@ function shellQuote(value: string): string {
 function markerBlock(root: string): string {
   return [
     MARKER_BEGIN,
-    '# Keeps the CodeGraph index fresh while the live file watcher is off',
+    '# Keeps the ProjectMap index fresh while the live file watcher is off',
     '# (e.g. WSL2 /mnt drives). Runs in the background so it never blocks git.',
-    '# Managed by codegraph; remove with `codegraph uninit` or delete this block.',
+    '# Managed by projectmap; remove with `projectmap uninit` or delete this block.',
     `${ROOT_PREFIX}${root}`,
-    'if command -v codegraph >/dev/null 2>&1; then',
-    `  ( codegraph sync ${shellQuote(root)} >/dev/null 2>&1 & ) >/dev/null 2>&1`,
+    'if command -v projectmap >/dev/null 2>&1; then',
+    `  ( projectmap sync ${shellQuote(root)} >/dev/null 2>&1 & ) >/dev/null 2>&1`,
     'fi',
     MARKER_END,
   ].join('\n');
@@ -221,7 +221,7 @@ function chmodExecutable(file: string): void {
 }
 
 /**
- * Install (or update) the CodeGraph sync hooks in a git repository.
+ * Install (or update) the ProjectMap sync hooks in a git repository.
  * Idempotent: re-running replaces our marker block rather than duplicating
  * it, and any user-authored hook content is preserved.
  */
@@ -282,7 +282,7 @@ export function installGitSyncHook(
 }
 
 /**
- * Remove the CodeGraph sync hooks. Strips only our marker block; deletes the
+ * Remove the ProjectMap sync hooks. Strips only our marker block; deletes the
  * hook file entirely when nothing but a shebang remains, otherwise rewrites
  * the user's content untouched.
  */
@@ -318,7 +318,7 @@ export function removeGitSyncHook(
   return { installed: removed, hooksDir };
 }
 
-/** Whether a CodeGraph sync hook is installed for this project root. */
+/** Whether a ProjectMap sync hook is installed for this project root. */
 export function isSyncHookInstalled(
   projectRoot: string,
   hooks: GitHookName[] = DEFAULT_SYNC_HOOKS,

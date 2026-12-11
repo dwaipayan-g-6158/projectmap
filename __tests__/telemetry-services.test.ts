@@ -142,7 +142,7 @@ describe.skipIf(!nodeSqlite)('telemetry services against the D1 schema (#2333)',
   async function post(machineId: string, events: Row[], envelope: Row = {}): Promise<number> {
     const body = JSON.stringify({
       machine_id: machineId,
-      codegraph_version: '1.6.2',
+      projectmap_version: '1.6.2',
       os: 'linux',
       arch: 'x64',
       node_major: 22,
@@ -245,7 +245,7 @@ describe.skipIf(!nodeSqlite)('telemetry services against the D1 schema (#2333)',
   const usage = (day: string, count: number): Row => ({
     event: 'usage_rollup',
     ts: `${day}T12:00:00.000Z`,
-    props: { kind: 'mcp_tool', name: 'codegraph_explore', count, client_name: 'Claude Code' },
+    props: { kind: 'mcp_tool', name: 'projectmap_explore', count, client_name: 'Claude Code' },
   });
 
   // -------------------------------------------------------------------------
@@ -379,11 +379,11 @@ describe.skipIf(!nodeSqlite)('telemetry services against the D1 schema (#2333)',
     function seedLegacyDay(day: string, rows: number): void {
       db.prepare(
         `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
-         INSERT INTO events (received_at, ts, day, event, machine_id, codegraph_version, os, arch,
+         INSERT INTO events (received_at, ts, day, event, machine_id, projectmap_version, os, arch,
                              node_major, ci, schema_version, props)
          SELECT ?2 || 'T13:00:00.000Z', ?2 || 'T12:00:00.000Z', ?2, 'usage_rollup',
                 '00000000-0000-4000-8000-00000000010' || ((i - 1) % 5), '1.5.0', 'linux', 'x64', 22, 0, 1,
-                '{"kind":"mcp_tool","name":"codegraph_explore","count":1,"error_count":0,"client_name":"Claude Code"}'
+                '{"kind":"mcp_tool","name":"projectmap_explore","count":1,"error_count":0,"client_name":"Claude Code"}'
            FROM n`,
       ).run(BigInt(rows), day);
       for (let m = 0; m < Math.min(rows, 5); m++) {
@@ -1038,7 +1038,7 @@ describe.skipIf(!nodeSqlite)('telemetry services against the D1 schema (#2333)',
   });
 
   // -------------------------------------------------------------------------
-  // 6½. A user is a machine CodeGraph was installed on for an agent
+  // 6½. A user is a machine ProjectMap was installed on for an agent
   // -------------------------------------------------------------------------
   // Every machine id counted as a user. An id is a random UUID in the home folder,
   // so a fresh container is a new one each time, and most of the ids of a month
@@ -1097,7 +1097,7 @@ describe.skipIf(!nodeSqlite)('telemetry services against the D1 schema (#2333)',
       expect(await post(REFRESHED, [index('2026-09-20T11:00:00Z')])).toBe(204);
       expect(installedDay(OLD_HAND)).toBeNull();
 
-      // It runs `codegraph upgrade` on Oct 3: a user since its first day on record.
+      // It runs `projectmap upgrade` on Oct 3: a user since its first day on record.
       at('2026-10-04T12:00:00Z');
       expect(await post(OLD_HAND, [usageOf('2026-10-03', 'cli_command', 'upgrade')])).toBe(204);
       expect(installedDay(OLD_HAND)).toBe('2026-09-20');
@@ -1451,7 +1451,7 @@ describe.skipIf(!nodeSqlite)('telemetry services against the D1 schema (#2333)',
       const active = db.prepare('INSERT INTO machine_days (machine_id, day, prod) VALUES (?, ?, 1)');
       for (const [machine, first] of [[M1, '2026-09-20'], [M2, '2026-09-25'], [SANDBOX, '2026-10-01']] as const) seen.run(machine, first);
       event.run('2026-09-28', 'install', M1);
-      counter.run('2026-09-20', M1, 'mcp_tool', 'codegraph_explore');
+      counter.run('2026-09-20', M1, 'mcp_tool', 'projectmap_explore');
       counter.run('2026-09-25', M2, 'cli_command', 'serve');
       event.run('2026-10-01', 'index', SANDBOX);
       for (const [machine, day] of [[M1, '2026-09-20'], [M1, '2026-09-28'], [M2, '2026-09-25'], [SANDBOX, '2026-10-01'], [M1, '2026-10-04'], [M2, '2026-10-04']] as const) active.run(machine, day);
@@ -1509,7 +1509,7 @@ describe.skipIf(!nodeSqlite)('telemetry services against the D1 schema (#2333)',
       );
       event.run(OLD, 'install', M1);
       event.run(OLD, 'index', M1);
-      db.prepare(`INSERT INTO usage_daily (day, machine_id, kind, name, count) VALUES (?, ?, 'mcp_tool', 'codegraph_explore', 4)`).run('2026-06-12', M2);
+      db.prepare(`INSERT INTO usage_daily (day, machine_id, kind, name, count) VALUES (?, ?, 'mcp_tool', 'projectmap_explore', 4)`).run('2026-06-12', M2);
       db.prepare('INSERT INTO machine_first_seen (machine_id, first_day) VALUES (?, ?), (?, ?)').run(M1, OLD, M2, '2026-06-12');
 
       const { summary } = await nightly(RUN);
@@ -1533,7 +1533,7 @@ describe.skipIf(!nodeSqlite)('telemetry services against the D1 schema (#2333)',
       }
       const counter = db.prepare(`INSERT INTO usage_daily (day, machine_id, kind, name, count) VALUES ('2026-09-28', ?, ?, ?, 1)`);
       counter.run(UPGRADER, 'cli_command', 'upgrade');
-      counter.run(UPGRADER, 'mcp_tool', 'codegraph_explore');
+      counter.run(UPGRADER, 'mcp_tool', 'projectmap_explore');
       db.prepare(`INSERT INTO rollup_state (key, value, updated_at) VALUES ('installed_scan', 'done', '')`).run();
       db.prepare(`INSERT INTO daily_machines (day, machines, prod_machines, user_machines) VALUES ('2026-09-20', 1, 1, 0)`).run();
       db.prepare(`INSERT INTO window_machines (day, window_days, machines, prod_machines, user_machines) VALUES ('2026-09-21', 7, 1, 1, 0)`).run();

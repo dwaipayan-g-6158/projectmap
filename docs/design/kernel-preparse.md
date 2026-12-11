@@ -1,6 +1,6 @@
 # Pre-parse hooks in the native kernel
 
-The native kernel (`codegraph-kernel/`) reads a file by walking the tree its grammar builds. Some
+The native kernel (`projectmap-kernel/`) reads a file by walking the tree its grammar builds. Some
 grammars cannot parse what real code writes, and for those the TypeScript extractor rewrites the
 file's text just before the grammar parses it: a language's **pre-parse hook**
 (`LanguageExtractor.preParse`, `src/extraction/tree-sitter-types.ts`). This page is about the
@@ -39,7 +39,7 @@ C++'s hook changes it only in its dialects, where a blank can take a line feed (
 
 ## The module, the text model, the cheap test
 
-`codegraph-kernel/src/preparse/` holds one file per language (`csharp.rs`, `typescript.rs`), each
+`projectmap-kernel/src/preparse/` holds one file per language (`csharp.rs`, `typescript.rs`), each
 function a port of one TypeScript function with its name in snake case. They work on UTF-16 code
 units with the classes of `crate::jstext` (moved there from the document layer, which uses it as
 `doc::text`): JavaScript's `\s` (U+FEFF in, U+0085 out), ASCII `\w` and `\b`, the line terminators
@@ -123,7 +123,7 @@ difference is found in the function that makes it.
 `src/extraction/kernel/index.ts`, `hoistedSource`: for a language of `contractInfo().preParse` (and
 not a document) the route hands the kernel the source as written and does not call the TypeScript
 hook; for any other language, and for a binary with no list, it hoists as before
-(`preParsedSource`). `CODEGRAPH_KERNEL=0` and `CODEGRAPH_KERNEL_LANGS` behave as before
+(`preParsedSource`). `PROJECTMAP_KERNEL=0` and `PROJECTMAP_KERNEL_LANGS` behave as before
 (`kernelAppliesPreParse` is false under the kill switch).
 
 The one-slot defer memo holds the hoisted text when there is one, and none when the kernel applied
@@ -229,7 +229,7 @@ Design Blazor, the Blazor samples, eShop, eShopOnWeb, Radzen Blazor, a server re
   TSX real files, 55,455 random texts) compared decoded, the random ones against the reference.
   The route's old restore differed from the kernel's (the reference's) reading on one damaged Flow
   file and on the hand texts above.
-- **Extraction**, the route against `CODEGRAPH_KERNEL=0`, full objects in order: 0 differences on
+- **Extraction**, the route against `PROJECTMAP_KERNEL=0`, full objects in order: 0 differences on
   every file of the corpora above (115, 40 and 58 deferred, trees with an error outside ASCII, as
   before); every language on the error-tree repositories reads as before this change, file for
   file and deferral for deferral; the graphs of those 26 repositories and the test fixtures are the
@@ -263,7 +263,7 @@ blankKotlinFunInterface(source))))` (`languages/kotlin.ts`). Each tests its own 
 the text it is given (`includes('interface')`, `includes('.(')`, `includes('constructor')`, and inside
 the last `includes(' if')`, `includes('..<')`, `includes('?.()')`), so the order is part of the
 contract: blanking a qualifier (`A.iff.(`) can make a ` if` the text as written does not hold, and
-the guard rewrite then runs. The port, `codegraph-kernel/src/preparse/kotlin.rs`, keeps one function
+the guard rewrite then runs. The port, `projectmap-kernel/src/preparse/kotlin.rs`, keeps one function
 per reference function and one per rewrite of the last (`rewrite_kotlin_when_guards`,
 `rewrite_kotlin_open_ranges`, `rewrite_kotlin_nullable_receivers`), runs them in the reference's
 order, and has each find all its matches on the text it was given before writing any, as `replace`
@@ -362,7 +362,7 @@ test data (`compiler/testData`, compared file by file and never indexed whole).
   brace in type parameters, type arguments across a line end).
 - **The hoisted call against the applied one**: buffers equal, or the same error, on every real,
   damaged, scrambled and random text above.
-- **Extraction**, the route against `CODEGRAPH_KERNEL=0`, full objects in order: 0 differences on
+- **Extraction**, the route against `PROJECTMAP_KERNEL=0`, full objects in order: 0 differences on
   every file of the five projects and the test data; damaged and scrambled (seed 1) 0 differences
   but one scrambled text of kotlinx.coroutines that the hook does not touch, outside ASCII, whose
   native tree is clean and whose wasm tree has an error, the same on the build before this change
@@ -380,7 +380,7 @@ test data (`compiler/testData`, compared file by file and never indexed whole).
 ## Pascal
 
 `pascal` is in `contractInfo().preParse`: the kernel applies `preParsePascal`
-(`languages/pascal-preparse.ts`) itself, in `codegraph-kernel/src/preparse/pascal.rs`, and the
+(`languages/pascal-preparse.ts`) itself, in `projectmap-kernel/src/preparse/pascal.rs`, and the
 route hands `extractFileAsWritten` the text as written. A Delphi form (`.dfm`, `.fmx`) is a
 document and never reaches the hook, as before.
 
@@ -484,7 +484,7 @@ Pascal's `rtl/` and `packages/` (`.pas`, `.dpr`, `.dpk`, `.lpr` and the `.inc` f
   signatures): buffers equal on 12,013 real files, 156,475 damaged and scrambled texts and 120,000
   random ones, the same deferral on every other (ten, all the stack guard of a file nested too
   deep).
-- **Extraction**, the route against `CODEGRAPH_KERNEL=0`, full objects in order: 12,504 files as
+- **Extraction**, the route against `PROJECTMAP_KERNEL=0`, full objects in order: 12,504 files as
   written (490 of them forms) and 82,191 damaged and scrambled texts, 0 differences, 0 kernel
   failures; 1 and 4 deferred, by the stack guard, as before. The graphs of mORMot2, the JCL and
   DelphiMVCFramework, and of the error-tree repositories and the test fixtures, are the same as
@@ -508,7 +508,7 @@ Pascal's `rtl/` and `packages/` (`.pas`, `.dpr`, `.dpk`, `.lpr` and the `.inc` f
 
 ## PHP, Swift, VB.NET and COBOL
 
-Four small hooks, each in its own file of `codegraph-kernel/src/preparse/`. Two keep the text's
+Four small hooks, each in its own file of `projectmap-kernel/src/preparse/`. Two keep the text's
 length (PHP, Swift); two make it longer (VB.NET, COBOL), which moves the parse budget (below).
 Nothing of theirs is read as written: each walker reads the text the hook wrote, as the reference
 does, so `Prepared` has no new field.
@@ -621,7 +621,7 @@ most of the proof.
   on bytes, and in the cheap test.
 - **The hoisted call against the applied one**: buffers equal on every text both calls read, the
   same error on every other, on all the texts above (real, damaged, scrambled, made and random).
-- **Extraction**, the route against `CODEGRAPH_KERNEL=0`, full objects in order: 0 differences on
+- **Extraction**, the route against `PROJECTMAP_KERNEL=0`, full objects in order: 0 differences on
   every real file (PHP 9,330 read, 10 deferred; Swift 20,178 and 249; VB.NET 6,275 and 49; COBOL
   2,222 and 0) and on the projects up to mid-size with three damaged copies and four scrambled
   texts of each file (115,711 texts), but one damaged PHP text, a heredoc's closing label followed by
@@ -791,7 +791,7 @@ sources (its enum macros); every file the engine reads as C.
   0 differences.
 - **The hoisted call against the applied one**: buffers equal on every real, damaged, scrambled and
   random text.
-- **Extraction**, the route against `CODEGRAPH_KERNEL=0`, full objects in order: 9,907 files as
+- **Extraction**, the route against `PROJECTMAP_KERNEL=0`, full objects in order: 9,907 files as
   written and 80,120 damaged and scrambled texts, 0 differences, 0 deferred, 0 kernel failures.
 - **Graphs**: OpenSSL, libgit2 and git indexed by the build before this change and by this one,
   kernel on and off: the same graphs (343,028, 156,201 and 169,865 dump lines).
@@ -827,7 +827,7 @@ children) that passes strings, comments, template text, regular expressions and 
 stops, renaming nothing, at the first thing it cannot place. `jsx` is JavaScript's extractor, so
 both ids take the hook.
 
-**The port** (`codegraph-kernel/src/preparse/javascript.rs`) is the tokenizer statement for
+**The port** (`projectmap-kernel/src/preparse/javascript.rs`) is the tokenizer statement for
 statement: `rename_reserved_jsx_names`, `reserved_jsx_name_spans`, `read_jsx_name`,
 `ends_on_value`, `expression_follows`, `may_hold_jsx`. Two facts of JavaScript carry it:
 
@@ -912,7 +912,7 @@ preact-boilerplate, solid-realworld, jsx-vue2, Redux, Express): 61,749 JavaScrip
   reading stored no stand-in. It stored one on 28 JavaScript files (0 JSX): 22 whole (the files the
   route handed to the wasm extractor) and 6 cut by a signature's length limit (above); the applied
   result equals the reference on all 28, and on every such damaged, scrambled and random text.
-- **Extraction**, the route against `CODEGRAPH_KERNEL=0`, full objects in order: 0 differences on
+- **Extraction**, the route against `PROJECTMAP_KERNEL=0`, full objects in order: 0 differences on
   the 61,749 JavaScript files (27 deferred, trees with an error and a character outside ASCII) and
   the 725 JSX files; damaged and scrambled, 0 differences on 5,800 JSX texts and 4 on 71,613
   JavaScript texts, the same 4 on the build before the change (trees with an error, not the hook's).
@@ -1063,11 +1063,11 @@ rapidjson, DirectXTK, MetalPetal, an Unreal sample project and an Unreal plugin,
   differences in the hook, in 3,731,398 checks of a function alone (the memo's mask included), in the
   scanners, bytes against units, and the cheap test; 137 texts whose reference output is not
   well-formed deferred as they must; 9,988 of them extracted through the route against
-  `CODEGRAPH_KERNEL=0`, 0 differences. 1,280 hand-built texts (320 shapes, each in four line-end variants) and
+  `PROJECTMAP_KERNEL=0`, 0 differences. 1,280 hand-built texts (320 shapes, each in four line-end variants) and
   11,272 adversarial texts of the extraction check: 0 differences.
 - **The hoisted call against the applied one**: buffers equal on every text both calls read (8,350
   real, 41,072 damaged, 52,143 random), the same deferral on every other.
-- **Extraction**, the route against `CODEGRAPH_KERNEL=0`, full objects in order: 8,456 files as
+- **Extraction**, the route against `PROJECTMAP_KERNEL=0`, full objects in order: 8,456 files as
   written (106 deferred, trees with an error and a character outside ASCII) and 52,484 damaged and
   scrambled texts (11,412 deferred, the same class): 0 differences, 0 kernel failures. The graphs of
   the regression gate's C++, CUDA, Metal and Objective-C++ projects are the base's, kernel on and off.
@@ -1202,7 +1202,7 @@ Objective-C files (`.m`, `.mm` and the `.h` files detected as Objective-C).
 - **The hoisted call against the applied one**: buffers equal on every text above (8,390 real files,
   102,823 damaged and scrambled, 100,000 random but one, which both calls refused with the same
   error).
-- **Extraction**, the route against `CODEGRAPH_KERNEL=0`, full objects in order: 0 differences on the
+- **Extraction**, the route against `PROJECTMAP_KERNEL=0`, full objects in order: 0 differences on the
   8,390 files as written (1,215 `.mm` on the engine path) and on 51,431 damaged and scrambled texts
   (25,631 read from a tree with an error), none deferred, no timeout, no kernel failure; and on 10,000
   of the random texts. The whole-project graphs of ObjFW, react-native-firebase and realm-swift are
@@ -1267,7 +1267,7 @@ decoded result itself, and the parse worker's transport carried them beside the 
 from the source as written.
 
 **The port** was the document layer's, for a part (`doc/parts.rs`); it moved to
-`codegraph-kernel/src/commonjs.rs`, where both callers reach it: a part reads it as values, a whole
+`projectmap-kernel/src/commonjs.rs`, where both callers reach it: a part reads it as values, a whole
 file as rows. `REQUIRE_CALL`,
 `` /(?<![\w$.])require\s*\(\s*(?:'([^'\n]+)'|"([^"\n]+)"|`([^`$\n]+)`)\s*\)/g ``, is matched
 at each occurrence of `require` in order (a match starts with that word): the
@@ -1339,7 +1339,7 @@ CoolMallArkTS and the OpenHarmony samples.
   hoisted call's buffers given them as the kernel appends them): 46,904 real files and 275,499
   damaged and scrambled texts byte for byte, the same error on 48 and 100,149, re-exports read as
   written compared decoded on 7 and 24; 0 differ.
-- **Extraction**, the route against `CODEGRAPH_KERNEL=0`, full objects in order: 46,959 files as
+- **Extraction**, the route against `PROJECTMAP_KERNEL=0`, full objects in order: 46,959 files as
   written (48 deferred) and 375,672 damaged and scrambled texts; 0 kernel failures. The
   differences, one written file and nine damaged texts, are the build before this change's, text
   for text (a webpack test file with an em space, where the two parsers disagree; scrambled
@@ -1396,7 +1396,7 @@ grammar is loaded), so the kind is not derived from the path: the Objective-C++ 
 (`tryKernelExtractRaw`'s new optional `documentKind`). A call that names no kind is a language's,
 whatever its path: the reads of a `.mm` file the reference makes one by one, on a deferral, are
 `cpp` and `objc` texts, and the defer and timeout memos keep the document and its reads apart by
-the kind. The document is routed with `objc` (`CODEGRAPH_KERNEL_LANGS=objc`), and read only when
+the kind. The document is routed with `objc` (`PROJECTMAP_KERNEL_LANGS=objc`), and read only when
 the reference could read each of its parts (the C++ and the Objective-C grammars loaded,
 `DOCUMENT_PART_GRAMMARS`); it is handed over as written (a named document takes no hoist, whatever
 hook its language has). `cpp` and `objc` are read inside the document by the same entry a whole
@@ -1509,7 +1509,7 @@ Firestore of firebase-ios-sdk, gecko's `widget/cocoa`, electron's `shell` and op
   alone and the result (161 deferred, each a C++ read with a tree with an error and a character
   outside ASCII, and 2 parses past the sweep's budget of 3 seconds; the fallback of each read as the
   reference reads it).
-- **Extraction**, the route against `CODEGRAPH_KERNEL=0`, full objects in order: the eight projects'
+- **Extraction**, the route against `PROJECTMAP_KERNEL=0`, full objects in order: the eight projects'
   2,378 Objective-C files (`.m`, `.mm`, `.h`): 0 differences; of the 1,178 `.mm` files the kernel
   read 1,172 whole and deferred 6 (`part-deferred`: a C++ read with a tree with an error and a
   character outside ASCII), whose fallback is the reference's too. Damaged and scrambled (three
@@ -1577,7 +1577,7 @@ receiver is written that can hold a method. It is no hook: `TreeSitterExtractor`
 `extractObjcpp` reads an Objective-C++ file's C++ through `extractWithGrammar`, so the pass never runs
 on that part.
 
-**The port.** `codegraph-kernel/src/preparse/cpp_macro_methods.rs`, each function a port of the one
+**The port.** `projectmap-kernel/src/preparse/cpp_macro_methods.rs`, each function a port of the one
 of its name, on UTF-16 code units. `extract_file_as_written` runs it after the walk, inside the same
 guards, when its caller asks (a seventh argument, `mintCppMacroMethods`): the macros, the
 invocations and the expansions are read from the text as written, the scopes from the text the
@@ -1661,9 +1661,9 @@ Clang's AST headers, Boost.Optional, Boost.Variant2 and {fmt}.
   length, redefinitions and `#undef`s, invocations in every scope; under C++, CUDA, Metal, header and
   `.mm` paths): two seeds of 60,000, 71,399 of them all ASCII; 21,197 mint (41,146 methods); 0
   differences in every function alone (`qualifiedCallableAt` and `bodyOpenAfter` also at every offset of the bodies and expansions of one text in twenty); 30,000
-  of them through `extractFromSource` against `CODEGRAPH_KERNEL=0`, 0 differences (17,991 minted by
+  of them through `extractFromSource` against `PROJECTMAP_KERNEL=0`, 0 differences (17,991 minted by
   the kernel, the rest deferred or minting nothing).
-- **Extraction**, the route (asking) against `CODEGRAPH_KERNEL=0`, full objects in order: 4,649 files
+- **Extraction**, the route (asking) against `PROJECTMAP_KERNEL=0`, full objects in order: 4,649 files
   as written (39 deferred, trees with an error and a character outside ASCII) and 28,764 damaged and
   scrambled texts (6,126 deferred, the texts the hoisted call defers too): 0 differences, 0 kernel
   failures.
@@ -1720,7 +1720,7 @@ Clang's AST headers, Boost.Optional, Boost.Variant2 and {fmt}.
    from U+0080 up matches one; U+017F and U+212A would only with `u`); `toLowerCase()` /
    `toUpperCase()` are another matter (U+212A lowercases to `k`, U+0130 to `i` + U+0307): compute
    such a table in Node, never from memory.
-2. **Port each function** to `codegraph-kernel/src/preparse/<language>.rs`, on `&[u16]` with
+2. **Port each function** to `projectmap-kernel/src/preparse/<language>.rs`, on `&[u16]` with
    `crate::jstext`, under its own name in snake case. For each pattern write down, at the port, why
    the hand-written match is the engine's: which runs are greedy and stop at a unit outside their
    class (so backtracking gives nothing back), which alternatives can match at one place, where a
@@ -1787,7 +1787,7 @@ Clang's AST headers, Boost.Optional, Boost.Variant2 and {fmt}.
    one. Where the reference answers a question with a pass over every range, an index can answer
    it in a binary search and give the same answer; prove it against the pass. Plant faults in a
    separate build of the port (behind an environment variable, loaded with
-   `CODEGRAPH_KERNEL_PATH`) and see each found by the random texts and by the tests; put the
+   `PROJECTMAP_KERNEL_PATH`) and see each found by the random texts and by the tests; put the
    shapes of the ones missed into both.
 9. **A hook that is a large share of its language's extraction** (C's is about 30%): write the
    functions once over a unit type that a byte and a UTF-16 unit both are, and rewrite a text that

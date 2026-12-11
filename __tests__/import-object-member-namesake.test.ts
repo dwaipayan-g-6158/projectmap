@@ -10,29 +10,29 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const roots: string[] = [];
-const graphs: CodeGraph[] = [];
+const graphs: ProjectMap[] = [];
 afterEach(() => {
   for (const cg of graphs.splice(0)) cg.close();
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
 });
 
-async function indexProject(files: Record<string, string>): Promise<CodeGraph> {
+async function indexProject(files: Record<string, string>): Promise<ProjectMap> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-import-member-namesake-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   graphs.push(cg);
   return cg;
 }
 
 /** `<target file>:<target qualified name>:<line>` for the calls leaving `file`'s function `fn`. */
-function callsFrom(cg: CodeGraph, file: string, fn: string): string[] {
+function callsFrom(cg: ProjectMap, file: string, fn: string): string[] {
   const src = cg.getNodesInFile(file).find((n) => n.name === fn)!;
   return cg
     .getOutgoingEdgesFrom([src.id])

@@ -13,10 +13,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 
 beforeAll(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-cpp-overload-reentry-'));
@@ -55,7 +55,7 @@ afterAll(() => {
 
 describe('a C++ overload chosen by arguments that call the same overloaded method', () => {
   it('indexes, and links the calls in the method', async () => {
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     const unlink = cg.getNodesInFile('src/builder.h').find((n) => n.name === 'unlink')!;
     expect(unlink).toBeDefined();
     const called = new Set(cg.getOutgoingEdges(unlink.id).filter((e) => e.kind === 'calls')

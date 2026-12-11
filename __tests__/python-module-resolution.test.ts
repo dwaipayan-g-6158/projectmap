@@ -12,15 +12,15 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractImportMappings } from '../src/resolution/import-resolver';
 
 describe('Python module resolution', () => {
   let tempDir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-pymod-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pymod-'));
     cg = undefined;
   });
 
@@ -73,7 +73,7 @@ def named():
     run()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('qualified', 'app/main.py', 'calls')).toEqual(['run@pkg/sub/mod.py']);
     expect(targets('named', 'app/main.py', 'calls')).toEqual(['run@pkg/sub/mod.py']);
@@ -95,7 +95,7 @@ def test_total():
     total()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('test_total', 'tests/test_cart.py', 'calls')).toEqual(['total@src/shop/cart.py']);
   });
@@ -119,7 +119,7 @@ def view():
     core.models.save()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('views.py', 'svc_b/core/views.py', 'imports')).toContain('models.py@svc_b/core/models.py');
     expect(targets('views.py', 'svc_b/core/views.py', 'imports')).not.toContain('models.py@svc_a/core/models.py');
@@ -142,7 +142,7 @@ def check():
     core.models.save()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     // The import names no module this file can prove. (The `save()` call is
     // emitted as a bare name, which the name matcher still answers on its own.)
@@ -163,7 +163,7 @@ def test_go():
     nsp.tools.go()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('test_go', 'tests/test_tools.py', 'calls')).toEqual(['go@lib/nsp/tools.py']);
   });
@@ -181,7 +181,7 @@ def index():
       'other/myapp/__init__.py': '',
       'other/myapp/models.py': 'def fetch():\n    return 2\n',
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('index', 'backend/myapp/views.py', 'calls')).toEqual(['fetch@backend/myapp/models.py']);
   });
@@ -198,7 +198,7 @@ def buy():
     shop.checkout()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('buy', 'main.py', 'calls')).toEqual(['checkout@shop/__init__.py']);
     expect(targets('main.py', 'main.py', 'imports')).toContain('__init__.py@shop/__init__.py');
@@ -255,7 +255,7 @@ def order():
     to_cents()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('order', 'main.py', 'calls').sort()).toEqual([
       'add_item@shop/cart.py',
@@ -277,7 +277,7 @@ def use():
     thing()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('use', 'main.py', 'calls')).toEqual([]);
   });
@@ -297,7 +297,7 @@ def view():
     yaml.safe_load("x")
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('view', 'app/views.py', 'calls')).toEqual([]);
     expect(targets('views.py', 'app/views.py', 'imports')).toEqual([]);
@@ -315,7 +315,7 @@ def fetch():
     return get("x")
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('fetch', 'app/client.py', 'calls')).toEqual([]);
     expect(targets('client.py', 'app/client.py', 'imports')).toEqual([]);
@@ -335,7 +335,7 @@ def fetch():
       'analysis.py': `${importLine}\n\n\ndef summary(values):\n    return ${name}.describe(values)\n`,
       'report.py': `from analysis import summary\n\n${decl}`,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('analysis.py', 'analysis.py', 'imports')).toEqual([]);
     // The from-import's module is analysis.py itself; the name is its `summary`.
@@ -354,7 +354,7 @@ def fetch():
     return get("x")
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('fetch', 'app/client.py', 'calls')).toEqual(['get@requests/__init__.py']);
   });
@@ -370,7 +370,7 @@ def view():
     yaml.safe_load("x")
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('view', 'app/views.py', 'calls')).toEqual(['safe_load@yaml.py']);
   });
@@ -387,7 +387,7 @@ def main():
     helpers.helper()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('main', 'scripts/run.py', 'calls')).toEqual(['helper@scripts/helpers.py']);
   });
@@ -403,7 +403,7 @@ def use():
     helpers.helper()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('mod.py', 'pkg/mod.py', 'imports')).not.toContain('helpers.py@helpers.py');
     expect(targets('use', 'pkg/mod.py', 'calls')).toEqual([]);
@@ -422,7 +422,7 @@ def create():
     send_welcome(2)
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     // `send_welcome.delay()` enqueues a Celery job; only the direct call is a call.
     const edges = cg
@@ -451,7 +451,7 @@ def use():
     requests.get("y")
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     const intoFixture = (t: string) => t.includes('@tests/fixtures/');
     expect(targets('client.py', 'app/client.py', 'imports').filter(intoFixture)).toEqual([]);
@@ -473,7 +473,7 @@ def run():
     six.ensure_str("x")
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('run', 'app/main.py', 'calls')).toEqual([]);
   });
@@ -489,7 +489,7 @@ def test_it():
     total()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('test_cart.py', 'tests/test_cart.py', 'imports')).toContain('cart.py@src/shop/cart.py');
     expect(targets('test_it', 'tests/test_cart.py', 'calls')).toEqual(['total@src/shop/cart.py']);
@@ -516,7 +516,7 @@ def go():
     issue()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('go', 'tools/run.py', 'calls').sort()).toEqual([
       'issue@services/auth/lib/authn/tokens.py',
@@ -539,7 +539,7 @@ def go():
     g()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('go', 'main.py', 'calls').sort()).toEqual(['f@pkg/__init__.py', 'g@mod.py']);
   });
@@ -586,7 +586,7 @@ def go():
     util()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('go', 'main.py', 'calls').sort()).toEqual([
       '_priv@pkg/priv.py',
@@ -614,7 +614,7 @@ def build():
     CharField()
 `,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(cg.getOutgoingEdges(cg.getNodesInFile('main.py').find((n) => n.name === 'build')!.id)
       .map((e) => cg!.getNode(e.target)!.filePath)).toEqual(['shop/models/fields.py']);
@@ -636,7 +636,7 @@ def main():
       'pkg/__init__.py': '',
       'pkg/utils.py': 'def go():\n    return 2\n',
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     expect(targets('runner.py', 'demo/utils/runner.py', 'imports')).toContain('helpers.py@demo/utils/helpers.py');
     expect(targets('main', 'demo/utils/runner.py', 'calls')).toEqual(['go@demo/utils/helpers.py']);
@@ -651,7 +651,7 @@ def main():
         'pkg/f.py': 'X = 1\n',
         'main.py': 'from pkg import f\n\n\ndef main():\n    f()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // The package itself is the from-import's module; `f` is its attribute.
       expect(targets('main.py', 'main.py', 'imports').sort()).toEqual(['__init__.py@pkg/__init__.py', 'f@pkg/__init__.py']);
     });
@@ -664,7 +664,7 @@ def main():
         'pkg/a/__init__.py': '',
         'pkg/a/m.py': 'from ..sub import f\n\n\ndef main():\n    f()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(targets('m.py', 'pkg/a/m.py', 'imports')).toContain('f@pkg/sub/__init__.py');
       expect(targets('m.py', 'pkg/a/m.py', 'imports')).not.toContain('f.py@pkg/sub/f.py');
     });
@@ -676,7 +676,7 @@ def main():
         'pkg/thing/__init__.py': '',
         'main.py': 'from pkg import thing\n\n\ndef main():\n    thing()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(targets('main.py', 'main.py', 'imports').sort()).toEqual(['__init__.py@pkg/__init__.py', 'thing@pkg/impl.py']);
     });
 
@@ -686,7 +686,7 @@ def main():
         'pkg/f.py': 'def g():\n    return 1\n',
         'main.py': 'from pkg import f\n\n\ndef main():\n    f.g()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(targets('main.py', 'main.py', 'imports').sort()).toEqual(['__init__.py@pkg/__init__.py', 'f.py@pkg/f.py']);
       expect(targets('main', 'main.py', 'calls')).toEqual(['g@pkg/f.py']);
     });
@@ -709,13 +709,13 @@ def main():
 
     it('keeps a service a project root when a shared conftest.py sits above it', async () => {
       write(services({ 'services/conftest.py': 'import pytest\n' }));
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       linked();
     });
 
     it('keeps a service a project root when a smoke_test.py script sits above it', async () => {
       write(services({ 'services/smoke_test.py': 'print(1)\n' }));
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       linked();
     });
 
@@ -728,7 +728,7 @@ def main():
         'app/__init__.py': '',
         'app/main.py': 'from billing.models import charge\n\n\ndef run():\n    charge()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(targets('views.py', 'examples/api/src/api/views.py', 'imports')).toContain(
         'models.py@examples/billing/src/billing/models.py'
       );
@@ -767,7 +767,7 @@ def inherited():
     WithA.run(None)
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('go', 'modules/vs/tests/with_a.py', 'calls')).toEqual(['generate_vector@modules/vs/test.py']);
       expect(targets('with_a.py', 'modules/vs/tests/with_a.py', 'imports').sort()).toEqual([
@@ -796,7 +796,7 @@ def go2():
     return shared()
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('go', 'tools/sub/deep/er/run.py', 'calls')).toEqual(['assist@tools/helper.py']);
       expect(targets('go2', 'lib/a/b/use.py', 'calls')).toEqual(['shared@lib/a/common.py']);
@@ -820,7 +820,7 @@ def go():
     return assist(missing)
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('nap', 'tools/sub/wait.py', 'calls')).toEqual([]);
       expect(targets('wait.py', 'tools/sub/wait.py', 'imports')).toEqual([]);
@@ -837,7 +837,7 @@ def go():
     return utils.assist(1)
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('go', 'tools/sub/plain.py', 'calls')).toEqual([]);
       expect(targets('plain.py', 'tools/sub/plain.py', 'imports')).toEqual([]);
@@ -854,7 +854,7 @@ def go():
 `,
         'other/assist.py': 'def other(n):\n    return n\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('star.py', 'tools/sub/star.py', 'imports')).toEqual([]);
     });
@@ -877,7 +877,7 @@ def go2():
     return share(1)
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('run.py', 'tools/sub/run.py', 'imports')).toEqual([]);
       expect(targets('run.py', 'pkg/scripts/run.py', 'imports')).toEqual([]);
@@ -894,7 +894,7 @@ def go():
     return assist(1)
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('go', 'tools/sub/run.py', 'calls')).toEqual(['assist@helper.py']);
     });
@@ -929,7 +929,7 @@ def test_all():
     return run(kLimit)
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('test_all', 'tools/an/pysim_test.py', 'calls')).toEqual(['run@tools/an/pysim.py']);
       expect(targets('pysim_test.py', 'tools/an/pysim_test.py', 'imports').sort()).toEqual([
@@ -949,7 +949,7 @@ def go():
     return load(1)
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('go', 'pkg/mod.py', 'calls')).toEqual(['load@utils.py']);
     });
@@ -965,7 +965,7 @@ def go():
     return safe_load(dump(1))
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('go', 'pkg/mod.py', 'calls')).toEqual([]);
       expect(targets('mod.py', 'pkg/mod.py', 'imports')).toEqual([]);
@@ -986,7 +986,7 @@ def make():
     return Client()
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('client.py', 'pkg/client.py', 'imports')).toEqual([]);
     });
@@ -1007,7 +1007,7 @@ def go():
     return load("a: 1")
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('go', 'pkg/mod.py', 'calls')).toEqual([]);
       expect(targets('mod.py', 'pkg/mod.py', 'imports')).toEqual([]);
@@ -1029,7 +1029,7 @@ def go():
     return escape("a")
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('go', importer, 'calls')).toEqual([]);
       expect(targets(importer.slice(importer.lastIndexOf('/') + 1), importer, 'imports')).toEqual([]);
@@ -1047,7 +1047,7 @@ def go():
     return assist(1)
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('go', 'pkg/run.py', 'calls')).toEqual(['assist@pkg/sub/helper.py']);
     });
@@ -1063,7 +1063,7 @@ def go():
     return helper.assist(1)
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('go', 'pkg/mod.py', 'calls')).toEqual([]);
       expect(targets('mod.py', 'pkg/mod.py', 'imports')).toEqual([]);
@@ -1081,7 +1081,7 @@ def go():
     return assist(1)
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(targets('go', 'pkg/sub/mod.py', 'calls')).toEqual([]);
     });
@@ -1089,7 +1089,7 @@ def go():
 
   describe('sync', () => {
     /** Every Python calls/imports edge, as a sorted list of readable triples. */
-    function pythonEdges(graph: CodeGraph): string[] {
+    function pythonEdges(graph: ProjectMap): string[] {
       const out: string[] = [];
       for (const n of graph.getNodesByKind('function').concat(graph.getNodesByKind('file'))) {
         if (!n.filePath.endsWith('.py')) continue;
@@ -1103,10 +1103,10 @@ def go():
     }
 
     async function freshEdges(): Promise<string[]> {
-      const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-pymod-fresh-'));
+      const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pymod-fresh-'));
       try {
-        fs.cpSync(tempDir, copy, { recursive: true, filter: (src) => !src.includes('.codegraph') });
-        const fresh = await CodeGraph.init(copy, { index: true });
+        fs.cpSync(tempDir, copy, { recursive: true, filter: (src) => !src.includes('.projectmap') });
+        const fresh = await ProjectMap.init(copy, { index: true });
         const edges = pythonEdges(fresh);
         fresh.destroy();
         return edges;
@@ -1126,7 +1126,7 @@ def use():
     h()
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // `a/b` is the top-level package, so `..helpers` climbs out of it.
       const before = pythonEdges(cg);
       expect(before).not.toContain('imports mod.py@a/b/mod.py -> file:helpers.py@a/helpers.py');
@@ -1149,7 +1149,7 @@ def test_go():
     nsp.tools.go()
 `,
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(pythonEdges(cg)).not.toContain('imports test_tools.py@tests/test_tools.py -> file:tools.py@lib/nsp/tools.py');
 
       write({ 'pyproject.toml': '[tool.setuptools.packages.find]\nwhere = ["lib"]\n' });
@@ -1161,7 +1161,7 @@ def test_go():
     });
 
     /** Spies on both re-open paths of the orchestrator. */
-    function spyReopen(graph: CodeGraph) {
+    function spyReopen(graph: ProjectMap) {
       const orchestrator = (graph as unknown as { orchestrator: object }).orchestrator;
       return {
         all: vi.spyOn(orchestrator as { resurrectResolutionEdgesForLanguage: () => number }, 'resurrectResolutionEdgesForLanguage'),
@@ -1185,7 +1185,7 @@ def main():
 
     it('re-resolves only what a new subpackage touches, and matches a fresh index', async () => {
       write(subpackageRepo);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const spy = spyReopen(cg);
 
       write({ 'pkg/fresh/__init__.py': '', 'pkg/fresh/mod.py': 'def go():\n    return 1\n' });
@@ -1206,7 +1206,7 @@ def main():
         'pkg/sub/x.py': 'def g():\n    return 2\n',
         'main.py': 'import pkg.sub.x\n\n\ndef main():\n    pkg.sub.x.g()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(pythonEdges(cg)).toContain('imports main.py@main.py -> file:x.py@pkg/sub/x.py');
 
       fs.rmSync(path.join(tempDir, 'pkg/sub/__init__.py'));
@@ -1225,7 +1225,7 @@ def main():
         'pkg/sub/g.py': 'def g():\n    return 2\n',
         'main.py': 'import pkg.sub\n\n\ndef main():\n    pkg.sub.f()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(pythonEdges(cg)).toContain('imports main.py@main.py -> file:sub.py@pkg/sub.py');
 
       write({ 'pkg/sub/__init__.py': '' });
@@ -1241,7 +1241,7 @@ def main():
         'pkg/__init__.py': 'def f():\n    return 0\n',
         'main.py': 'from pkg import f\n\n\ndef main():\n    f()\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const before = pythonEdges(cg);
 
       write({ 'pkg/f.py': 'X = 1\n' });
@@ -1259,7 +1259,7 @@ def main():
 
       async function editAndCompare(initial: Record<string, string>, edit: Record<string, string>, expected: string) {
         write(initial);
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         write(edit);
         await cg.sync();
         const fresh = await freshEdges();
@@ -1311,7 +1311,7 @@ def go():
 
       it('links it when the module is added, and unlinks it when removed', async () => {
         write({ 'tools/sub/run.py': importer, 'tools/other.py': 'def other():\n    return 0\n' });
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         expect(pythonEdges(cg).join('\n')).not.toContain('assist');
 
         write({ 'tools/helper.py': 'def assist(n):\n    return n\n' });
@@ -1329,7 +1329,7 @@ def go():
 
       it('follows an edit that gives the module the name, or takes it away', async () => {
         write({ 'tools/sub/run.py': importer, 'tools/helper.py': 'def other():\n    return 0\n' });
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         expect(pythonEdges(cg).join('\n')).not.toContain('assist');
 
         write({ 'tools/helper.py': 'def assist(n):\n    return n\n' });
@@ -1355,7 +1355,7 @@ def go():
           [otherFile]: '',
           [moduleFile]: 'def other():\n    return 0\n',
         });
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         expect(pythonEdges(cg).join('\n')).not.toContain('assist');
 
         write({ [moduleFile]: 'def assist(n):\n    return n\n' });
@@ -1377,7 +1377,7 @@ def go():
           'tools/sub/run.py': 'def go():\n    return 1\n',
           'other/run.py': 'from helper import assist\n\n\ndef go():\n    return assist(1)\n',
         });
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         const spy = spyReopen(cg);
 
         write({ 'tools/helper.py': 'def assist(n):\n    return n + 1\n' });
@@ -1392,7 +1392,7 @@ def go():
           'svc/helper.py': 'def assist(n):\n    return n\n',
           'svc/sub/run.py': 'from helper import assist\n\n\ndef go():\n    return assist(1)\n',
         });
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         expect(pythonEdges(cg)).toContain('calls go@svc/sub/run.py -> function:assist@svc/helper.py');
         const spy = spyReopen(cg);
 
@@ -1417,7 +1417,7 @@ def go():
           'pkg/run.py': importer,
           'pkg/helper.py': 'def other():\n    return 0\n',
         });
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         expect(pythonEdges(cg).join('\n')).not.toContain('assist');
 
         write({ 'pkg/helper.py': 'def assist(n):\n    return n\n' });
@@ -1435,7 +1435,7 @@ def go():
 
       it('links it when the module is added, and unlinks it when removed', async () => {
         write({ 'pkg/__init__.py': '', 'pkg/run.py': importer });
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         expect(pythonEdges(cg).join('\n')).not.toContain('assist');
 
         write({ 'pkg/helper.py': 'def assist(n):\n    return n\n' });
@@ -1462,7 +1462,7 @@ def go():
           'pkg/run.py': `${line}\n\n\ndef go():\n    return assist(1)\n`,
           [moduleFile]: 'def other():\n    return 0\n',
         });
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         expect(pythonEdges(cg).join('\n')).not.toContain('assist');
 
         write({ [moduleFile]: 'def assist(n):\n    return n\n' });
@@ -1489,7 +1489,7 @@ def go():
           'pkg/widget.ts': "import { assist } from 'helper';\nexport const go = assist;\n",
           'pkg/named.py': 'def helper():\n    return 0\n',
         });
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         const spy = spyReopen(cg);
 
         write({ 'pkg/helper.py': 'def assist(n):\n    return n\n\n\ndef more():\n    return 2\n' });
@@ -1504,7 +1504,7 @@ def go():
           'pkg/types.py': 'class Thing:\n    pass\n',
           'pkg/run.py': 'from types import ModuleType\nfrom .types import Thing\n\n\ndef go():\n    return Thing()\n',
         });
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         const spy = spyReopen(cg);
 
         write({ 'pkg/types.py': 'class Thing:\n    pass\n\n\nclass More:\n    pass\n' });
@@ -1516,7 +1516,7 @@ def go():
 
     it('re-opens nothing on a sync that changes nothing', async () => {
       write(subpackageRepo);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const spy = spyReopen(cg);
 
       await cg.sync();
@@ -1527,7 +1527,7 @@ def go():
 
     it('records a fingerprint for an index built before one existed, without re-resolving', async () => {
       write(subpackageRepo);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const queries = (cg as unknown as {
         queries: { getMetadata(k: string): string | null; db: { prepare(sql: string): { run(...a: unknown[]): unknown } } };
       }).queries;

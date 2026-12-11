@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 /**
  * The EventEmitter pass (`x.on('e', handler)` ↔ `y.emit('e')`) pairs an emit
@@ -43,7 +43,7 @@ async function emitterEdges(files: Files): Promise<EmitterEdge[]> {
     fs.mkdirSync(path.dirname(full), { recursive: true });
     fs.writeFileSync(full, text);
   }
-  const cg = await CodeGraph.init(root, { silent: true });
+  const cg = await ProjectMap.init(root, { silent: true });
   try {
     await cg.indexAll();
     const db = (cg as any).db.db;

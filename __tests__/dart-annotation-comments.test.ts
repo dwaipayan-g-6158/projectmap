@@ -31,12 +31,12 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 
 const SOURCE = `import 'package:meta/meta.dart';
 // After the import.
@@ -94,7 +94,7 @@ class Counter {
 }
 `;
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 describe('Dart annotations behind a comment still decorate the declaration', () => {
   let savedEnv: Record<string, string | undefined> = {};
@@ -119,11 +119,11 @@ describe('Dart annotations behind a comment still decorate the declaration', () 
 
   function extract(backend: 'kernel' | 'wasm', source: string): ExtractionResult {
     if (backend === 'wasm') {
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       return extractFromSource('lib/counter.dart', source, 'dart');
     }
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const result = tryKernelExtract('lib/counter.dart', source, 'dart');
     expect(result, 'kernel extraction').not.toBeNull();
     return result!;

@@ -14,10 +14,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 let tempDir: string;
-let cg: CodeGraph | null = null;
+let cg: ProjectMap | null = null;
 
 afterEach(() => {
   cg?.close();
@@ -30,9 +30,9 @@ const filler = (prefix: string): string =>
 
 /** qualified names of every `calls` target of the method/function `from`. */
 async function callees(file: string, source: string, from: string): Promise<string[]> {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-enclosing-'));
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-enclosing-'));
   fs.writeFileSync(path.join(tempDir, file), source);
-  cg = await CodeGraph.init(tempDir, { index: true });
+  cg = await ProjectMap.init(tempDir, { index: true });
   cg.resolveReferences();
   const caller = [...cg.getNodesByKind('method'), ...cg.getNodesByKind('function')].find(
     (n) => n.qualifiedName === from
@@ -139,12 +139,12 @@ ${filler('    //')}
 
 /** `qualifiedName@file` of every `calls` target of `from`, in a project of several files. */
 async function calleesIn(files: Record<string, string>, from: string): Promise<string[]> {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-enclosing-'));
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-enclosing-'));
   for (const [rel, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(tempDir, rel)), { recursive: true });
     fs.writeFileSync(path.join(tempDir, rel), text);
   }
-  cg = await CodeGraph.init(tempDir, { index: true });
+  cg = await ProjectMap.init(tempDir, { index: true });
   cg.resolveReferences();
   const caller = [...cg.getNodesByKind('method'), ...cg.getNodesByKind('function')].find((n) => n.qualifiedName === from);
   expect(caller).toBeDefined();

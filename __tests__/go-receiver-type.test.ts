@@ -18,22 +18,22 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
-async function indexProject(files: Record<string, string>): Promise<{ dir: string; cg: CodeGraph }> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-go-recv-'));
+async function indexProject(files: Record<string, string>): Promise<{ dir: string; cg: ProjectMap }> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-go-recv-'));
   fs.writeFileSync(path.join(dir, 'go.mod'), 'module example.com/app\n\ngo 1.22\n');
   for (const [file, source] of Object.entries(files)) {
     fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), source);
   }
-  const cg = CodeGraph.initSync(dir);
+  const cg = ProjectMap.initSync(dir);
   await cg.indexAll();
   return { dir, cg };
 }
 
 /** `file::Qualified::name` of every method `caller` (a function name) calls. */
-async function methodCallees(cg: CodeGraph, caller: string): Promise<string[]> {
+async function methodCallees(cg: ProjectMap, caller: string): Promise<string[]> {
   const node = (await cg.searchNodes(caller, { limit: 20 })).find(
     (r) => r.node.name === caller && r.node.kind === 'function',
   );
@@ -46,7 +46,7 @@ async function methodCallees(cg: CodeGraph, caller: string): Promise<string[]> {
 
 describe('Go receiver typing', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     ({ dir, cg } = await indexProject({
@@ -258,7 +258,7 @@ func (s *Store) Put(k string) {}
 
 describe('Go receiver typing through conversions and aliases', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     ({ dir, cg } = await indexProject({
@@ -339,7 +339,7 @@ func (d *Decoy) Usernames() {}
 
 describe('Go receiver typing through what a call hands back', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     ({ dir, cg } = await indexProject({

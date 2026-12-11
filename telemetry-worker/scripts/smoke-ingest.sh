@@ -13,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 PORT="${INGEST_PORT:-8787}"
 BASE="http://127.0.0.1:$PORT"
-DB=codegraph-telemetry
+DB=projectmap-telemetry
 
 pass=0; fail=0
 ok()   { pass=$((pass + 1)); printf '  ok   %s\n' "$1"; }
@@ -60,7 +60,7 @@ echo
 echo "request contract"
 
 INFO=$(curl -s "$BASE/")
-case "$INFO" in *"codegraph anonymous-telemetry ingest"*) ok "GET / serves the info text";;
+case "$INFO" in *"projectmap anonymous-telemetry ingest"*) ok "GET / serves the info text";;
   *) bad "GET / serves the info text" "info text" "$INFO";; esac
 case "$INFO" in *"never forwarded to any third-party analytics"*) ok "info text states the storage guarantee";;
   *) bad "info text states the storage guarantee" "the no-third-party sentence" "missing";; esac
@@ -98,7 +98,7 @@ BACK_DAY=$(day_ago 9)
 is "valid batch → 204" 204 "$(post "$(node -e '
 const [m, day] = process.argv.slice(1);
 process.stdout.write(JSON.stringify({
-  machine_id: m, codegraph_version: "1.5.0", os: "darwin", arch: "arm64",
+  machine_id: m, projectmap_version: "1.5.0", os: "darwin", arch: "arm64",
   node_major: 22, ci: false, schema_version: 1, secret_field: "must not be stored",
   events: [
     { event: "install", ts: `${day}T10:00:00Z`,
@@ -107,7 +107,7 @@ process.stdout.write(JSON.stringify({
       props: { languages: ["typescript"], file_count_bucket: "100-1k",
                duration_bucket: "bogus-bucket", repo_path: "/Users/someone/secret" } },
     { event: "usage_rollup",
-      props: { kind: "mcp_tool", name: "codegraph_explore", count: 12, client_name: "Claude Code" } },
+      props: { kind: "mcp_tool", name: "projectmap_explore", count: 12, client_name: "Claude Code" } },
     { event: "not_an_event", props: { count: 1 } },
   ],
 }));' "$M_OK" "$RECENT_DAY")")"
@@ -128,7 +128,7 @@ process.stdout.write(JSON.stringify({ machine_id: m, os: "linux", events: [
 USAGE_A=$(node -e '
 const [m] = process.argv.slice(1);
 const explore = (errors) => ({ event: "usage_rollup",
-  props: { kind: "mcp_tool", name: "codegraph_explore", count: 1, error_count: errors, client_name: "Claude Code" } });
+  props: { kind: "mcp_tool", name: "projectmap_explore", count: 1, error_count: errors, client_name: "Claude Code" } });
 process.stdout.write(JSON.stringify({ machine_id: m, os: "darwin", events: [
   explore(0), explore(1), explore(0),
   { event: "usage_rollup", props: { kind: "cli_command", name: "index", count: 2, error_count: 0 } },
@@ -136,7 +136,7 @@ process.stdout.write(JSON.stringify({ machine_id: m, os: "darwin", events: [
 USAGE_B=$(node -e '
 const [m] = process.argv.slice(1);
 process.stdout.write(JSON.stringify({ machine_id: m, os: "darwin", events: [
-  { event: "usage_rollup", props: { kind: "mcp_tool", name: "codegraph_explore", count: 1, error_count: 0, client_name: "Claude Code" } },
+  { event: "usage_rollup", props: { kind: "mcp_tool", name: "projectmap_explore", count: 1, error_count: 0, client_name: "Claude Code" } },
 ]}));' "$M_USE")
 is "usage batch → 204" 204 "$(post "$USAGE_A")"
 is "the same counter again → 204" 204 "$(post "$USAGE_B")"
@@ -175,14 +175,14 @@ echo "stored rows"
 
 is "lifecycle events land in events (usage and the unknown event do not)" 2 \
    "$(q "select count(*) from events where machine_id='$M_OK'")"
-is "the usage counter lands in usage_daily" "codegraph_explore|mcp_tool|12|0|Claude Code" \
+is "the usage counter lands in usage_daily" "projectmap_explore|mcp_tool|12|0|Claude Code" \
    "$(q "select name||'|'||kind||'|'||count||'|'||error_count||'|'||client_name from usage_daily where machine_id='$M_OK'")"
 is "…carrying the batch's envelope" "1.5.0|darwin|arm64|22" \
-   "$(q "select codegraph_version||'|'||os||'|'||arch||'|'||node_major from usage_daily where machine_id='$M_OK'")"
+   "$(q "select projectmap_version||'|'||os||'|'||arch||'|'||node_major from usage_daily where machine_id='$M_OK'")"
 is "all-dropped batch stored nothing" 0 "$(q "select count(*) from events where machine_id='$M_DROP'")"
 is "…and no machine_days row for it" 0 "$(q "select count(*) from machine_days where machine_id='$M_DROP'")"
 is "envelope columns land in their own columns" "darwin|arm64|22|0|1.5.0" \
-   "$(q "select os||'|'||arch||'|'||node_major||'|'||ci||'|'||codegraph_version from events where machine_id='$M_OK' limit 1")"
+   "$(q "select os||'|'||arch||'|'||node_major||'|'||ci||'|'||projectmap_version from events where machine_id='$M_OK' limit 1")"
 is "day derived from the client ts" "$RECENT_DAY" \
    "$(q "select day from events where machine_id='$M_OK' and event='install'")"
 is "day falls back to received_at when ts is absent" "$TODAY" \
@@ -228,7 +228,7 @@ echo "usage counters add up instead of piling up"
 is "no usage row ever lands in events" 0 "$(q "select count(*) from events where event='usage_rollup' and machine_id='$M_USE'")"
 is "one row per tool, however many uploads" 2 "$(q "select count(*) from usage_daily where machine_id='$M_USE'")"
 is "repeats within a batch and across batches are summed" "4/1" \
-   "$(q "select count||'/'||error_count from usage_daily where machine_id='$M_USE' and name='codegraph_explore'")"
+   "$(q "select count||'/'||error_count from usage_daily where machine_id='$M_USE' and name='projectmap_explore'")"
 is "…and a different tool keeps its own count" "2/0" \
    "$(q "select count||'/'||error_count from usage_daily where machine_id='$M_USE' and name='index'")"
 is "an absent client name is stored as empty, not NULL (it is part of the key)" "" \

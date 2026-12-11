@@ -2,7 +2,7 @@
  * OpenAI Codex CLI target.
  *
  *   - MCP server entry to `config.toml` as the dotted-key table
- *     `[mcp_servers.codegraph]`. TOML — not JSON — handled by the
+ *     `[mcp_servers.projectmap]`. TOML — not JSON — handled by the
  *     narrow serializer in `./toml.ts`.
  *   - Instructions to `AGENTS.md`.
  *   - The front-load prompt hook to `hooks.json`, when asked for (#3335).
@@ -23,7 +23,7 @@
  * accurate. The project layer strips a denylist of settings that
  * repo contents shouldn't get to choose (base URLs, model providers,
  * `notify`, profiles, otel — `loader/mod.rs`), and `mcp_servers` is
- * NOT on it, so a project-scoped `[mcp_servers.codegraph]` is honored.
+ * NOT on it, so a project-scoped `[mcp_servers.projectmap]` is honored.
  *
  * Caveat surfaced as an install note: project layers are "loaded but
  * disabled when untrusted," so a local install only takes effect in a
@@ -53,7 +53,7 @@ import {
 } from './shared';
 import { buildTomlTable, deleteTomlTable, tomlDefinesTable, writeTomlTable } from './toml';
 
-const TOML_HEADER = 'mcp_servers.codegraph';
+const TOML_HEADER = 'mcp_servers.projectmap';
 
 function configDir(loc: Location): string {
   if (loc !== 'global') return path.join(process.cwd(), '.codex');
@@ -125,11 +125,11 @@ class CodexTarget implements AgentTarget {
     const files: WriteResult['files'] = [];
     const notes: string[] = [];
 
-    const mcp = writeTomlTable(tomlConfigPath(loc), TOML_HEADER, buildCodegraphBlock());
+    const mcp = writeTomlTable(tomlConfigPath(loc), TOML_HEADER, buildProjectmapBlock());
     files.push(mcp.file);
     if (mcp.note) notes.push(mcp.note);
 
-    // AGENTS.md gets the short marker-fenced CodeGraph block (#704):
+    // AGENTS.md gets the short marker-fenced ProjectMap block (#704):
     // subagents and non-MCP harnesses read AGENTS.md but never the MCP
     // initialize instructions. Upsert self-heals a stale pre-#529 block.
     files.push(upsertInstructionsEntry(instructionsPath(loc)));
@@ -167,10 +167,10 @@ class CodexTarget implements AgentTarget {
   }
 
   printConfig(loc: Location): string {
-    const block = buildCodegraphBlock();
+    const block = buildProjectmapBlock();
     const hook = JSON.stringify({ hooks: { UserPromptSubmit: [{ hooks: [PROMPT_HOOK_ENTRY] }] } }, null, 2);
     return `# Add to ${tomlConfigPath(loc)}\n\n${block}\n`
-      + `\n# Optional: CodeGraph context on structural prompts. Add to ${hooksJsonPath(loc)},\n`
+      + `\n# Optional: ProjectMap context on structural prompts. Add to ${hooksJsonPath(loc)},\n`
       + `# then review the hook in Codex with /hooks.\n\n${hook}\n`;
   }
 
@@ -184,11 +184,11 @@ class CodexTarget implements AgentTarget {
  * layer's `hooks.json` (#3335). Codex pipes `{prompt, cwd, …}` to the command
  * and adds what it prints to the model's context, as Claude Code does
  * (`codex-rs/hooks/src/events/user_prompt_submit.rs` in openai/codex), so the
- * command is the same `codegraph prompt-hook`.
+ * command is the same `projectmap prompt-hook`.
  *
  *   - `commandWindows`: Codex runs a hook through a shell, `%COMSPEC% /C`
  *     unless another is configured. cmd.exe and PowerShell find
- *     `codegraph.cmd` for a bare `codegraph`; Git Bash applies no PATHEXT and
+ *     `projectmap.cmd` for a bare `projectmap`; Git Bash applies no PATHEXT and
  *     does not (#1466), so Windows gets the extension. Both spellings in one
  *     entry keep a `hooks.json` that is shared across systems one file.
  *   - `timeout`: seconds. Codex waits 600 by default and the prompt waits
@@ -209,10 +209,10 @@ class CodexTarget implements AgentTarget {
  */
 const PROMPT_HOOK_ENTRY = {
   type: 'command',
-  command: 'codegraph prompt-hook',
-  commandWindows: 'codegraph.cmd prompt-hook',
+  command: 'projectmap prompt-hook',
+  commandWindows: 'projectmap.cmd prompt-hook',
   timeout: 60,
-  statusMessage: 'Checking CodeGraph',
+  statusMessage: 'Checking ProjectMap',
   additionalContextLimit: 10_000,
 };
 
@@ -222,7 +222,7 @@ function isPlainObject(value: unknown): value is Record<string, any> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** A hook handler that runs `codegraph prompt-hook`, on either system's command. */
+/** A hook handler that runs `projectmap prompt-hook`, on either system's command. */
 function isPromptHookHandler(handler: unknown): boolean {
   return isPlainObject(handler)
     && (isPromptHookCommand(handler.command) || isPromptHookCommand(handler.commandWindows));
@@ -314,7 +314,7 @@ export function writePromptHookEntry(loc: Location): { file?: WriteResult['files
   const json = readHooksFile(file);
   if (json === null) {
     return {
-      note: `The prompt hook was not added: ${file} is not a hooks file CodeGraph can read, so it was left as it is.`,
+      note: `The prompt hook was not added: ${file} is not a hooks file ProjectMap can read, so it was left as it is.`,
     };
   }
   const groups: unknown[] = json.hooks?.UserPromptSubmit ?? [];
@@ -325,15 +325,15 @@ export function writePromptHookEntry(loc: Location): { file?: WriteResult['files
   writeJsonFile(file, json);
   return {
     file: { path: file, action: exists ? 'updated' : 'created' },
-    note: 'Codex runs a new hook only once you have reviewed it. Open Codex, type /hooks and trust the CodeGraph prompt hook; until then Codex skips it.',
+    note: 'Codex runs a new hook only once you have reviewed it. Open Codex, type /hooks and trust the ProjectMap prompt hook; until then Codex skips it.',
   };
 }
 
 /**
  * Take the front-load prompt hook out of this layer's `hooks.json`: every
- * handler that runs `codegraph prompt-hook`, and nothing else. A group, the
+ * handler that runs `projectmap prompt-hook`, and nothing else. A group, the
  * event and the file go only when removing ours left them empty, and a file
- * with no CodeGraph hook in it is not rewritten at all.
+ * with no ProjectMap hook in it is not rewritten at all.
  */
 export function removePromptHookEntry(loc: Location): WriteResult['files'][number] {
   const file = hooksJsonPath(loc);
@@ -367,7 +367,7 @@ export function removePromptHookEntry(loc: Location): WriteResult['files'][numbe
   return { path: file, action: 'removed' };
 }
 
-function buildCodegraphBlock(): string {
+function buildProjectmapBlock(): string {
   const mcp = getMcpServerConfig();
   return buildTomlTable(TOML_HEADER, {
     command: mcp.command,

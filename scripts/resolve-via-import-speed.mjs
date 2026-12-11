@@ -7,7 +7,7 @@
 //     alternating off and on; the medians, and the route's counts of the last
 //     `on` round (host helper calls among them);
 //   node scripts/resolve-via-import-speed.mjs [--rounds 3] index <project>
-//     a whole index (`codegraph init`, one resolution thread) of a fresh copy,
+//     a whole index (`projectmap init`, one resolution thread) of a fresh copy,
 //     route off against on, alternating; the medians.
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -16,16 +16,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-const SKIP = new Set(['.codegraph', 'node_modules', '.git']);
+const SKIP = new Set(['.projectmap', 'node_modules', '.git']);
 const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 
 async function calls(root, rounds) {
-  const { CodeGraph } = require('../dist/index.js');
+  const { ProjectMap } = require('../dist/index.js');
   const ir = require('../dist/resolution/import-resolver.js');
   const { withRouteMode, kernelRouteCounts, kernelHelperCounts, resetKernelRouteCounts } = require('../dist/resolution/kernel-route.js');
-  process.env.CODEGRAPH_KERNEL_RESOLVE = '0';
-  process.env.CODEGRAPH_NO_PARALLEL_RESOLVE = '1';
-  process.env.CODEGRAPH_NO_DAEMON = '1';
+  process.env.PROJECTMAP_KERNEL_RESOLVE = '0';
+  process.env.PROJECTMAP_NO_PARALLEL_RESOLVE = '1';
+  process.env.PROJECTMAP_NO_DAEMON = '1';
   const work = mkdtempSync(path.join(tmpdir(), 'cg-via-speed-'));
   const copy = path.join(work, path.basename(root));
   cpSync(root, copy, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) });
@@ -37,7 +37,7 @@ async function calls(root, rounds) {
   };
   let cg;
   try {
-    cg = await CodeGraph.init(copy, { index: true });
+    cg = await ProjectMap.init(copy, { index: true });
   } finally {
     ir.resolveViaImport = original;
   }
@@ -45,8 +45,8 @@ async function calls(root, rounds) {
     const resolver = cg.resolver;
     const ctx = resolver.context;
     const time = (mode) => {
-      if (mode === 'off') process.env.CODEGRAPH_KERNEL_RESOLVE = '0';
-      else delete process.env.CODEGRAPH_KERNEL_RESOLVE;
+      if (mode === 'off') process.env.PROJECTMAP_KERNEL_RESOLVE = '0';
+      else delete process.env.PROJECTMAP_KERNEL_RESOLVE;
       resolver.clearCaches();
       resetKernelRouteCounts();
       let found = 0;
@@ -75,14 +75,14 @@ async function calls(root, rounds) {
 }
 
 function index(root, rounds) {
-  const cli = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'dist', 'bin', 'codegraph.js');
+  const cli = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'dist', 'bin', 'projectmap.js');
   const once = (mode) => {
     const work = mkdtempSync(path.join(tmpdir(), 'cg-via-index-'));
     const copy = path.join(work, path.basename(root));
     cpSync(root, copy, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) });
-    const env = { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_UPDATE_CHECK: '1', CODEGRAPH_NO_PARALLEL_RESOLVE: '1' };
-    if (mode === 'off') env.CODEGRAPH_KERNEL_RESOLVE = '0';
-    else delete env.CODEGRAPH_KERNEL_RESOLVE;
+    const env = { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_UPDATE_CHECK: '1', PROJECTMAP_NO_PARALLEL_RESOLVE: '1' };
+    if (mode === 'off') env.PROJECTMAP_KERNEL_RESOLVE = '0';
+    else delete env.PROJECTMAP_KERNEL_RESOLVE;
     const t0 = performance.now();
     const r = spawnSync(process.execPath, [cli, 'init', '-y', copy], { cwd: copy, env, encoding: 'utf8', maxBuffer: 1 << 28 });
     const ms = performance.now() - t0;

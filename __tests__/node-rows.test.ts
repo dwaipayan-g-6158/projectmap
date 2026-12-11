@@ -28,7 +28,7 @@ describe('node rows', () => {
   let db: DatabaseConnection;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-node-rows-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-node-rows-'));
     db = DatabaseConnection.initialize(path.join(dir, 'test.db'));
   });
 

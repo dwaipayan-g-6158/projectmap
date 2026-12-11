@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { matchByExactName } from '../src/resolution/name-matcher';
 import type { ResolutionContext, UnresolvedRef } from '../src/resolution/types';
 import type { Node } from '../src/types';
@@ -65,7 +65,7 @@ describe('exact-name binding checks', () => {
 
 describe('exact-name bindings through indexing and sync', () => {
   let root: string | undefined;
-  let graph: CodeGraph | undefined;
+  let graph: ProjectMap | undefined;
   afterEach(() => {
     graph?.close();
     if (root) fs.rmSync(root, { recursive: true, force: true });
@@ -77,7 +77,7 @@ describe('exact-name bindings through indexing and sync', () => {
     write('barrel.ts', "export { original as exposed } from './definition';");
     write('caller.ts', "import { exposed as alias } from './barrel';\nexport function caller() { return alias(); }");
     write('nested.ts', 'export function outer() {\n function hidden() { return 1; }\n return hidden();\n}\nexport function outside() { return hidden(); }');
-    graph = await CodeGraph.init(root);
+    graph = await ProjectMap.init(root);
     await graph.indexAll();
     const targets = (name: string) => {
       const caller = graph!.getNodesByName(name).find(n => n.kind === 'function')!;

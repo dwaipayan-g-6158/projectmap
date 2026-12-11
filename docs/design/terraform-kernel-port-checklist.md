@@ -5,7 +5,7 @@ every TS-side branch a `.tf` / `.tfvars` / `.tofu` file exercises, with
 file:line anchors as of **`1dd70eb2`** (the port's base). Every grammar claim
 was probed against the production wasm (`src/extraction/wasm/tree-sitter-terraform.wasm`)
 and every extraction claim against the real `dist/` extractor with
-`CODEGRAPH_KERNEL=0` (probe kit `D:\cgwork\rkport\terraform\probe\`, see
+`PROJECTMAP_KERNEL=0` (probe kit `D:\cgwork\rkport\terraform\probe\`, see
 §Probe artifacts) — not derived from code reading alone. Read WITH
 `docs/design/rust-kernel-migration-plan.md` (§0a recipe, §4 tracker row
 "terraform", §5 gates) and the format precedent `r-kernel-port-checklist.md`
@@ -58,7 +58,7 @@ Routing: `EXTENSION_MAP` maps `.tf`, `.tfvars`, `.tofu` → `terraform`
   regeneration at ABI 14 (the npm tarball still ships the checked-in ABI-15
   `src/`). The kernel-grammar-parity test compares ABI ids, so vendoring the
   checked-in file would fail it.
-- **What is vendored** (`codegraph-kernel/grammars/terraform/`, compiled in
+- **What is vendored** (`projectmap-kernel/grammars/terraform/`, compiled in
   `build.rs`, recorded there too):
   - `parser.c` `6382ff71a14a444556ba1384a79c9d44bb5b7cb3e9194e9479dd1ed41d215c51`
     — the tag's `dialects/terraform/grammar.js` regenerated with
@@ -103,7 +103,7 @@ Routing: `EXTENSION_MAP` maps `.tf`, `.tfvars`, `.tofu` → `terraform`
    file is forced onto the decoded path. Its resolution reads the refs' names
    and re-reads source (tracker #1174 — node metadata does not persist); the
    walker's output feeds it the same strings.
-3. **One walker module** `codegraph-kernel/src/terraform.rs`, registered in
+3. **One walker module** `projectmap-kernel/src/terraform.rs`, registered in
    `lib.rs` (mod + `extract_file` arm) and `langs.rs` (`LANGUAGES` 20 → 21,
    `grammar_for`). Per-file `has_error()` → `defer:` like every walker;
    `stack_guard!()` first in `visit`, `hook`, `emit_locals`,
@@ -347,14 +347,14 @@ the final tree. Logs in the kit (`D:\cgwork\rkport\terraform\`).
 
   The three deferrals are exactly the three files the wasm parser flags
   `hasError` (§Error incidence) — the reference's own parse-error rate.
-- **Full-index dumps** (`codegraph init -y` per arm, private HOME,
-  `CODEGRAPH_DIR=.codegraph-<arm>`, no-telemetry env; every init and dump
+- **Full-index dumps** (`projectmap init -y` per arm, private HOME,
+  `PROJECTMAP_DIR=.projectmap-<arm>`, no-telemetry env; every init and dump
   exit 0): byte-identical on vpc (9,199 lines), gke (29,395), cloudposse
   (71,530) and the opentofu terraform copy (10,722).
 - **Against the real base** (`compare-graphs.mjs` with
   `D:\cgwork\rkport\orch\main-arm\dist`): vpc, gke, the opentofu copy,
   `__tests__/fixtures` and cloudposse all "same", with the kernel and with
-  `CODEGRAPH_KERNEL=0`.
+  `PROJECTMAP_KERNEL=0`.
 - **Large files** (`other-languages.mjs`, three interleaved rounds, median
   seconds, kernel / reference; after the verification-round-1 walker fix):
 

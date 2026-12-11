@@ -5,13 +5,13 @@
  * Elysia({ prefix: '/v1' }).get('/healthcheck', …).group('/users', (g) =>
  * g.get('/:id', getUser))` — and composes instances with `.use(plugin)`. No
  * resolver read any of it, so an Elysia backend had no route nodes at all and
- * `codegraph_explore` could not follow a request from its route to its handler.
+ * `projectmap_explore` could not follow a request from its route to its handler.
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ToolHandler } from '../src/mcp/tools';
 import { elysiaResolver } from '../src/resolution/frameworks/elysia';
 import { expressResolver } from '../src/resolution/frameworks/express';
@@ -288,7 +288,7 @@ export const app = new Elysia({ prefix: '/v1' })
       'src/lazy.ts': "import { Elysia } from 'elysia'\nexport default new Elysia({ prefix: '/lazy' }).get('/x', () => 1)\n",
       'src/client.ts': 'export async function loadUser(id: string) {\n  return fetch(`/v1/api/users/${id}`)\n}\n',
     });
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     try {
       const routes = cg.getNodesByKind('route');
       expect(routes.map((n) => n.name).sort()).toEqual([
@@ -308,11 +308,11 @@ export const app = new Elysia({ prefix: '/v1' })
       expect(out('POST /v1/api/users')).toContain('references:createUser');
 
       // A client's literal fetch reaches the route, and through it the service:
-      // codegraph_explore's Flow crosses the route end to end.
+      // projectmap_explore's Flow crosses the route end to end.
       const loadUser = cg.getNodesByKind('function').find((n) => n.name === 'loadUser')!;
       const hop = cg.getOutgoingEdges(loadUser.id).find((e) => e.target === route('GET /v1/api/users/:id').id);
       expect((hop?.metadata as { synthesizedBy?: string } | undefined)?.synthesizedBy).toBe('http-client');
-      const explored = await new ToolHandler(cg).execute('codegraph_explore', { query: 'loadUser findById load' });
+      const explored = await new ToolHandler(cg).execute('projectmap_explore', { query: 'loadUser findById load' });
       const text = explored.content?.[0]?.text ?? '';
       const flow = text.slice(text.indexOf('**Flow (call path among the symbols you queried)**'));
       expect(flow).toMatch(/^\*\*Flow[^\n]*\n\n1\. loadUser [^\n]*\n[^\n]*HTTP GET[^\n]*\n2\. GET \/v1\/api\/users\/:id [^\n]*\n\s+↓ calls\n3\. findById [^\n]*\n\s+↓ calls\n4\. load /);
@@ -332,7 +332,7 @@ import { adminRoutes } from './admin'
 new Elysia().group('/admin', adminRoutes).group('/v2', (app) => app.use([cors(), users]))
 `,
     });
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     try {
       expect(cg.getNodesByKind('route').map((n) => n.name).sort()).toEqual(['DELETE /admin/cache', 'GET /v2/users/:id', 'POST /v2/users']);
     } finally {
@@ -349,7 +349,7 @@ import { users } from './users'
 new Elysia().group('/a', (app) => app.use(users)).group('/b', (app) => app.use(users))
 `,
     });
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     try {
       expect(cg.getNodesByKind('route').map((n) => n.name).sort()).toEqual(['GET /users/:id', 'POST /users']);
     } finally {
@@ -371,7 +371,7 @@ const route = await import('../src/users')
 const app = new Elysia().use(route.default)
 `,
     });
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     try {
       expect(cg.getNodesByKind('route').map((n) => n.name).sort()).toEqual(['GET /api/users/:id', 'POST /api/users']);
     } finally {
@@ -384,7 +384,7 @@ const app = new Elysia().use(route.default)
     const mounted = (prefix: string) =>
       `import { Elysia } from 'elysia'\nimport { users } from './users'\nnew Elysia().group('${prefix}', (app) => app.use(users))\n`;
     const dir = project({ 'src/service.ts': SERVICE, 'src/users.ts': USERS, [index]: mounted('/api') });
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     try {
       const routeNames = () => cg.getNodesByKind('route').map((n) => n.name).sort();
       expect(routeNames()).toEqual(['GET /api/users/:id', 'POST /api/users']);

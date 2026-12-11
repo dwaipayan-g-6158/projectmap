@@ -95,10 +95,10 @@ RANGE="from=$DAY&to=$DAY"
 #   machine  os      arch   node  version  ci     events
 #   m1       darwin  arm64  22    1.5.0    false  install(local/fresh, [claude,cursor])
 #                                                 index([typescript,python], 100-1k, 10-60s)
-#                                                 usage_rollup(codegraph_explore x12, Claude Code)
+#                                                 usage_rollup(projectmap_explore x12, Claude Code)
 #   m2       linux   x64    20    1.5.0    false  install(global/upgrade, [codex])
 #                                                 index([typescript], 1k-10k, 1-5m)
-#                                                 usage_rollup(codegraph_explore x8, Codex CLI)
+#                                                 usage_rollup(projectmap_explore x8, Codex CLI)
 #   m3       linux   arm64  22    1.4.1    TRUE   index([go], <100, <10s)
 #                                                 uninstall([claude])
 #
@@ -123,7 +123,7 @@ batch() { # batch <machine> <os> <arch> <node> <version> <ci> <events-json>
   node -e '
     const [m, os, arch, node_major, v, ci, events, day] = process.argv.slice(1);
     process.stdout.write(JSON.stringify({
-      machine_id: m, codegraph_version: v, os, arch,
+      machine_id: m, projectmap_version: v, os, arch,
       node_major: Number(node_major), ci: ci === "true", schema_version: 1,
       events: JSON.parse(events).map((e) => ({ ...e, ts: `${day}T12:00:00Z` })),
     }));
@@ -134,7 +134,7 @@ batch() { # batch <machine> <os> <arch> <node> <version> <ci> <events-json>
 echo "cutover chain: client → ingest worker → D1 → rollup → dashboard"
 echo
 echo "migrating the shared local D1 state"
-( cd "$WORKER_DIR" && npx wrangler d1 migrations apply codegraph-telemetry \
+( cd "$WORKER_DIR" && npx wrangler d1 migrations apply projectmap-telemetry \
     --local --persist-to "$STATE" ) >/tmp/cg-cutover-migrate.log 2>&1 ||
   { echo "migration failed:"; cat /tmp/cg-cutover-migrate.log; exit 1; }
 
@@ -146,12 +146,12 @@ echo "ingest accepts the batch"
 is "m1 batch → 204" 204 "$(post_batch "$(batch "$M1" darwin arm64 22 1.5.0 false '[
   {"event":"install","props":{"scope":"local","kind":"fresh","targets":["claude","cursor"]}},
   {"event":"index","props":{"languages":["typescript","python"],"file_count_bucket":"100-1k","duration_bucket":"10-60s"}},
-  {"event":"usage_rollup","props":{"kind":"mcp_tool","name":"codegraph_explore","count":12,"client_name":"Claude Code"}}
+  {"event":"usage_rollup","props":{"kind":"mcp_tool","name":"projectmap_explore","count":12,"client_name":"Claude Code"}}
 ]')")"
 is "m2 batch → 204" 204 "$(post_batch "$(batch "$M2" linux x64 20 1.5.0 false '[
   {"event":"install","props":{"scope":"global","kind":"upgrade","targets":["codex"]}},
   {"event":"index","props":{"languages":["typescript"],"file_count_bucket":"1k-10k","duration_bucket":"1-5m"}},
-  {"event":"usage_rollup","props":{"kind":"mcp_tool","name":"codegraph_explore","count":8,"client_name":"Codex CLI"}}
+  {"event":"usage_rollup","props":{"kind":"mcp_tool","name":"projectmap_explore","count":8,"client_name":"Codex CLI"}}
 ]')")"
 is "m3 (ci) batch → 204" 204 "$(post_batch "$(batch "$M3" linux arm64 22 1.4.1 true '[
   {"event":"index","props":{"languages":["go"],"file_count_bucket":"<100","duration_bucket":"<10s"}},
@@ -203,14 +203,14 @@ bd() { # bd <desc> <query> <expected-labels-json> <expected-data-json>
 }
 bd "os"                "dim=os"                '["linux","darwin"]'          '[2,1]'
 bd "arch"              "dim=arch"              '["arm64","x64"]'             '[2,1]'
-bd "version"           "dim=codegraph_version" '["1.5.0","1.4.1"]'           '[2,1]'
+bd "version"           "dim=projectmap_version" '["1.5.0","1.4.1"]'           '[2,1]'
 bd "node major"        "dim=node_major"        '["22","20"]'                 '[2,1]'
 bd "language"          "dim=language"          '["typescript","go","python"]' '[2,1,1]'
 bd "files in project"  "dim=file_count_bucket" '["<100","100-1k","1k-10k","10k+"]' '[1,1,1,0]'
 bd "run length"        "dim=duration_bucket"   '["<10s","10-60s","1-5m","5m+"]'    '[1,1,1,0]'
 bd "install scope"     "dim=scope"             '["global","local"]'          '[1,1]'
 bd "install kind"      "dim=kind"              '["fresh","upgrade"]'         '[1,1]'
-bd "tool name"         "dim=name"              '["codegraph_explore"]'       '[20]'
+bd "tool name"         "dim=name"              '["projectmap_explore"]'       '[20]'
 bd "agent"             "dim=client_name"       '["Claude Code","Codex CLI"]' '[12,8]'
 
 # The trap: `target` defaults to event=install, so the uninstall's own claude target

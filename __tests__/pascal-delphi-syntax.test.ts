@@ -14,7 +14,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { getParser, initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { preParsePascal } from '../src/extraction/languages/pascal-preparse';
@@ -503,7 +503,7 @@ procedure Emit(N: Integer); begin end;
 end.
 `);
       fs.writeFileSync(path.join(dir, 'Headers.pas'), HEADERS.replace('implementation\n', 'implementation\n\nuses Lib;\n'));
-      const cg = await CodeGraph.init(dir, { index: true });
+      const cg = await ProjectMap.init(dir, { index: true });
       try {
         const callers = (name: string) => {
           const target = cg.getNodesByKind('function').find((n) => n.qualifiedName === name && n.filePath === 'Lib.pas');

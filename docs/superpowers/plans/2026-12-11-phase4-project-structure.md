@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A broad question about how the project is laid out ("how is this project structured", "architecture overview") gets a short **Project structure** section at the top of `codegraph_explore`'s answer. The section covers directories and their roles, which directories depend on which, entry points, and circular imports.
+**Goal:** A broad question about how the project is laid out ("how is this project structured", "architecture overview") gets a short **Project structure** section at the top of `projectmap_explore`'s answer. The section covers directories and their roles, which directories depend on which, entry points, and circular imports.
 
 **Architecture:** The derivations behind the viewer's Map and Entry points move from `src/ui-server/api/` into `src/graph/`, as pure functions that take plain arguments. The viewer endpoints become thin wrappers, and their payloads stay byte-identical. A new `src/mcp/explore-structure.ts` decides whether a query is a structure query and renders the section. A wrapper in `tools.ts`, beside `exploreWithDocs`, puts the section first and holds the code answer to the budget minus the section's length.
 
@@ -19,7 +19,7 @@
 - No schema change and no `EXTRACTION_VERSION` bump. The gate's GRAPH check must not move.
 - Every disk read goes through `validatePathWithinRoot` (#527).
 - `tools.ts` is CRLF; edit with CRLF anchors.
-- Off switch: `CODEGRAPH_EXPLORE_STRUCTURE=0` gives output identical to master.
+- Off switch: `PROJECTMAP_EXPLORE_STRUCTURE=0` gives output identical to master.
 - The full `npm test` runs after every task that touches explore. `npm run gate` runs before finishing.
 
 ## Rulings made while planning
@@ -62,7 +62,7 @@
 **Interfaces:**
 - Produces, in `project-map.ts`:
   - moved unchanged: `MAP_EDGE_KINDS`, `UNCERTAIN_BELOW` (=0.6), `rootFilesId`, `normalizeRoot`, `passThroughDirs`, `moduleIdFor`, `pickDefaultRoot`, `pickDefaultDepth`, `pickDefaultView`;
-  - `computeProjectMap(cg: CodeGraph, opts: { root: string | null; depth: number | null; stats: { edgeCount: number; fileCount: number }; detail: boolean }): DirectoryMap`. Its fields: `root`, `depth`, `modules: ProjectModule[]`, `links: ProjectLink[]`, `cycles` and `uncertainEdges`. When `detail` is false it skips `countDependents` and the top pairs.
+  - `computeProjectMap(cg: ProjectMap, opts: { root: string | null; depth: number | null; stats: { edgeCount: number; fileCount: number }; detail: boolean }): DirectoryMap`. Its fields: `root`, `depth`, `modules: ProjectModule[]`, `links: ProjectLink[]`, `cycles` and `uncertainEdges`. When `detail` is false it skips `countDependents` and the top pairs.
 - `map.ts` keeps `buildMap`, the Wire types, `parseMapQuery`, `resetMapCache` and its cache. Every name it exported before is still exported.
 
 - [ ] **Step 1: Write the failing test.**
@@ -86,7 +86,7 @@
 - Test: `__tests__/graph-entry-points.test.ts`
 
 **Interfaces:**
-- Produces `rankEntryFiles(cg: CodeGraph, limit: number, readText: (relPath: string, maxBytes: number) => string | null): { items: Array<{ node: Node; calls: number; reaches: number }>; eligible: number }`. This is today's `executableFiles` minus the wire mapping, including `withoutPreviews`, `swiftPreviewSpans` (still re-exported from `entrypoints.ts`), `MAX_FILES_PER_DIR` and `SCAN_ROWS`.
+- Produces `rankEntryFiles(cg: ProjectMap, limit: number, readText: (relPath: string, maxBytes: number) => string | null): { items: Array<{ node: Node; calls: number; reaches: number }>; eligible: number }`. This is today's `executableFiles` minus the wire mapping, including `withoutPreviews`, `swiftPreviewSpans` (still re-exported from `entrypoints.ts`), `MAX_FILES_PER_DIR` and `SCAN_ROWS`.
 
 - [ ] **Step 1: Write the failing test.** A fixture with `src/main.ts` making 3 top-level calls, and a test file making 5. Assert that `rankEntryFiles(cg, 5, () => null).items[0].node.filePath === 'src/main.ts'` and that no item is a test file.
 - [ ] **Step 2: Run it; it fails** (module missing).
@@ -105,7 +105,7 @@
 - Produces:
   - `STRUCTURE_HEADER = '**Project structure**'` and `STRUCTURE_MAX_CHARS = 1500`;
   - `isStructureQuery(query: string): boolean`, per Ruling 1;
-  - `buildStructureSection(cg: CodeGraph, projectRoot: string, docs: DocStore | null): string | null`, which returns `null` when there are fewer than 2 non-test modules;
+  - `buildStructureSection(cg: ProjectMap, projectRoot: string, docs: DocStore | null): string | null`, which returns `null` when there are fewer than 2 non-test modules;
   - `resetStructureCache()`.
 - **Section layout, exactly in this order:**
   - `STRUCTURE_HEADER`;
@@ -142,13 +142,13 @@
     - the `architecture overview` answer starts with `**Project structure**`;
     - its length is at most `min(round(1.5 × budget), 25000)`;
     - every `Depends on` arrow names directories that exist.
-  - **Byte-identical to `CODEGRAPH_EXPLORE_STRUCTURE=0` for:**
+  - **Byte-identical to `PROJECTMAP_EXPLORE_STRUCTURE=0` for:**
     - a one-name query;
     - an anchored query with a structure word (`overview of parseConfig and loadEnv`);
     - a pinned file;
     - a named doc file;
     - `why is there a daemon`.
-  - The structure query with `CODEGRAPH_EXPLORE_STRUCTURE=0` has no section.
+  - The structure query with `PROJECTMAP_EXPLORE_STRUCTURE=0` has no section.
   - `getStats` is called once per structure-query call (spy, as in Phase 3).
   - On a 600-file generated fixture (tier ≥ 2), a structure query still shows the section (the Ruling 2 guard).
 - [ ] **Step 2: Run them; they fail.**

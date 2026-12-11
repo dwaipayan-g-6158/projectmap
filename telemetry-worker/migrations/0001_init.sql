@@ -1,14 +1,14 @@
--- codegraph telemetry — initial schema (Cloudflare D1)
+-- projectmap telemetry — initial schema (Cloudflare D1)
 --
 -- This file is public on purpose, like the rest of telemetry-worker/: it is the
--- complete list of everything codegraph's anonymous telemetry stores. If a column
+-- complete list of everything projectmap's anonymous telemetry stores. If a column
 -- is not here, it is not kept. The field-by-field contract it implements lives in
 -- docs/design/telemetry.md (and, user-facing, in TELEMETRY.md).
 --
 -- Nothing in this database identifies a person or a codebase. No IP addresses (the
 -- ingest worker never reads them), no file paths, no repo, file, or symbol names, no
 -- query strings. `machine_id` is a random UUIDv4 the client mints locally and the user
--- can delete at any time (`codegraph telemetry off`, or remove ~/.codegraph/telemetry.json).
+-- can delete at any time (`projectmap telemetry off`, or remove ~/.projectmap/telemetry.json).
 --
 -- Shape: raw events + daily rollups.
 --   * The ingest worker (`src/index.ts`) writes ONLY to `events`, `machine_days` and
@@ -19,7 +19,7 @@
 --     activation funnel and ad-hoc drill-down (both bounded by the retention window).
 --
 -- Apply:  npm run db:migrate:local     (local .wrangler state)
---         npm run db:migrate           (remote codegraph-telemetry)
+--         npm run db:migrate           (remote projectmap-telemetry)
 
 -- ---------------------------------------------------------------------------
 -- Raw events
@@ -51,7 +51,7 @@ CREATE TABLE events (
   -- Envelope, identical for every event in a batch. All nullable: the worker's
   -- sanitizer strips anything malformed rather than rejecting the batch, so an old
   -- or odd client shows up as NULLs instead of vanishing.
-  codegraph_version TEXT,
+  projectmap_version TEXT,
   os                TEXT,                      -- process.platform: darwin | linux | win32 | …
   arch              TEXT,                      -- process.arch: arm64 | x64 | …
   node_major        INTEGER,
@@ -110,7 +110,7 @@ CREATE TABLE daily_event_counts (
 -- Serves, by `dim`:
 --   os                 → "Users by operating system" (pie)
 --   arch               → arch mix
---   codegraph_version  → "Users by app version" (bar)
+--   projectmap_version  → "Users by app version" (bar)
 --   node_major         → Node version mix
 --   language           → "Most-indexed programming languages" (bar; unnested from index.languages)
 --   file_count_bucket  → "Codebase size (files per project)" (bar)

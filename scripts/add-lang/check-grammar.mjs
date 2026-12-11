@@ -13,7 +13,7 @@
 // The grammar runs the way indexing runs it, in a child process:
 //   - with indexing's V8 flags (WASM_RUNTIME_FLAGS in
 //     src/extraction/wasm-runtime-flags.ts), so V8 compiles it as it would there;
-//   - next to every grammar codegraph vendors, like a polyglot index;
+//   - next to every grammar projectmap vendors, like a polyglot index;
 //   - parsing the sample with one reused parser, walking every node of each tree
 //     and freeing it, as extraction does; every parse must give the same tree;
 //   - then once more at the largest file indexing reads (the sample repeated to
@@ -27,7 +27,7 @@
 // Usage: node scripts/add-lang/check-grammar.mjs <lang|wasm-path> <valid-sample> [iterations]
 // Exit: 0 healthy; 1 parse errors, corruption, or the check process crashed or
 //       hung; 2 could not run.
-// CODEGRAPH_CHECK_GRAMMAR_TIMEOUT_MS: how long the child may run (default 120000).
+// PROJECTMAP_CHECK_GRAMMAR_TIMEOUT_MS: how long the child may run (default 120000).
 // NOTE: the sample must be SYNTACTICALLY VALID — a broken sample fails for the
 //       wrong reason.
 
@@ -47,7 +47,7 @@ const INDEXING_WASM_FLAGS = ['--liftoff-only'];
 // long it gives one file to parse (DEFAULT_PARSE_TIMEOUT_MS in parse-pool.ts).
 const MAX_FILE_BYTES = 1024 * 1024;
 const FILE_BUDGET_MS = 10_000;
-const CHILD_ENV = 'CODEGRAPH_CHECK_GRAMMAR_CHILD';
+const CHILD_ENV = 'PROJECTMAP_CHECK_GRAMMAR_CHILD';
 const RESULT_TAG = 'CHECK_GRAMMAR_RESULT ';
 const DEFAULT_TIMEOUT_MS = 120_000;
 const SPECIAL = { csharp: 'c_sharp', 'c#': 'c_sharp' };
@@ -71,7 +71,7 @@ function judge([token, sample, iterArg]) {
   const iters = iterArg === undefined ? 20 : Number(iterArg);
   if (!Number.isInteger(iters) || iters < 1) fail(2, `iterations must be a whole number above 0, not "${iterArg}"`);
   const wasmPath = resolveWasm(token);
-  const timeoutMs = Number(process.env.CODEGRAPH_CHECK_GRAMMAR_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
+  const timeoutMs = Number(process.env.PROJECTMAP_CHECK_GRAMMAR_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
 
   const run = spawnSync(process.execPath, [...INDEXING_WASM_FLAGS, SCRIPT, wasmPath, path.resolve(sample), String(iters)], {
     env: { ...process.env, [CHILD_ENV]: '1' },

@@ -55,16 +55,16 @@ describe('leadingDocCommentStart', () => {
   });
 });
 
-describe('CODEGRAPH_EXPLORE_DOC_COMMENTS=0', () => {
+describe('PROJECTMAP_EXPLORE_DOC_COMMENTS=0', () => {
   it('turns the doc comment span off', () => {
     const lines = L('/**\n * Doc.\n */\nexport function f() {}');
-    const prev = process.env.CODEGRAPH_EXPLORE_DOC_COMMENTS;
-    process.env.CODEGRAPH_EXPLORE_DOC_COMMENTS = '0';
+    const prev = process.env.PROJECTMAP_EXPLORE_DOC_COMMENTS;
+    process.env.PROJECTMAP_EXPLORE_DOC_COMMENTS = '0';
     try {
       expect(leadingDocCommentStart(lines, { startLine: 4, docstring: 'Doc.' })).toBe(4);
     } finally {
-      if (prev === undefined) delete process.env.CODEGRAPH_EXPLORE_DOC_COMMENTS;
-      else process.env.CODEGRAPH_EXPLORE_DOC_COMMENTS = prev;
+      if (prev === undefined) delete process.env.PROJECTMAP_EXPLORE_DOC_COMMENTS;
+      else process.env.PROJECTMAP_EXPLORE_DOC_COMMENTS = prev;
     }
   });
 });

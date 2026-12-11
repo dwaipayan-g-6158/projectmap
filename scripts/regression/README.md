@@ -1,7 +1,7 @@
 # The regression gate
 
 One command that answers: **did this change make indexing slower, change the graph, or make
-`codegraph_explore` answer worse?**
+`projectmap_explore` answer worse?**
 
 ```bash
 npm run build:kernel && npm run build
@@ -15,7 +15,7 @@ project and which check.
 engine:
 
 - before you open a pull request that touches extraction, resolution, the synthesizers or
-  `codegraph_explore`;
+  `projectmap_explore`;
 - before merging someone else's pull request: check the branch out and run it there
   (`gh pr checkout <number>`, build, `npm run gate`);
 - before every release, with `--against` the last release (below).
@@ -52,8 +52,8 @@ It indexes a fixed set of projects with the build, each in a process of its own:
 
 and compares what it gets with `expected.json`, the results of the last build that was accepted.
 
-Each real file is fetched once and kept in `~/.cache/codegraph-regression` (or
-`CODEGRAPH_REGRESSION_CACHE`); a later run reads it from there and fetches nothing. One that
+Each real file is fetched once and kept in `~/.cache/projectmap-regression` (or
+`PROJECTMAP_REGRESSION_CACHE`); a later run reads it from there and fetches nothing. One that
 cannot be fetched, or whose checksum is not the one in `gate.mjs`, is not skipped: its project
 fails SETUP with `not run:` and the reason (for a single file, its URL and then the HTTP status,
 `fetch failed`, or that its sha256 differs).
@@ -63,7 +63,7 @@ fails SETUP with `not run:` and the reason (for a single file, its URL and then 
 | **GRAPH** | The nodes, edges or unresolved references of a project are not exactly what is kept (a hash of `scripts/dump-graph.mjs`). | Any change to what is indexed or linked that nobody declared. |
 | **SPEED** | A project takes longer than its budget (five times what it took when its results were kept, never under 5 seconds). With `--against <dist>`: a third longer than that build on the same machine. | The minified bundle: 1.2 seconds kept, 37 measured. |
 | **GROWTH** | A generated file four times the size takes more than eight times as long, past 3 seconds. | Work that grows with the square of a file, in a pass no real file here reaches. |
-| **ANSWERS** | `codegraph_explore` no longer shows a definition it showed for a kept question, answers one with nothing, or an answer grows by more than a quarter. | The 173 lost definitions and the 92 empty answers. |
+| **ANSWERS** | `projectmap_explore` no longer shows a definition it showed for a kept question, answers one with nothing, or an answer grows by more than a quarter. | The 173 lost definitions and the 92 empty answers. |
 | **SETUP** | A project could not be fetched or built, or has nothing kept. | A check that did not run is not a check that passed. |
 
 ## When it fails

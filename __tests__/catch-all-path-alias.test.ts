@@ -16,21 +16,21 @@ import { describe, it, expect, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const roots: string[] = [];
 afterAll(() => {
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
 });
 
-async function indexProject(files: Record<string, string>): Promise<CodeGraph> {
+async function indexProject(files: Record<string, string>): Promise<ProjectMap> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-catch-all-alias-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  return CodeGraph.init(root, { index: true });
+  return ProjectMap.init(root, { index: true });
 }
 
 /**
@@ -38,7 +38,7 @@ async function indexProject(files: Record<string, string>): Promise<CodeGraph> {
  * `file`'s nodes. JSX tags are left out: a separate pass links `<Button>` by
  * name without reading the file's imports, alias or not.
  */
-function edgesFrom(cg: CodeGraph, file: string): string[] {
+function edgesFrom(cg: ProjectMap, file: string): string[] {
   const ids = cg.getNodesInFile(file).map((n) => n.id);
   return cg
     .getOutgoingEdgesFrom(ids)

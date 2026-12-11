@@ -1,5 +1,5 @@
 /**
- * Regression: codegraph_explore's "Dynamic-dispatch links among your symbols"
+ * Regression: projectmap_explore's "Dynamic-dispatch links among your symbols"
  * section lists each synthesized LINK, not each pair of names.
  *
  * It used to dedupe its lines by `source name > target name`. Every
@@ -18,18 +18,18 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 
-// Assertions read RAW codegraph_explore output; managed offload would replace it.
+// Assertions read RAW projectmap_explore output; managed offload would replace it.
 let prevOffloadDisable: string | undefined;
 beforeAll(() => {
-  prevOffloadDisable = process.env.CODEGRAPH_OFFLOAD_DISABLE;
-  process.env.CODEGRAPH_OFFLOAD_DISABLE = '1';
+  prevOffloadDisable = process.env.PROJECTMAP_OFFLOAD_DISABLE;
+  process.env.PROJECTMAP_OFFLOAD_DISABLE = '1';
 });
 afterAll(() => {
-  if (prevOffloadDisable === undefined) delete process.env.CODEGRAPH_OFFLOAD_DISABLE;
-  else process.env.CODEGRAPH_OFFLOAD_DISABLE = prevOffloadDisable;
+  if (prevOffloadDisable === undefined) delete process.env.PROJECTMAP_OFFLOAD_DISABLE;
+  else process.env.PROJECTMAP_OFFLOAD_DISABLE = prevOffloadDisable;
 });
 
 const SECTION = '**Dynamic-dispatch links among your symbols**';
@@ -54,9 +54,9 @@ function flowSection(text: string): string {
   return text.slice(at, end < 0 ? undefined : end);
 }
 
-describe('codegraph_explore — dynamic-dispatch links are listed per link', () => {
+describe('projectmap_explore — dynamic-dispatch links are listed per link', () => {
   let dir = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.destroy();
@@ -100,7 +100,7 @@ describe('codegraph_explore — dynamic-dispatch links are listed per link', () 
         `import type { Shape } from '../shape';\n\nexport class ${name} implements Shape {\n  area(): number {\n    return 0;\n  }\n}\n`
       );
     }
-    cg = CodeGraph.initSync(dir, { config: { include: ['**/*.ts'], exclude: [] } });
+    cg = ProjectMap.initSync(dir, { config: { include: ['**/*.ts'], exclude: [] } });
     await cg.indexAll();
     return new ToolHandler(cg);
   }
@@ -119,7 +119,7 @@ describe('codegraph_explore — dynamic-dispatch links are listed per link', () 
     const handler = await indexShapes(['Square', 'Triangle']);
     expect(implementationsInEdgeOrder().sort()).toEqual(['Circle', 'Square', 'Triangle']);
 
-    const res = await handler.execute('codegraph_explore', { query: 'report Shape.area Square.area scale' });
+    const res = await handler.execute('projectmap_explore', { query: 'report Shape.area Square.area scale' });
     const text = res.content[0].text as string;
 
     // Precondition: the Flow runs through Circle, so Square's link is not on it.
@@ -153,7 +153,7 @@ describe('codegraph_explore — dynamic-dispatch links are listed per link', () 
     expect([...order].sort()).toEqual([...others].sort());
     const last = order[order.length - 1]!;
 
-    const res = await handler.execute('codegraph_explore', { query: `report Shape.area ${last}.area scale` });
+    const res = await handler.execute('projectmap_explore', { query: `report Shape.area ${last}.area scale` });
     const text = res.content[0].text as string;
     expect(flowSection(text)).toMatch(/\d\. area \(circle\.ts:\d+\)/);
 
@@ -180,7 +180,7 @@ describe('codegraph_explore — dynamic-dispatch links are listed per link', () 
     expect([...order].sort()).toEqual([...production, ...doubles].sort());
     expect(order.slice(0, 6).some((owner) => doubles.includes(owner))).toBe(true);
 
-    const res = await handler.execute('codegraph_explore', { query: 'report Shape.area scale' });
+    const res = await handler.execute('projectmap_explore', { query: 'report Shape.area scale' });
     const text = res.content[0].text as string;
     expect(flowSection(text)).toMatch(/\d\. area \(circle\.ts:\d+\)/);
     const links = linkLines(text);
@@ -212,7 +212,7 @@ describe('codegraph_explore — dynamic-dispatch links are listed per link', () 
         `import type { Refresher } from './refresher';\n\nexport class ${name} implements Refresher {\n  refresh(): number {\n    return 0;\n  }\n}\n`
       );
     }
-    cg = CodeGraph.initSync(dir, { config: { include: ['**/*.ts'], exclude: [] } });
+    cg = ProjectMap.initSync(dir, { config: { include: ['**/*.ts'], exclude: [] } });
     await cg.indexAll();
     // Precondition: the interface `Discovery` links to all five classes of its name.
     const discoveryLinks = cg
@@ -221,7 +221,7 @@ describe('codegraph_explore — dynamic-dispatch links are listed per link', () 
       .flatMap((n) => cg!.getOutgoingEdges(n.id).filter((e) => e.metadata?.synthesizedBy === 'interface-impl'));
     expect(discoveryLinks).toHaveLength(5);
 
-    const res = await new ToolHandler(cg).execute('codegraph_explore', {
+    const res = await new ToolHandler(cg).execute('projectmap_explore', {
       query: 'Discovery.refresh Refresher.refresh Hcloud.refresh',
     });
     const links = linkLines(res.content[0].text as string);
@@ -250,10 +250,10 @@ describe('codegraph_explore — dynamic-dispatch links are listed per link', () 
     };
     family('Wide', ['WideA', 'WideB', 'WideC', 'WideD', 'WideE', 'WideF', 'WideG', 'WideH']);
     family('Narrow', ['NarrowA', 'NarrowB']);
-    cg = CodeGraph.initSync(dir, { config: { include: ['**/*.ts'], exclude: [] } });
+    cg = ProjectMap.initSync(dir, { config: { include: ['**/*.ts'], exclude: [] } });
     await cg.indexAll();
 
-    const res = await new ToolHandler(cg).execute('codegraph_explore', { query: 'Wide.run Narrow.run' });
+    const res = await new ToolHandler(cg).execute('projectmap_explore', { query: 'Wide.run Narrow.run' });
     const links = linkLines(res.content[0].text as string);
     expect(links).toHaveLength(6);
     // Both of Narrow's links make the list, taking turns with Wide's.
@@ -279,7 +279,7 @@ describe('codegraph_explore — dynamic-dispatch links are listed per link', () 
       'query.go',
       'package binding\n\ntype queryBinding struct{}\n\nfunc (b queryBinding) Bind(req string) error {\n\treturn mapForm(req)\n}\n'
     );
-    cg = CodeGraph.initSync(dir, { config: { include: ['**/*.go'], exclude: [] } });
+    cg = ProjectMap.initSync(dir, { config: { include: ['**/*.go'], exclude: [] } });
     await cg.indexAll();
 
     // Precondition: each declaration links to both implementations.
@@ -295,7 +295,7 @@ describe('codegraph_explore — dynamic-dispatch links are listed per link', () 
 
     const handler = new ToolHandler(cg);
     // Two symbols make no Flow: each implementation's link, once.
-    const pair = await handler.execute('codegraph_explore', { query: 'Binding.Bind formBinding.Bind' });
+    const pair = await handler.execute('projectmap_explore', { query: 'Binding.Bind formBinding.Bind' });
     expect(linkLines(pair.content[0].text as string)).toEqual([
       '- Binding.Bind → formBinding.Bind   [dynamic: interface → impl @form.go:5]',
       '- Binding.Bind → queryBinding.Bind   [dynamic: interface → impl @query.go:5]',
@@ -303,7 +303,7 @@ describe('codegraph_explore — dynamic-dispatch links are listed per link', () 
 
     // The Flow runs through one declaration's link to formBinding.Bind. The other
     // declaration's link reads exactly like that hop, so it is not listed under it.
-    const res = await handler.execute('codegraph_explore', { query: 'Binding.Bind formBinding.Bind mapForm' });
+    const res = await handler.execute('projectmap_explore', { query: 'Binding.Bind formBinding.Bind mapForm' });
     const text = res.content[0].text as string;
     expect(flowSection(text)).toMatch(/\d\. Bind \(binding(_nomsgpack)?\.go:\d+\)\n\s+↓ dynamic: interface → impl @form\.go:5\n\d\. Bind \(form\.go:5\)/);
     expect(linkLines(text)).toEqual([

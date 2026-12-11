@@ -91,7 +91,7 @@ describe('add-lang check-grammar (#2464)', () => {
 
   it('fails when the process running the grammar hangs instead of exiting', () => {
     const k = kit();
-    const run = check(k, [PYTHON, k.python], { CG_TEST_AT_EXIT: 'hang', CODEGRAPH_CHECK_GRAMMAR_TIMEOUT_MS: '5000' });
+    const run = check(k, [PYTHON, k.python], { CG_TEST_AT_EXIT: 'hang', PROJECTMAP_CHECK_GRAMMAR_TIMEOUT_MS: '5000' });
     expect(run.status, run.stdout + run.stderr).toBe(1);
     expect(run.stdout).not.toMatch(/RESULT: PASS/);
     expect(run.stdout).toMatch(/RESULT: FAIL — the parses finished, but the process running them had not exited/);

@@ -26,7 +26,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
 
@@ -365,10 +365,10 @@ const REPEATED_NAMES_CALLS = [
 
 describe('a project that reuses type names across many files', () => {
   let dir: string;
-  let cg: CodeGraph | null = null;
+  let cg: ProjectMap | null = null;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-namesakes-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-namesakes-'));
   });
 
   afterEach(() => {
@@ -383,7 +383,7 @@ describe('a project that reuses type names across many files', () => {
       fs.mkdirSync(path.dirname(full), { recursive: true });
       fs.writeFileSync(full, content);
     }
-    cg = await CodeGraph.init(dir);
+    cg = await ProjectMap.init(dir);
     const started = Date.now();
     await cg.indexAll();
     return Date.now() - started;

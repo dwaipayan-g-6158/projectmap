@@ -7,12 +7,12 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 
 const SECRET = 'hunter2';
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 function put(rel: string, body: string): void {
   fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
@@ -23,7 +23,7 @@ async function run(tool: string, args: Record<string, unknown>): Promise<string>
   expect(res.isError).toBeFalsy();
   return res.content?.[0]?.text ?? '';
 }
-const explore = (query: string) => run('codegraph_explore', { query });
+const explore = (query: string) => run('projectmap_explore', { query });
 
 beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-explore-config-'));
@@ -42,7 +42,7 @@ beforeAll(async () => {
   put('deploy/env.sh.example', '#!/bin/sh\n# Stripe\nexport STRIPE_SECRET=hunter2\n');
   put('data/notes.sql', '-- ledger notes\nSELECT 1;\n');
   put('data/invoices.csv', 'id,total\n1,10\nInvoices are rounded here too\n');
-  cg = await CodeGraph.init(dir, { index: true });
+  cg = await ProjectMap.init(dir, { index: true });
 });
 
 afterAll(() => {
@@ -58,8 +58,8 @@ describe('no value in any answer', () => {
     expect(await explore(q)).not.toContain(SECRET);
   });
 
-  it.each(['config/app.json', 'Cargo.toml', '.env.example', 'deploy/app.yml', 'src/main/resources/application.yml'])('codegraph_node %s', async (file) => {
-    expect(await run('codegraph_node', { file })).not.toContain(SECRET);
+  it.each(['config/app.json', 'Cargo.toml', '.env.example', 'deploy/app.yml', 'src/main/resources/application.yml'])('projectmap_node %s', async (file) => {
+    expect(await run('projectmap_node', { file })).not.toContain(SECRET);
   });
 });
 
@@ -67,8 +67,8 @@ describe('renamed and unknown config files', () => {
   it.each(['database password', 'config/app.json.example', 'billing password', 'config/settings.yml.bak', 'client password', 'my.cnf', 'STRIPE_SECRET', 'deploy/env.sh.example'])('explore %s shows no value', async (q) => {
     expect(await explore(q)).not.toContain(SECRET);
   });
-  it.each(['config/app.json.example', 'config/settings.yml.bak', 'my.cnf', 'deploy/env.sh.example'])('codegraph_node %s shows no value', async (file) => {
-    expect(await run('codegraph_node', { file })).not.toContain(SECRET);
+  it.each(['config/app.json.example', 'config/settings.yml.bak', 'my.cnf', 'deploy/env.sh.example'])('projectmap_node %s shows no value', async (file) => {
+    expect(await run('projectmap_node', { file })).not.toContain(SECRET);
   });
 
   it('a text file edited into key = value lines since it was indexed is not quoted', async () => {
@@ -76,7 +76,7 @@ describe('renamed and unknown config files', () => {
     put('data/notes.sql', '-- ledger notes\npassword = hunter2\nuser = admin\n');
     const out = await explore('ledger notes');
     expect(out).not.toContain(SECRET);
-    expect(await run('codegraph_node', { file: 'data/notes.sql' })).not.toContain(SECRET);
+    expect(await run('projectmap_node', { file: 'data/notes.sql' })).not.toContain(SECRET);
   });
 });
 
@@ -103,7 +103,7 @@ describe('the code index keeps a file it has', () => {
     ['node', 'src/main/resources/application.yml'],
     ['node', 'deploy/app.yml'],
   ])('%s %s answers as without the doc rows', async (tool, arg) => {
-    const ask = () => (tool === 'node' ? run('codegraph_node', { file: arg }) : explore(arg));
+    const ask = () => (tool === 'node' ? run('projectmap_node', { file: arg }) : explore(arg));
     const withDocs = await ask();
     const db = (cg as any).db.getDb();
     const saved = db.prepare("SELECT path FROM doc_files WHERE path LIKE '%.yml'").all() as Array<{ path: string }>;

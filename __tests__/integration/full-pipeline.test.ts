@@ -19,9 +19,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../../src/index';
+import ProjectMap from '../../src/index';
 
-function createTempDir(prefix = 'codegraph-int-'): string {
+function createTempDir(prefix = 'projectmap-int-'): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
@@ -87,7 +87,7 @@ describe('Integration: full pipeline', () => {
     generateSyntheticProject(tempDir, MODULE_COUNT);
 
     // ── init ──────────────────────────────────────────────────────
-    const cg = await CodeGraph.init(tempDir, {
+    const cg = await ProjectMap.init(tempDir, {
       config: { include: ['**/*.ts'], exclude: [] },
     });
 
@@ -195,7 +195,7 @@ describe('Integration: full pipeline', () => {
       `export function broken(\n  this is { not valid typescript at all\n`
     );
 
-    const cg = await CodeGraph.init(tempDir, {
+    const cg = await ProjectMap.init(tempDir, {
       config: { include: ['**/*.ts'], exclude: [] },
     });
 
@@ -219,7 +219,7 @@ describe('Integration: full pipeline', () => {
   it('handles repeated sync calls when nothing has changed', async () => {
     generateSyntheticProject(tempDir, 10);
 
-    const cg = await CodeGraph.init(tempDir, {
+    const cg = await ProjectMap.init(tempDir, {
       config: { include: ['**/*.ts'], exclude: [] },
     });
 
@@ -250,7 +250,7 @@ describe('Integration: full pipeline', () => {
     // test pins the counter to the true DB totals across all phases.
     generateSyntheticProject(tempDir, 30);
 
-    const cg = await CodeGraph.init(tempDir, {
+    const cg = await ProjectMap.init(tempDir, {
       config: { include: ['**/*.ts'], exclude: [] },
     });
 
@@ -274,7 +274,7 @@ describe('Integration: full pipeline', () => {
     // The CLI summary printed the orchestrator's time — extraction alone —
     // beside the totals of the whole run, so slow resolution never showed.
     generateSyntheticProject(tempDir, 10);
-    const cg = await CodeGraph.init(tempDir, {
+    const cg = await ProjectMap.init(tempDir, {
       config: { include: ['**/*.ts'], exclude: [] },
     });
     const internals = cg as unknown as {

@@ -10,7 +10,7 @@
  *
  * The entry carries `exposure: "direct"`. Pi's default, `codemode`, makes a
  * server's tools callable from scripts but never declares them to the model, so
- * `codegraph_explore` would be a name the model can't call as a tool. CodeGraph
+ * `projectmap_explore` would be a name the model can't call as a tool. ProjectMap
  * lists one tool by default, which is what `direct` is for.
  *
  * `autoAllow` is a no-op: Pi has no allowlist file, and permission gates are
@@ -24,7 +24,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { AgentTarget, DetectionResult, InstallOptions, Location, WriteResult } from './types';
-import { hasCodegraphServer, removeCodegraphServer, upsertCodegraphServer } from './json-config';
+import { hasProjectmapServer, removeProjectmapServer, upsertProjectmapServer } from './json-config';
 import {
   configDirFromEnv,
   getStdioServerConfig,
@@ -63,7 +63,7 @@ class PiTarget implements AgentTarget {
     const file = mcpJsonPath(loc);
     return {
       installed: fs.existsSync(configDir(loc)),
-      alreadyConfigured: hasCodegraphServer(file),
+      alreadyConfigured: hasProjectmapServer(file),
       configPath: file,
     };
   }
@@ -73,7 +73,7 @@ class PiTarget implements AgentTarget {
     if (loc === 'local') notes.push(`Pi reads ${mcpJsonPath('local')} only after you trust this project.`);
     return {
       files: [
-        upsertCodegraphServer(mcpJsonPath(loc), buildPiEntry()),
+        upsertProjectmapServer(mcpJsonPath(loc), buildPiEntry()),
         upsertInstructionsEntry(instructionsPath(loc)),
       ],
       notes,
@@ -83,14 +83,14 @@ class PiTarget implements AgentTarget {
   uninstall(loc: Location): WriteResult {
     return {
       files: [
-        removeCodegraphServer(mcpJsonPath(loc)),
+        removeProjectmapServer(mcpJsonPath(loc)),
         removeInstructionsEntry(instructionsPath(loc)),
       ],
     };
   }
 
   printConfig(loc: Location): string {
-    const snippet = JSON.stringify({ mcpServers: { codegraph: buildPiEntry() } }, null, 2);
+    const snippet = JSON.stringify({ mcpServers: { projectmap: buildPiEntry() } }, null, 2);
     return `# Add to ${mcpJsonPath(loc)}\n\n${snippet}\n`;
   }
 

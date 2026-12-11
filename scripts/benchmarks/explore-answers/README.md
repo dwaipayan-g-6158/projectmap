@@ -1,6 +1,6 @@
 # The explore-answer sweep
 
-Does a change to what `codegraph_explore` returns lose anything it returned before, in any
+Does a change to what `projectmap_explore` returns lose anything it returned before, in any
 language, framework, router or bridge the README lists?
 
 The unit tests cannot answer that. The first version of the answer sized to the symbols a query
@@ -33,8 +33,8 @@ node scripts/benchmarks/explore-answers/prepare.mjs ../baseline/dist /tmp/sweep/
 # 4. Ask each build. An arm is a name for one build under one setting.
 node scripts/benchmarks/explore-answers/ask.mjs ../baseline/dist /tmp/sweep/work old
 node scripts/benchmarks/explore-answers/ask.mjs dist /tmp/sweep/work new
-CODEGRAPH_EXPLORE_NAMED_SIZING=0 node scripts/benchmarks/explore-answers/ask.mjs dist /tmp/sweep/work new-off
-CODEGRAPH_EXPLORE_MAX_CHARS=8000 node scripts/benchmarks/explore-answers/ask.mjs dist /tmp/sweep/work new-cap
+PROJECTMAP_EXPLORE_NAMED_SIZING=0 node scripts/benchmarks/explore-answers/ask.mjs dist /tmp/sweep/work new-off
+PROJECTMAP_EXPLORE_MAX_CHARS=8000 node scripts/benchmarks/explore-answers/ask.mjs dist /tmp/sweep/work new-cap
 
 # 5. Compare.
 ARM=new node scripts/benchmarks/explore-answers/compare.mjs /tmp/sweep/work --lost --rows

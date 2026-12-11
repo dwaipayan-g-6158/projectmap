@@ -9,7 +9,7 @@
  * extension's C struct `Message`; leveldb's iterators from
  * `SkipList::Iterator`. A wrong supertype reaches everything that walks the
  * hierarchy: the supertype walk that finds an inherited method, the
- * cpp-override edges, the type hierarchy `codegraph_explore` prints.
+ * cpp-override edges, the type hierarchy `projectmap_explore` prints.
  *
  * The name is looked up as C++ looks it up:
  *  - from the scope the class is declared in (its own members are not in

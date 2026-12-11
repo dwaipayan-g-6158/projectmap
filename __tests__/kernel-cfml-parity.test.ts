@@ -5,7 +5,7 @@
  * the tag-based markup itself and hands four kinds of part to a grammar: a
  * bare-script file whole, each `<cfscript>` body and the tag expressions as
  * `cfscript`, each `<cfquery>` body as `cfquery`. Those parts reach the native
- * walker (codegraph-kernel/src/cfscript.rs) through `extractWithGrammar`, as an
+ * walker (projectmap-kernel/src/cfscript.rs) through `extractWithGrammar`, as an
  * Objective-C++ file's parts do.
  *
  * This suite asserts, full objects in emission order:
@@ -20,7 +20,7 @@
  * - a part with a parse error read by the kernel (it deferred before), the
  *   one-slot defer memo across the parts of one file (under policy Defer), the
  *   parse worker's fast path stepping aside for `.cfs`, the routing (by
- *   default, to the reference's result; CODEGRAPH_KERNEL=0 sends every part to
+ *   default, to the reference's result; PROJECTMAP_KERNEL=0 sends every part to
  *   the reference), and an indexed project on the default route (the worker
  *   path);
  * - the two faults the grammar fix closed (docs/grammars/tree-sitter-cfml.md),
@@ -35,13 +35,13 @@
  * too, as a document of kind `cfml` the kernel reads itself (its parity lives
  * in kernel-document-parity.test.ts); the CFML extractor then sends parts to
  * the kernel only for a file the document reader defers, or with the parts
- * named alone (`CODEGRAPH_KERNEL_LANGS=cfscript,cfquery`), which is how every
+ * named alone (`PROJECTMAP_KERNEL_LANGS=cfscript,cfquery`), which is how every
  * case here but the routing pin and the indexed project reaches them. The routing pin and the indexed project take the default
  * route; the other cases still name both languages, so they reach the kernel
  * whatever the default set holds. The full-repo sweeps
  * live in scripts/kernel-parity.mjs (fw1 / coldbox / Preside / cfwheels /
  * farcry for the §5 gate). Skips when no kernel binary is staged;
- * CODEGRAPH_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold).
+ * PROJECTMAP_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold).
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
@@ -49,7 +49,7 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 import { extractFromSource } from '../src/extraction';
 import { TreeSitterExtractor } from '../src/extraction/tree-sitter';
@@ -60,10 +60,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -81,7 +81,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 /**
@@ -231,8 +231,8 @@ describe.skipIf(!kernelBuilt)('kernel CFML (cfscript / cfquery) extraction parit
 
   /** The walker against the wasm extractor on one part. */
   function assertPartParity(filePath: string, source: string, language: 'cfscript' | 'cfquery', minNodes = 1): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = OPT_IN;
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = OPT_IN;
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, language);
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
     const viaWasm = new TreeSitterExtractor(filePath, source, language).extract();
@@ -249,13 +249,13 @@ describe.skipIf(!kernelBuilt)('kernel CFML (cfscript / cfquery) extraction parit
   /** The engine path (extractFromSource) with the kernel on and off. */
   function assertEngineParity(filePath: string, source: string): { result: ExtractionResult; calls: { language: string; deferred: boolean }[] } {
     return countingKernelCalls((calls) => {
-      process.env.CODEGRAPH_KERNEL_LANGS = OPT_IN;
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = OPT_IN;
+      delete process.env.PROJECTMAP_KERNEL;
       const viaKernel = extractFromSource(filePath, source);
       const made = [...calls];
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source);
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(calls.length, `${filePath}: no kernel call with the kernel off`).toBe(made.length);
       expect(canon(viaKernel), filePath).toEqual(canon(viaWasm));
       return { result: viaKernel, calls: made };
@@ -340,8 +340,8 @@ describe.skipIf(!kernelBuilt)('kernel CFML (cfscript / cfquery) extraction parit
     let calls = 0;
     for (const name of ['torture-tags.cfc', 'torture-template.cfm']) {
       for (const [i, body] of queryBodies(read(name)).entries()) {
-        process.env.CODEGRAPH_KERNEL_LANGS = OPT_IN;
-        delete process.env.CODEGRAPH_KERNEL;
+        process.env.PROJECTMAP_KERNEL_LANGS = OPT_IN;
+        delete process.env.PROJECTMAP_KERNEL;
         if (tryKernelExtract(`fixtures/${name}`, body, 'cfquery') === null) continue; // the broken one
         const result = assertPartParity(`fixtures/${name}#${i}`, body, 'cfquery');
         calls += result.unresolvedReferences.length;
@@ -406,8 +406,8 @@ describe.skipIf(!kernelBuilt)('kernel CFML (cfscript / cfquery) extraction parit
 
   it('files with parse errors are read by the kernel (they deferred before): the reference result, part and engine path', () => {
     const broken = 'component {\n  function a() { var x = ; }\n  function b() { ok(); }\n}\n';
-    process.env.CODEGRAPH_KERNEL_LANGS = OPT_IN;
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = OPT_IN;
+    delete process.env.PROJECTMAP_KERNEL;
     // The part, kernel against the reference (it was null: a deferral).
     expect(assertPartParity('src/Direct.cfc', broken, 'cfscript', 3)).not.toBeNull();
     const { result, calls } = assertEngineParity('src/Broken.cfc', broken);
@@ -460,8 +460,8 @@ describe.skipIf(!kernelBuilt)('kernel CFML (cfscript / cfquery) extraction parit
     // instead (parse-worker.ts); the raw entry point reads what it is given.
     const worker = fs.readFileSync(path.join(__dirname, '..', 'src', 'extraction', 'parse-worker.ts'), 'utf8');
     expect(worker).toMatch(/language !== 'cfscript'/);
-    process.env.CODEGRAPH_KERNEL_LANGS = OPT_IN;
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = OPT_IN;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(tryKernelExtractRaw('fixtures/torture.cfs', read('torture.cfs'), 'cfscript')).not.toBeNull();
     // A `.cfc`/`.cfm` file is language `cfml`, a document the kernel takes
     // only when `cfml` is routed (by default: kernel-document-parity.test.ts),
@@ -472,12 +472,12 @@ describe.skipIf(!kernelBuilt)('kernel CFML (cfscript / cfquery) extraction parit
   // The routing decision (2026-12-02): cfscript and cfquery are routed by
   // default, the native engine being the default and not the TypeScript one
   // (kernel/index.ts). With no variable set the parts go to the kernel and the
-  // result is the reference's; CODEGRAPH_KERNEL=0 still sends every part to
-  // the reference, even with CODEGRAPH_KERNEL_LANGS=all; routing them by name
+  // result is the reference's; PROJECTMAP_KERNEL=0 still sends every part to
+  // the reference, even with PROJECTMAP_KERNEL_LANGS=all; routing them by name
   // is the same as the default. Since 2026-12-08 the default reads each file
   // whole, a document (`cfml document`), and the parts reach the kernel one by
   // one when they are named alone: both give the reference's result.
-  it('is routed by default: the default route gives the reference result, and CODEGRAPH_KERNEL=0 is the reference', () => {
+  it('is routed by default: the default route gives the reference result, and PROJECTMAP_KERNEL=0 is the reference', () => {
     const languagesCalled: Record<string, string[]> = {};
     // A tag file with a <cfscript> body and a <cfquery> body, a bare-script
     // `.cfs`, a bare-script `.cfc`, and a tag-based component (three
@@ -486,24 +486,24 @@ describe.skipIf(!kernelBuilt)('kernel CFML (cfscript / cfquery) extraction parit
       const source = read(name);
       countingKernelCalls((calls) => {
         // The kill switch: the reference path, and the kernel is never called.
-        process.env.CODEGRAPH_KERNEL = '0';
-        delete process.env.CODEGRAPH_KERNEL_LANGS;
+        process.env.PROJECTMAP_KERNEL = '0';
+        delete process.env.PROJECTMAP_KERNEL_LANGS;
         expect(kernelRoutes('cfscript')).toBe(false);
         expect(kernelRoutes('cfquery')).toBe(false);
         calls.length = 0;
         const reference = canon(extractFromSource(`fixtures/${name}`, source));
         expect(reference.nodes.length).toBeGreaterThan(1);
         // ... with every language named as well.
-        process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+        process.env.PROJECTMAP_KERNEL_LANGS = 'all';
         expect(kernelRoutes('cfscript')).toBe(false);
         expect(canon(extractFromSource(`fixtures/${name}`, source)), name).toEqual(reference);
         expect(tryKernelExtract(`fixtures/${name}`, source, 'cfscript')).toBeNull();
         expect(tryKernelExtractRaw(`fixtures/${name}`, source, 'cfscript')).toBeNull();
-        expect(calls, `${name}: no kernel call with CODEGRAPH_KERNEL=0`).toEqual([]);
+        expect(calls, `${name}: no kernel call with PROJECTMAP_KERNEL=0`).toEqual([]);
 
         // A clean environment: the file goes to the kernel whole, and the result is the reference's.
-        delete process.env.CODEGRAPH_KERNEL;
-        delete process.env.CODEGRAPH_KERNEL_LANGS;
+        delete process.env.PROJECTMAP_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL_LANGS;
         expect(kernelRoutes('cfscript')).toBe(true);
         expect(kernelRoutes('cfquery')).toBe(true);
         expect(kernelRoutes('java')).toBe(true);
@@ -514,7 +514,7 @@ describe.skipIf(!kernelBuilt)('kernel CFML (cfscript / cfquery) extraction parit
         expect(calls, name).toEqual([{ language: 'cfml document', deferred: false }]);
 
         // The parts routed by name: each part read by the kernel, the same result.
-        process.env.CODEGRAPH_KERNEL_LANGS = OPT_IN;
+        process.env.PROJECTMAP_KERNEL_LANGS = OPT_IN;
         expect(kernelRoutes('cfml' as never)).toBe(false);
         calls.length = 0;
         expect(canon(extractFromSource(`fixtures/${name}`, source)), name).toEqual(reference);
@@ -530,8 +530,8 @@ describe.skipIf(!kernelBuilt)('kernel CFML (cfscript / cfquery) extraction parit
     expect(languagesCalled['torture.cfc']).toEqual(['cfscript']);
     // The raw entry point takes a bare script by default too (the parse
     // worker still hands a `.cfs` file to extractFromSource, above).
-    delete process.env.CODEGRAPH_KERNEL;
-    delete process.env.CODEGRAPH_KERNEL_LANGS;
+    delete process.env.PROJECTMAP_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL_LANGS;
     expect(tryKernelExtractRaw('fixtures/torture.cfs', read('torture.cfs'), 'cfscript')).not.toBeNull();
   });
 
@@ -582,12 +582,12 @@ const canon = (r) => JSON.stringify({ nodes: r.nodes.map(sorted), edges: r.edges
   };
   const out = {};
   for (const [file, source] of Object.entries(JSON.parse(process.argv[2]))) {
-    process.env.CODEGRAPH_KERNEL_LANGS = ${JSON.stringify(OPT_IN)};
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = ${JSON.stringify(OPT_IN)};
+    delete process.env.PROJECTMAP_KERNEL;
     const before = { ...calls };
     const viaKernel = canon(extractFromSource(file, source));
     const made = { n: calls.n - before.n, deferred: calls.deferred - before.deferred };
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const reference = canon(extractFromSource(file, source));
     out[file] = { same: viaKernel === reference, kernel: viaKernel, reference, calls: made.n, deferred: made.deferred };
   }
@@ -597,7 +597,7 @@ const canon = (r) => JSON.stringify({ nodes: r.nodes.map(sorted), edges: r.edges
       const child = spawnSync(process.execPath, [...WASM_RUNTIME_FLAGS, '-e', script, DIST, JSON.stringify(sources)], {
         encoding: 'utf8',
         timeout: DEADLINE_MS,
-        env: { ...process.env, CODEGRAPH_TELEMETRY: '0' },
+        env: { ...process.env, PROJECTMAP_TELEMETRY: '0' },
       });
       expect(child.signal, `the kernel arm did not finish within ${DEADLINE_MS}ms: ${child.stderr}`).toBeNull();
       expect(child.status, child.stderr).toBe(0);
@@ -727,7 +727,7 @@ const canon = (r) => JSON.stringify({ nodes: r.nodes.map(sorted), edges: r.edges
     it('non-ASCII characters where a native C library classifies differently from the wasm runtime', () => {
       // The scanners' iswspace / iswalpha / iswalnum / iswdigit / towupper /
       // towlower answer from tables taken from the wasm runtime
-      // (codegraph-kernel/grammars/cfml/cg_wctype.h). With MSVC's own functions
+      // (projectmap-kernel/grammars/cfml/cg_wctype.h). With MSVC's own functions
       // a native parse of these came out different: U+00A0, U+1680, U+2007 and
       // U+202F are spaces there, U+00B2 a digit, U+02B9 and U+0E2F letters,
       // U+212A and U+017F do not fold to 'k' and 'S', and its 16-bit wint_t
@@ -770,10 +770,10 @@ const canon = (r) => JSON.stringify({ nodes: r.nodes.map(sorted), edges: r.edges
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kernel-cfml-index-'));
       for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
       // The kernel arm is the environment a user has: no variable set.
-      delete process.env.CODEGRAPH_KERNEL_LANGS;
-      if (kernelOff) process.env.CODEGRAPH_KERNEL = '0';
-      else delete process.env.CODEGRAPH_KERNEL;
-      const cg = await CodeGraph.init(dir);
+      delete process.env.PROJECTMAP_KERNEL_LANGS;
+      if (kernelOff) process.env.PROJECTMAP_KERNEL = '0';
+      else delete process.env.PROJECTMAP_KERNEL;
+      const cg = await ProjectMap.init(dir);
       try {
         await cg.indexAll();
         const lines: string[] = [];
@@ -789,7 +789,7 @@ const canon = (r) => JSON.stringify({ nodes: r.nodes.map(sorted), edges: r.edges
         return lines.sort();
       } finally {
         cg.destroy();
-        delete process.env.CODEGRAPH_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL;
         fs.rmSync(dir, { recursive: true, force: true });
       }
     };

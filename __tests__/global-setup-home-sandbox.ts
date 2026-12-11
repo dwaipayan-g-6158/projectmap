@@ -21,7 +21,7 @@ declare module 'vitest' {
 }
 
 export default function setup({ provide }: TestProject): () => void {
-  const registry = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-test-homes-'));
+  const registry = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-test-homes-'));
   provide('homeSandboxRegistry', registry);
   return () => {
     const held: string[] = [];

@@ -1,6 +1,6 @@
 // No shebang: a test imports this module, and Vite's transform misreads one in a CRLF checkout.
 /**
- * Writes codegraph-kernel/src/resolve/js_builtins.rs from
+ * Writes projectmap-kernel/src/resolve/js_builtins.rs from
  * src/resolution/js-builtins.ts: the six tables of JavaScript built-ins, as
  * the TypeScript module's `Set`s hold them (each name once, in the order the
  * set iterates), with a membership function for each a port can ask.
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = path.join(REPO, 'src', 'resolution', 'js-builtins.ts');
-export const OUT = path.join(REPO, 'codegraph-kernel', 'src', 'resolve', 'js_builtins.rs');
+export const OUT = path.join(REPO, 'projectmap-kernel', 'src', 'resolve', 'js_builtins.rs');
 
 /** The module's exported sets, by name, in the order the module declares them. */
 export function readTables(source = fs.readFileSync(SOURCE, 'utf8')) {

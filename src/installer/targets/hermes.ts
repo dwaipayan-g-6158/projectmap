@@ -4,7 +4,7 @@
  * Hermes reads MCP servers from `$HERMES_HOME/config.yaml` under the
  * top-level `mcp_servers` key. We add one entry:
  *
- *   mcp_servers.codegraph -> `codegraph serve --mcp`
+ *   mcp_servers.projectmap -> `projectmap serve --mcp`
  *
  * and nothing else. In particular we never write `platform_toolsets` (#2485).
  * With no MCP server named in a platform's list, Hermes loads every enabled
@@ -12,13 +12,13 @@
  * turns the list into an allowlist of the servers named
  * (`hermes_cli/tools_config.py` `_merge_mcp_servers` in NousResearch/hermes-agent
  * v0.22.4; the same rule, bare names only, dates back to May 2026). Earlier
- * installs appended `mcp-codegraph` to `platform_toolsets.cli`: Hermes up to
+ * installs appended `mcp-projectmap` to `platform_toolsets.cli`: Hermes up to
  * 0.22.2 reported it as an unknown toolset on every start, and 0.22.4 reads
- * it as naming codegraph, which hides every other MCP server from CLI
+ * it as naming projectmap, which hides every other MCP server from CLI
  * sessions. Install and refresh take that line out again
  * (`healCliToolsetEntry`).
  *
- * An existing `mcp_servers.codegraph` entry belongs to the user: its values
+ * An existing `mcp_servers.projectmap` entry belongs to the user: its values
  * (an absolute command path, timeouts, `enabled: false`, env) are never
  * rewritten. A refresh only adds `command` / `args` when one is missing.
  *
@@ -56,7 +56,7 @@ class HermesTarget implements AgentTarget {
     const installed = fs.existsSync(hermesHome()) || fs.existsSync(file);
     return {
       installed,
-      alreadyConfigured: findCodeGraphServer(splitText(content).lines) !== null,
+      alreadyConfigured: findProjectMapServer(splitText(content).lines) !== null,
       configPath: file,
     };
   }
@@ -84,17 +84,17 @@ class HermesTarget implements AgentTarget {
 
     const text = splitText(readText(file));
     const notes: string[] = [];
-    const server = findCodeGraphServer(text.lines);
+    const server = findProjectMapServer(text.lines);
     let removed = false;
     if (server?.inFlowParent) {
-      notes.push(`${file} sets mcp_servers.codegraph inside a one-line mcp_servers mapping (line ${server.line + 1}), which CodeGraph can't edit safely. Remove it from there yourself.`);
+      notes.push(`${file} sets mcp_servers.projectmap inside a one-line mcp_servers mapping (line ${server.line + 1}), which ProjectMap can't edit safely. Remove it from there yourself.`);
     } else if (server) {
       text.lines.splice(server.line, server.end - server.line);
       removed = true;
     }
-    // The line earlier installs wrote, and `codegraph` (what a refresh made of
+    // The line earlier installs wrote, and `projectmap` (what a refresh made of
     // it in an allowlist): with the server gone, either would be unknown.
-    if (removeCliToolsetEntries(text.lines, ['mcp-codegraph', 'codegraph'])) removed = true;
+    if (removeCliToolsetEntries(text.lines, ['mcp-projectmap', 'projectmap'])) removed = true;
     const action = removed ? 'removed' : 'not-found';
     if (removed) atomicWriteFileSync(file, joinText(text));
     return notes.length > 0 ? { files: [{ path: file, action }], notes } : { files: [{ path: file, action }] };
@@ -104,7 +104,7 @@ class HermesTarget implements AgentTarget {
     if (loc !== 'global') {
       return '# Hermes Agent uses $HERMES_HOME/config.yaml; use --location=global.\n';
     }
-    return [`# Add to ${configPath()}`, '', 'mcp_servers:', ...renderCodeGraphServer(2), ''].join('\n');
+    return [`# Add to ${configPath()}`, '', 'mcp_servers:', ...renderProjectMapServer(2), ''].join('\n');
   }
 
   describePaths(loc: Location): string[] {
@@ -137,25 +137,25 @@ function writeHermesConfig(): { file: WriteResult['files'][number]; notes: strin
   const text = splitText(before);
   const notes: string[] = [];
 
-  const outcome = upsertCodeGraphServer(text.lines);
+  const outcome = upsertProjectMapServer(text.lines);
   if (outcome === 'blocked') {
     const top = findTop(text.lines, 'mcp_servers')!;
     throw new Error(
-      `${file} writes mcp_servers as a one-line mapping (line ${top.line + 1}), so CodeGraph can't add its server without rewriting it. ` +
-      'Nothing was changed: add `codegraph: {command: codegraph, args: [serve, --mcp]}` to it yourself, or write mcp_servers as a block, then run this again.',
+      `${file} writes mcp_servers as a one-line mapping (line ${top.line + 1}), so ProjectMap can't add its server without rewriting it. ` +
+      'Nothing was changed: add `projectmap: {command: projectmap, args: [serve, --mcp]}` to it yourself, or write mcp_servers as a block, then run this again.',
     );
   }
   if (outcome === 'left-as-written') {
-    const server = findCodeGraphServer(text.lines)!;
-    notes.push(`Left the mcp_servers.codegraph entry in ${file} (line ${server.line + 1}) as you wrote it: CodeGraph only fills in a block-style entry.`);
+    const server = findProjectMapServer(text.lines)!;
+    notes.push(`Left the mcp_servers.projectmap entry in ${file} (line ${server.line + 1}) as you wrote it: ProjectMap only fills in a block-style entry.`);
   }
 
   const toolsets = healCliToolsetEntry(text.lines);
-  if (toolsets === 'allowlist-without-codegraph') {
-    notes.push(`platform_toolsets.cli in ${file} names MCP servers, so CLI sessions load only those. Add \`codegraph\` to that list to use CodeGraph there.`);
+  if (toolsets === 'allowlist-without-projectmap') {
+    notes.push(`platform_toolsets.cli in ${file} names MCP servers, so CLI sessions load only those. Add \`projectmap\` to that list to use ProjectMap there.`);
   }
 
-  // Rewrite only what was edited: a file CodeGraph had nothing to change in
+  // Rewrite only what was edited: a file ProjectMap had nothing to change in
   // is left byte-for-byte as it is.
   if (outcome !== 'changed' && toolsets !== 'changed') {
     return { file: { path: file, action: 'unchanged' }, notes };
@@ -272,17 +272,17 @@ function childrenOf(lines: string[], start: number, end: number): { indent: numb
 }
 
 // ---------------------------------------------------------------------------
-// mcp_servers.codegraph
+// mcp_servers.projectmap
 // ---------------------------------------------------------------------------
 
-/** The entry CodeGraph writes into a new install, with its key at `indent` spaces. */
-function renderCodeGraphServer(indent: number): string[] {
+/** The entry ProjectMap writes into a new install, with its key at `indent` spaces. */
+function renderProjectMapServer(indent: number): string[] {
   const a = ' '.repeat(indent);
   const b = ' '.repeat(indent * 2);
   const c = ' '.repeat(indent * 3);
   return [
-    `${a}codegraph:`,
-    `${b}command: codegraph`,
+    `${a}projectmap:`,
+    `${b}command: projectmap`,
     `${b}args:`,
     `${c}- serve`,
     `${c}- --mcp`,
@@ -293,50 +293,50 @@ function renderCodeGraphServer(indent: number): string[] {
 }
 
 /**
- * Where `mcp_servers.codegraph` is written, in any form: a block or a
+ * Where `mcp_servers.projectmap` is written, in any form: a block or a
  * one-line value under a block `mcp_servers`, at whatever indent its
  * siblings use and with its key quoted or not; or inside a one-line
  * `mcp_servers: {…}` mapping (`inFlowParent`).
  */
-function findCodeGraphServer(lines: string[]): (Child & { inFlowParent: boolean }) | null {
+function findProjectMapServer(lines: string[]): (Child & { inFlowParent: boolean }) | null {
   const top = findTop(lines, 'mcp_servers');
   if (!top) return null;
   if (top.value !== '') {
-    const mentions = /(^|[{,\s])["']?codegraph["']?\s*:/.test(top.value.replace(/^\{/, ' '));
-    return mentions ? { key: 'codegraph', line: top.line, value: top.value, end: top.line + 1, inFlowParent: true } : null;
+    const mentions = /(^|[{,\s])["']?projectmap["']?\s*:/.test(top.value.replace(/^\{/, ' '));
+    return mentions ? { key: 'projectmap', line: top.line, value: top.value, end: top.line + 1, inFlowParent: true } : null;
   }
   const { children } = childrenOf(lines, top.line, top.end);
-  const child = children.find((c) => c.key === 'codegraph');
+  const child = children.find((c) => c.key === 'projectmap');
   return child ? { ...child, inFlowParent: false } : null;
 }
 
 /**
- * Add the codegraph server when the file has none. An existing entry is
+ * Add the projectmap server when the file has none. An existing entry is
  * the user's: nothing in it is changed, except that a block-style entry
- * missing `command` or `args` (it can't start without them) gets CodeGraph's.
+ * missing `command` or `args` (it can't start without them) gets ProjectMap's.
  */
-function upsertCodeGraphServer(lines: string[]): 'changed' | 'unchanged' | 'left-as-written' | 'blocked' {
+function upsertProjectMapServer(lines: string[]): 'changed' | 'unchanged' | 'left-as-written' | 'blocked' {
   const top = findTop(lines, 'mcp_servers');
   if (!top) {
     while (lines.length > 0 && (lines[lines.length - 1] ?? '').trim() === '') lines.pop();
     if (lines.length > 0) lines.push('');
-    lines.push('mcp_servers:', ...renderCodeGraphServer(2));
+    lines.push('mcp_servers:', ...renderProjectMapServer(2));
     return 'changed';
   }
 
   if (top.value !== '') {
-    if (findCodeGraphServer(lines)) return 'left-as-written';
+    if (findProjectMapServer(lines)) return 'left-as-written';
     // An empty one-line value (`{}`, `null`, `~`) is rewritten as a block; any
     // other one-line mapping holds the user's servers and is never rewritten.
     if (!/^(\{\s*\}|null|Null|NULL|~)$/.test(top.value)) return 'blocked';
-    lines.splice(top.line, 1, 'mcp_servers:', ...renderCodeGraphServer(2));
+    lines.splice(top.line, 1, 'mcp_servers:', ...renderProjectMapServer(2));
     return 'changed';
   }
 
   const { indent, children } = childrenOf(lines, top.line, top.end);
-  const existing = children.find((c) => c.key === 'codegraph');
+  const existing = children.find((c) => c.key === 'projectmap');
   if (!existing) {
-    lines.splice(contentEnd(lines, top.line, top.end), 0, ...renderCodeGraphServer(indent ?? 2));
+    lines.splice(contentEnd(lines, top.line, top.end), 0, ...renderProjectMapServer(indent ?? 2));
     return 'changed';
   }
   if (existing.value !== '') return 'unchanged';
@@ -345,7 +345,7 @@ function upsertCodeGraphServer(lines: string[]): 'changed' | 'unchanged' | 'left
   const keyIndent = own.indent ?? (indent ?? 2) * 2;
   const has = (key: string) => own.children.some((c) => c.key === key);
   const missing: string[] = [];
-  if (!has('command')) missing.push(`${' '.repeat(keyIndent)}command: codegraph`);
+  if (!has('command')) missing.push(`${' '.repeat(keyIndent)}command: projectmap`);
   if (!has('args')) missing.push(`${' '.repeat(keyIndent)}args: [serve, --mcp]`);
   if (missing.length === 0) return 'unchanged';
   lines.splice(contentEnd(lines, existing.line, existing.end), 0, ...missing);
@@ -383,27 +383,27 @@ function serverNames(lines: string[]): Set<string> {
 }
 
 /**
- * Take out the `- mcp-codegraph` line earlier installs appended to
+ * Take out the `- mcp-projectmap` line earlier installs appended to
  * `platform_toolsets.cli`. When the list names no other MCP server, the
  * line is removed, so every enabled server loads again. When it names
- * others too — an allowlist the user keeps — it becomes `- codegraph`, the
- * spelling every Hermes version reads as naming the server, so CodeGraph
- * stays in it. Reports an allowlist that doesn't include CodeGraph.
+ * others too — an allowlist the user keeps — it becomes `- projectmap`, the
+ * spelling every Hermes version reads as naming the server, so ProjectMap
+ * stays in it. Reports an allowlist that doesn't include ProjectMap.
  */
-function healCliToolsetEntry(lines: string[]): 'unchanged' | 'changed' | 'allowlist-without-codegraph' {
+function healCliToolsetEntry(lines: string[]): 'unchanged' | 'changed' | 'allowlist-without-projectmap' {
   const list = cliList(lines);
   if (!list) return 'unchanged';
   const servers = serverNames(lines);
   const names = (value: string) => servers.has(value) ? value
     : value.startsWith('mcp-') && servers.has(value.slice(4)) ? value.slice(4) : null;
-  const othersNamed = list.items.some((it) => { const n = names(it.value); return n !== null && n !== 'codegraph'; });
-  const ours = list.items.filter((it) => it.value === 'mcp-codegraph');
-  const bare = list.items.some((it) => it.value === 'codegraph');
+  const othersNamed = list.items.some((it) => { const n = names(it.value); return n !== null && n !== 'projectmap'; });
+  const ours = list.items.filter((it) => it.value === 'mcp-projectmap');
+  const bare = list.items.some((it) => it.value === 'projectmap');
 
-  if (ours.length === 0) return othersNamed && !bare ? 'allowlist-without-codegraph' : 'unchanged';
+  if (ours.length === 0) return othersNamed && !bare ? 'allowlist-without-projectmap' : 'unchanged';
   const [keep, ...drop] = ours;
   for (const it of [...drop].reverse()) lines.splice(it.line, 1);
-  if (othersNamed && !bare) lines[keep!.line] = lines[keep!.line]!.replace(/- +.*$/, '- codegraph');
+  if (othersNamed && !bare) lines[keep!.line] = lines[keep!.line]!.replace(/- +.*$/, '- projectmap');
   else lines.splice(keep!.line, 1);
   return 'changed';
 }

@@ -22,7 +22,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 const PACKAGE = JSON.stringify({ name: 'app', dependencies: { express: '^4.19.0', axios: '^1.0.0' } });
 
@@ -36,7 +36,7 @@ function project(files: Record<string, string>): string {
 }
 
 /** The routes the requests of the function or method `name` reach, by the pass that links them. */
-function reached(cg: CodeGraph, name: string, pass: 'http-client' | 'test-request' = 'http-client'): string[] {
+function reached(cg: ProjectMap, name: string, pass: 'http-client' | 'test-request' = 'http-client'): string[] {
   const from = [...cg.getNodesByKind('function'), ...cg.getNodesByKind('method')].filter((n) => n.name === name);
   expect(from.map((n) => n.name), name).toHaveLength(1);
   return cg
@@ -48,13 +48,13 @@ function reached(cg: CodeGraph, name: string, pass: 'http-client' | 'test-reques
 
 describe.each(['default', 'wasm'])('a request beside wildcard routes (%s)', (backend) => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   let kernel: string | undefined;
 
   beforeAll(async () => {
-    kernel = process.env.CODEGRAPH_KERNEL;
-    if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-    else delete process.env.CODEGRAPH_KERNEL;
+    kernel = process.env.PROJECTMAP_KERNEL;
+    if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+    else delete process.env.PROJECTMAP_KERNEL;
     root = project({
       'package.json': PACKAGE,
       'src/server.js': `const express = require('express')
@@ -104,14 +104,14 @@ async function loadKind (kind) { return fetch(\`/api/\${kind}\`) }
 module.exports = { loadAccounts, createAccount, replaceAccount, patchAccount, removeAccount, loadRole, listTags, loadPage, loadHome, loadUser, loadUserThroughBase, loadReport, createUser, loadFile, loadReports, loadKind }
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {
     cg?.close();
     if (root) fs.rmSync(root, { recursive: true, force: true });
-    if (kernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernel;
+    if (kernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernel;
   });
 
   it('reads every route, wildcards included', () => {
@@ -169,7 +169,7 @@ describe('one route and one request', () => {
       'src/client.js': `const axios = require('axios')\nasync function request (id, body) { return ${request} }\nmodule.exports = { request }\n`,
     });
     roots.push(root);
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(cg.getNodesByKind('route')).toHaveLength(1);
       return reached(cg, 'request');
@@ -222,7 +222,7 @@ describe('one route and one request', () => {
 
 describe("a test's request beside wildcard routes", () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeAll(async () => {
     root = project({
@@ -255,7 +255,7 @@ class PageControllerTests {
 }
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {

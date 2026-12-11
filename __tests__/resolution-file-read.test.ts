@@ -3,7 +3,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ReferenceResolver } from '../src/resolution';
 import type { ResolutionContext } from '../src/resolution/types';
 import { MAX_SOURCE_FILE_SIZE_BYTES } from '../src/file-limits';
@@ -14,13 +14,13 @@ vi.mock('fs', async (importOriginal) => ({ ...await importOriginal<typeof import
 
 describe('resolution file reads', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let resolver: ReferenceResolver;
   let context: ResolutionContext;
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-resolution-read-'));
-    cg = CodeGraph.initSync(root);
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-resolution-read-'));
+    cg = ProjectMap.initSync(root);
     resolver = new ReferenceResolver(root, cg.queries);
     context = resolver.getResolutionContext();
   });

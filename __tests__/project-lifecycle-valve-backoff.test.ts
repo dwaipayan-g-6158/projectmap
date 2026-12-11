@@ -14,14 +14,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { WalValveAbortError } from '../src/db/wal-valve';
 import { acquireProject } from '../src/mcp/project-lifecycle';
 
 /** The first wait after a stop (VALVE_RETRY_BASE_MS in project-lifecycle). */
 const VALVE_RETRY_BASE_MS = 5_000;
 
-/** The parts of a CodeGraph the lifecycle drives, with a sync that fails as told. */
+/** The parts of a ProjectMap the lifecycle drives, with a sync that fails as told. */
 function fakeGraph(fail: (call: number) => Error | null) {
   let calls = 0;
   const graph = {
@@ -52,7 +52,7 @@ describe('catch-up retries after the WAL valve stops it (#3273)', () => {
 
   beforeEach(async () => {
     root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cg-valve-backoff-')));
-    const cg = await CodeGraph.init(root);
+    const cg = await ProjectMap.init(root);
     cg.close();
     stderr = [];
     vi.spyOn(process.stderr, 'write').mockImplementation(((chunk: string | Uint8Array) => {
@@ -70,7 +70,7 @@ describe('catch-up retries after the WAL valve stops it (#3273)', () => {
 
   it('waits 5 s, then 10 s, before trying again, and stops once a catch-up finishes', async () => {
     const graph = fakeGraph((call) => (call <= 2 ? valveAbort() : null));
-    const lease = acquireProject(root, () => graph as unknown as CodeGraph, {});
+    const lease = acquireProject(root, () => graph as unknown as ProjectMap, {});
     try {
       await lease.ready();
       expect(graph.syncCalls).toBe(1);
@@ -105,7 +105,7 @@ describe('catch-up retries after the WAL valve stops it (#3273)', () => {
 
   it('still retries any other failure on the next tick, as before', async () => {
     const graph = fakeGraph((call) => (call === 1 ? new Error('disk I/O error') : null));
-    const lease = acquireProject(root, () => graph as unknown as CodeGraph, {});
+    const lease = acquireProject(root, () => graph as unknown as ProjectMap, {});
     try {
       await lease.ready();
       expect(graph.syncCalls).toBe(1);

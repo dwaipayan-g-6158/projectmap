@@ -15,7 +15,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractImportMappings, extractReExports } from '../src/resolution/import-resolver';
 
 const bindings = (source: string) =>
@@ -106,7 +106,7 @@ export function run() { return util$.helper(); }
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       const callers = (file: string, name: string) => {
         const target = cg.getNodesInFile(file).find((n) => n.kind === 'function' && n.name === name);
@@ -146,7 +146,7 @@ export function gapCursor(): Command { return () => true; }
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       const targets = (file: string) =>
         cg

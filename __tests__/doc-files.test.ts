@@ -23,7 +23,7 @@ describe('isDocumentFile', () => {
     }
   });
 
-  it('yields to an extension a codegraph.json override maps to a language', () => {
+  it('yields to an extension a projectmap.json override maps to a language', () => {
     expect(isDocumentFile('x.txt', { '.txt': 'python' } as any)).toBe(false);
   });
 });
@@ -97,7 +97,7 @@ describe('classifyDocFile (every file)', () => {
   });
 
   it('never reads the index folder, git, a dotfile or an unknown extensionless name', () => {
-    for (const p of ['.codegraph/.gitignore', '.codegraph/codegraph.db-wal', '.git/config', 'sub/.git/HEAD', '.gitignore', '.prettierrc', 'src/old', 'bin/run']) {
+    for (const p of ['.projectmap/.gitignore', '.projectmap/projectmap.db-wal', '.git/config', 'sub/.git/HEAD', '.gitignore', '.prettierrc', 'src/old', 'bin/run']) {
       expect(classifyDocFile(p), p).toBeNull();
     }
   });

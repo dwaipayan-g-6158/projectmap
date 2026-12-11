@@ -8,7 +8,7 @@
  * the old daemon held the project's writer lock and file watcher, so no daemon
  * from the new install could start. Daemons from before the fix cannot notice
  * the upgrade themselves, so the launcher acts: a daemon of an OLDER release is
- * stopped the way `codegraph daemon` stops one (identity-checked SIGTERM, a
+ * stopped the way `projectmap daemon` stops one (identity-checked SIGTERM, a
  * graceful shutdown on POSIX) and one from the launcher's own install takes its
  * place. The launcher hears an older daemon's hello on its own socket, or —
  * when it listens elsewhere (on Windows, daemons before #2278 named their pipe
@@ -28,16 +28,16 @@ import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { encodeLockInfo, getDaemonPidPath, getDaemonSocketPath } from '../src/mcp/daemon-paths';
 import { isProcessAlive, stopOlderDaemon } from '../src/mcp/daemon-registry';
 import { connectWithHello } from '../src/mcp/proxy';
-import { CodeGraphPackageVersion, isOlderRelease } from '../src/mcp/version';
+import { ProjectMapPackageVersion, isOlderRelease } from '../src/mcp/version';
 import { getWriterPidPath, readWriterLock, swapWriterLock } from '../src/mcp/writer-lock';
 import { WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 import { recordSpawns, removeSpawnLog, settleLosingCandidates } from './daemon-candidates';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 const DIST = path.resolve(__dirname, '../dist');
 const NODE_MODULES = path.resolve(__dirname, '../node_modules');
 const OLDER_DAEMON = path.resolve(__dirname, 'fixtures/older-daemon.cjs');
@@ -106,7 +106,7 @@ describe('connectWithHello', () => {
   ])('reports a %s daemon as %s', async (version, expected, logged) => {
     const socketPath = listenPath(dir, 'daemon');
     server = net.createServer((socket) => {
-      socket.write(JSON.stringify({ codegraph: version, pid: process.pid, socketPath, protocol: 1 }) + '\n');
+      socket.write(JSON.stringify({ projectmap: version, pid: process.pid, socketPath, protocol: 1 }) + '\n');
     });
     await listen(server, socketPath);
     const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
@@ -124,7 +124,7 @@ describe('swapWriterLock', () => {
   let root: string;
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-writer-swap-'));
-    fs.mkdirSync(path.join(root, '.codegraph'));
+    fs.mkdirSync(path.join(root, '.projectmap'));
   });
   afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
@@ -141,7 +141,7 @@ describe('swapWriterLock', () => {
     fs.rmSync(file);
     expect(swapWriterLock(root, 333, record(444, 'daemon'))).toBe(false);
     expect(fs.existsSync(file)).toBe(false);
-    expect(fs.readdirSync(path.join(root, '.codegraph'))).toEqual([]);
+    expect(fs.readdirSync(path.join(root, '.projectmap'))).toEqual([]);
   });
 });
 
@@ -174,7 +174,7 @@ describe('stopOlderDaemon', () => {
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-older-daemon-'));
-    fs.mkdirSync(path.join(root, '.codegraph'));
+    fs.mkdirSync(path.join(root, '.projectmap'));
     pidPath = getDaemonPidPath(root);
     socketPath = getDaemonSocketPath(root);
     server = null;
@@ -193,7 +193,7 @@ describe('stopOlderDaemon', () => {
     const pid = startDetachedProcess();
     pids.push(pid);
     server = net.createServer((socket) => {
-      socket.end(JSON.stringify({ protocol: 1, codegraph: version, pid: helloPid ?? pid, socketPath }) + '\n');
+      socket.end(JSON.stringify({ protocol: 1, projectmap: version, pid: helloPid ?? pid, socketPath }) + '\n');
     });
     await listen(server, socketPath);
     const lock = encodeLockInfo({ pid, version, socketPath, startedAt: Date.now() });
@@ -299,7 +299,7 @@ describe('stopOlderDaemon', () => {
 
   it('has nothing to stop without a lock, and leaves a listening socket alone', async () => {
     server = net.createServer((socket) => {
-      socket.end(JSON.stringify({ protocol: 1, codegraph: '1.6.1', pid: process.pid, socketPath }) + '\n');
+      socket.end(JSON.stringify({ protocol: 1, projectmap: '1.6.1', pid: process.pid, socketPath }) + '\n');
     });
     await listen(server, socketPath);
     expect(await stopOlderDaemon(root, '1.6.2')).toBeNull();
@@ -313,7 +313,7 @@ describe('stopOlderDaemon', () => {
 });
 
 /**
- * A CodeGraph install of `version`: this build's dist/, hard-linked file by
+ * A ProjectMap install of `version`: this build's dist/, hard-linked file by
  * file (copied where a link is refused), next to a package.json of that version
  * and a link to this checkout's node_modules.
  */
@@ -415,7 +415,7 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
   beforeEach(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-older-version-'));
     fs.writeFileSync(path.join(tempDir, 'app.ts'), 'export function appMain() { return 1; }\n');
-    const cg = await CodeGraph.init(tempDir);
+    const cg = await ProjectMap.init(tempDir);
     try { await cg.indexAll(); } finally { cg.close(); }
     realRoot = fs.realpathSync(tempDir);
   });
@@ -431,7 +431,7 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
       await exited;
     }));
     sessions.length = 0;
-    const lockPid = (): number | null => readJson(path.join(realRoot, '.codegraph', 'daemon.pid'))?.pid ?? null;
+    const lockPid = (): number | null => readJson(path.join(realRoot, '.projectmap', 'daemon.pid'))?.pid ?? null;
     await settleLosingCandidates(tempDir, lockPid);
     const holder = lockPid();
     if (holder) daemonPids.add(holder);
@@ -447,15 +447,15 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
 
   /** An agent session: `install`'s launcher, `serve --mcp` in the project. */
   function startSession(install: string | null, env: NodeJS.ProcessEnv = {}): Session {
-    const bin = install ? path.join(install, 'dist', 'bin', 'codegraph.js') : BIN;
+    const bin = install ? path.join(install, 'dist', 'bin', 'projectmap.js') : BIN;
     const recorder = recordSpawns(tempDir);
     const child = spawn(process.execPath, [...WASM_RUNTIME_FLAGS, ...recorder.args, bin, 'serve', '--mcp'], {
       cwd: tempDir,
       stdio: ['pipe', 'pipe', 'pipe'],
       env: {
         ...process.env,
-        CODEGRAPH_MCP_LOG_ATTACH: '1',
-        CODEGRAPH_DAEMON_IDLE_TIMEOUT_MS: '30000',
+        PROJECTMAP_MCP_LOG_ATTACH: '1',
+        PROJECTMAP_DAEMON_IDLE_TIMEOUT_MS: '30000',
         ...recorder.env,
         ...env,
       },
@@ -478,22 +478,22 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
   }
 
   async function status(session: Session, id: number, label: string): Promise<any> {
-    send(session, { jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'codegraph_status', arguments: {} } });
+    send(session, { jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'projectmap_status', arguments: {} } });
     const reply = await waitFor(() => findResponse(session.stdout, id), 20000, label).catch((err: Error) => {
       throw new Error(`${err.message}\n--- stderr ---\n${session.stderr.join('\n')}\n--- daemon.log ---\n${daemonLog()}`);
     });
     expect(reply.error, label).toBeUndefined();
     expect(reply.result?.isError, label).not.toBe(true);
-    expect(JSON.stringify(reply.result), label).toContain('CodeGraph Status');
+    expect(JSON.stringify(reply.result), label).toContain('ProjectMap Status');
     return reply;
   }
 
   const attachedLine = (session: Session): string | undefined =>
     session.stderr.find((l) => l.includes('Attached to shared daemon'));
-  const daemonLock = (): any => readJson(path.join(realRoot, '.codegraph', 'daemon.pid'));
-  const writerLock = (): any => readJson(path.join(realRoot, '.codegraph', 'writer.pid'));
+  const daemonLock = (): any => readJson(path.join(realRoot, '.projectmap', 'daemon.pid'));
+  const writerLock = (): any => readJson(path.join(realRoot, '.projectmap', 'writer.pid'));
   const daemonLog = (): string => {
-    try { return fs.readFileSync(path.join(realRoot, '.codegraph', 'daemon.log'), 'utf8'); } catch { return ''; }
+    try { return fs.readFileSync(path.join(realRoot, '.projectmap', 'daemon.log'), 'utf8'); } catch { return ''; }
   };
 
   /** A session of `install` attached to a daemon of its own, which owns the project. */
@@ -515,7 +515,7 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
     const child = spawn(process.execPath, [...WASM_RUNTIME_FLAGS, BIN, 'serve', '--mcp', '--path', realRoot], {
       cwd: tempDir,
       stdio: ['pipe', 'pipe', 'pipe'],
-      env: { ...process.env, CODEGRAPH_DAEMON_INTERNAL: '1', CODEGRAPH_DAEMON_IDLE_TIMEOUT_MS: '30000', ...env },
+      env: { ...process.env, PROJECTMAP_DAEMON_INTERNAL: '1', PROJECTMAP_DAEMON_IDLE_TIMEOUT_MS: '30000', ...env },
     }) as ChildProcessWithoutNullStreams;
     child.on('error', () => { /* ignore */ });
     child.stdout.resume();
@@ -528,7 +528,7 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
   /** The slot as a launcher that just stopped an older daemon holds it: this test process stands in. */
   function holdWriterSlotForSuccessor(): string {
     const claim = JSON.stringify({ pid: process.pid, mode: 'handover', startedAt: Date.now(), ready: false }) + '\n';
-    fs.writeFileSync(path.join(realRoot, '.codegraph', 'writer.pid'), claim);
+    fs.writeFileSync(path.join(realRoot, '.projectmap', 'writer.pid'), claim);
     return claim;
   }
 
@@ -540,9 +540,9 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
     const [strangerCode] = await once(stranger.child, 'exit');
     expect(strangerCode).toBe(1);
     expect(stranger.log.join('\n')).toContain(`writer lock held by PID ${process.pid} (handover mode)`);
-    expect(fs.readFileSync(path.join(realRoot, '.codegraph', 'writer.pid'), 'utf8')).toBe(claim);
+    expect(fs.readFileSync(path.join(realRoot, '.projectmap', 'writer.pid'), 'utf8')).toBe(claim);
 
-    const successor = startDaemon({ CODEGRAPH_DAEMON_HANDOVER: String(process.pid) });
+    const successor = startDaemon({ PROJECTMAP_DAEMON_HANDOVER: String(process.pid) });
     await waitFor(
       () => daemonLock()?.pid === successor.child.pid && successor.log.some((l) => l.includes('Listening on')),
       20000, 'the successor to listen',
@@ -557,9 +557,9 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
     // cannot get the writer slot, so it will give up.
     const candidate = startDetachedProcess();
     daemonPids.add(candidate);
-    const pidPath = path.join(realRoot, '.codegraph', 'daemon.pid');
+    const pidPath = path.join(realRoot, '.projectmap', 'daemon.pid');
     const candidateLock = encodeLockInfo({
-      pid: candidate, version: CodeGraphPackageVersion, socketPath: getDaemonSocketPath(realRoot), startedAt: Date.now(),
+      pid: candidate, version: ProjectMapPackageVersion, socketPath: getDaemonSocketPath(realRoot), startedAt: Date.now(),
     });
     fs.writeFileSync(pidPath, candidateLock);
 
@@ -569,7 +569,7 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
     expect(yieldingCode).toBe(0);
     expect(yielding.log.join('\n')).toContain(`Another daemon (pid ${candidate}) already holds the lock`);
 
-    const successor = startDaemon({ CODEGRAPH_DAEMON_HANDOVER: String(process.pid) });
+    const successor = startDaemon({ PROJECTMAP_DAEMON_HANDOVER: String(process.pid) });
     await waitFor(
       () => successor.log.some((l) => l.includes(`Waiting for daemon candidate pid ${candidate}`)),
       20000, 'the successor to wait for the candidate',
@@ -593,7 +593,7 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
     // then, it would claim it — with the code of the install being replaced.
     let next = 100;
     const calling = setInterval(() => {
-      send(before.session, { jsonrpc: '2.0', id: next++, method: 'tools/call', params: { name: 'codegraph_status', arguments: {} } });
+      send(before.session, { jsonrpc: '2.0', id: next++, method: 'tools/call', params: { name: 'projectmap_status', arguments: {} } });
     }, 20);
     let after: Session;
     try {
@@ -605,7 +605,7 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
     }
     const lock = daemonLock();
     daemonPids.add(lock.pid);
-    expect(lock.version).toBe(CodeGraphPackageVersion);
+    expect(lock.version).toBe(ProjectMapPackageVersion);
     expect(writerLock()).toMatchObject({ pid: lock.pid, mode: 'daemon' });
     await status(after, 2, 'a tool call through the new daemon');
 
@@ -623,19 +623,19 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
 
     const after = startSession(null);
     const stopped = await waitFor(
-      () => after.stderr.find((l) => l.includes('[CodeGraph MCP] Stopped')),
+      () => after.stderr.find((l) => l.includes('[ProjectMap MCP] Stopped')),
       30000, 'the older daemon to be stopped',
     );
-    expect(stopped).toContain(`the CodeGraph ${OLDER} daemon (pid ${before.pid})`);
-    expect(stopped).toContain(`from this install (${CodeGraphPackageVersion})`);
+    expect(stopped).toContain(`the ProjectMap ${OLDER} daemon (pid ${before.pid})`);
+    expect(stopped).toContain(`from this install (${ProjectMapPackageVersion})`);
     expect(await waitProcessExit(before.pid, 10000)).toBe(true);
 
     const attached = await waitFor(() => attachedLine(after), 20000, 'the new session to attach');
     const lock = daemonLock();
     daemonPids.add(lock.pid);
-    expect(lock.version).toBe(CodeGraphPackageVersion);
+    expect(lock.version).toBe(ProjectMapPackageVersion);
     expect(lock.pid).not.toBe(before.pid);
-    expect(attached).toContain(`(pid ${lock.pid}, v${CodeGraphPackageVersion})`);
+    expect(attached).toContain(`(pid ${lock.pid}, v${ProjectMapPackageVersion})`);
     await status(after, 2, 'a tool call through the new daemon');
     // The replacement owns updates for the project: writer lock and watcher,
     // handed to it by the launcher that held the slot through the stop.
@@ -675,16 +675,16 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
 
       const session = startSession(null);
       const stopped = await waitFor(
-        () => session.stderr.find((l) => l.includes('[CodeGraph MCP] Stopped')),
+        () => session.stderr.find((l) => l.includes('[ProjectMap MCP] Stopped')),
         30000, 'the older daemon to be stopped',
       );
-      expect(stopped).toContain(`the CodeGraph ${OLDER} daemon (pid ${older.pid})`);
+      expect(stopped).toContain(`the ProjectMap ${OLDER} daemon (pid ${older.pid})`);
       expect(await waitProcessExit(older.pid!, 10000)).toBe(true);
       const attached = await waitFor(() => attachedLine(session), 20000, 'the session to attach');
       const lock = daemonLock();
       daemonPids.add(lock.pid);
-      expect(lock.version).toBe(CodeGraphPackageVersion);
-      expect(attached).toContain(`(pid ${lock.pid}, v${CodeGraphPackageVersion})`);
+      expect(lock.version).toBe(ProjectMapPackageVersion);
+      expect(attached).toContain(`(pid ${lock.pid}, v${ProjectMapPackageVersion})`);
       expect(writerLock()).toMatchObject({ pid: lock.pid, mode: 'daemon' });
       expect(daemonLog()).toContain(`Took over the writer lock from launcher pid ${session.child.pid}`);
       await status(session, 2, 'a tool call through the new daemon');
@@ -694,7 +694,7 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
   }, 90000);
 
   it('never stops a daemon from a newer install', async () => {
-    const retry = { CODEGRAPH_DAEMON_RETRY_MS: '300', CODEGRAPH_DAEMON_RETRY_MAX_MS: '600' };
+    const retry = { PROJECTMAP_DAEMON_RETRY_MS: '300', PROJECTMAP_DAEMON_RETRY_MAX_MS: '600' };
     const newer = await sessionWithDaemon(newerInstall, NEWER);
     const lock = daemonLock();
 
@@ -706,7 +706,7 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
     );
     await status(current, 2, 'a tool call served in-process');
     expect(current.stderr.some((l) => l.includes('Serving reads in-process without auto-sync'))).toBe(true);
-    expect(current.stderr.some((l) => l.includes('[CodeGraph MCP] Stopped'))).toBe(false);
+    expect(current.stderr.some((l) => l.includes('[ProjectMap MCP] Stopped'))).toBe(false);
 
     expect(isAlive(newer.pid)).toBe(true);
     expect(daemonLock()).toEqual(lock);
@@ -722,8 +722,8 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
     const install = makeInstall('0.0.2');
     try {
       const before = await sessionWithDaemon(install, '0.0.2', {
-        CODEGRAPH_DAEMON_INSTALL_CHECK_MS: '200',
-        CODEGRAPH_DAEMON_RETRY_MS: '0',
+        PROJECTMAP_DAEMON_INSTALL_CHECK_MS: '200',
+        PROJECTMAP_DAEMON_RETRY_MS: '0',
       });
       fs.writeFileSync(path.join(install, 'package.json'), JSON.stringify({ name: '@colbymchenry/codegraph', version: '0.0.3' }) + '\n');
       expect(await waitProcessExit(before.pid, 10000)).toBe(true);
@@ -735,7 +735,7 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
 
       await status(before.session, 3, 'a tool call after the daemon exited');
       const stderr = before.session.stderr.join('\n');
-      expect(stderr).toContain("this session's CodeGraph install was upgraded or removed");
+      expect(stderr).toContain("this session's ProjectMap install was upgraded or removed");
       expect(stderr).not.toContain('File watcher active');
       expect(writerLock()).toBeNull();
 

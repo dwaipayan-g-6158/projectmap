@@ -3,12 +3,12 @@
  *
  * Reading an index needs the database and the graph layers, a small part of
  * the code. Extraction, resolution and everything they pull in are about 90%
- * of it, and loading them took most of a `codegraph callers` run. `require()`
+ * of it, and loading them took most of a `projectmap callers` run. `require()`
  * is sync and cached on the CommonJS build, so `src/index.ts` can reach them at
  * the moment it needs them, from sync and async code alike.
  *
  * vitest's module transform can't service a lazy `require` of a `.ts` file (see
- * `loadCodeGraphForTests` in `mcp/tools.ts`), so the suite replaces this file
+ * `loadProjectMapForTests` in `mcp/tools.ts`), so the suite replaces this file
  * with `__tests__/lazy-engine-eager.ts`, which imports the same modules up
  * front: an alias in `vitest.config.mts`. `__tests__/lazy-engine.test.ts` runs
  * this one, through the built CLI.

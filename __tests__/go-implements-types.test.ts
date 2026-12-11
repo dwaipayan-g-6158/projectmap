@@ -18,7 +18,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import type { Node } from '../src/types';
 
 const FILES: Record<string, string> = {
@@ -215,7 +215,7 @@ func (s *kvServer) Range(ctx context.Context, r *pb.RangeRequest) (*pb.RangeResp
 
 describe('go-implements compares what the signatures say of the types', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   const implementers = (iface: string): string[] => {
     const node = cg.getNodesByKind('interface').find((n: Node) => n.name === iface);
     expect(node, iface).toBeDefined();
@@ -229,7 +229,7 @@ describe('go-implements compares what the signatures say of the types', () => {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), text);
     }
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
   }, 60_000);
 
   afterAll(() => {

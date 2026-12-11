@@ -15,7 +15,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const STORE = `package store
 
@@ -56,15 +56,15 @@ func Stamp() int {
 }
 `;
 
-const projects: Array<{ root: string; cg: CodeGraph }> = [];
+const projects: Array<{ root: string; cg: ProjectMap }> = [];
 
-async function indexProject(files: Record<string, string>): Promise<CodeGraph> {
+async function indexProject(files: Record<string, string>): Promise<ProjectMap> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-go-nested-mod-'));
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   projects.push({ root, cg });
   return cg;
 }
@@ -77,7 +77,7 @@ afterAll(() => {
 });
 
 /** `file::qualifiedName` of every `kind` target of the symbol `name` in `file`. */
-function targets(cg: CodeGraph, file: string, name: string, kind = 'calls'): string[] {
+function targets(cg: ProjectMap, file: string, name: string, kind = 'calls'): string[] {
   const fn = cg.getNodesInFile(file).find((n) => n.name === name);
   expect(fn, `${name} in ${file}`).toBeDefined();
   return cg
@@ -89,7 +89,7 @@ function targets(cg: CodeGraph, file: string, name: string, kind = 'calls'): str
 }
 
 describe('Go module in a subdirectory (#2322)', () => {
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     cg = await indexProject({
       'svc/go.mod': 'module example.com/app/svc\n\ngo 1.22\n',
@@ -117,7 +117,7 @@ describe('Go module in a subdirectory (#2322)', () => {
 });
 
 describe('Go modules side by side (#2322)', () => {
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     cg = await indexProject({
       // etcd's shape: a root module, and a sibling whose path is not under it.
@@ -206,7 +206,7 @@ func generate() {
 });
 
 describe('Names written through a package of a nested module (#2322)', () => {
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     cg = await indexProject({
       'src/go.mod': 'module example.com/harbor/src\n\ngo 1.22\n',
@@ -286,7 +286,7 @@ func (r *Reporter) Total() int64 {
 });
 
 describe('Two Go modules declaring the same path (#2322)', () => {
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     const files: Record<string, string> = {};
     for (const copy of ['v1', 'v2']) {
@@ -311,7 +311,7 @@ describe('Two Go modules declaring the same path (#2322)', () => {
 });
 
 describe('Go module at the project root', () => {
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     cg = await indexProject({
       'go.mod': 'module example.com/app/svc\n\ngo 1.22\n',

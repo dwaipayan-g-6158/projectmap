@@ -18,7 +18,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { DatabaseConnection, getDatabasePath } from '../src/db';
 import { CURRENT_SCHEMA_VERSION, getCurrentVersion, runMigrations } from '../src/db/migrations';
 import { QueryBuilder } from '../src/db/queries';
@@ -207,7 +207,7 @@ const EDITED: Scenario[] = [
 ];
 
 let root: string | undefined;
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 let db: DatabaseConnection | undefined;
 
 afterEach(() => {
@@ -226,7 +226,7 @@ function write(dir: string, files: Files): void {
   }
 }
 
-function routeLinks(graph: CodeGraph): Links {
+function routeLinks(graph: ProjectMap): Links {
   const links: Links = {};
   for (const route of graph.getNodesByKind('route')) {
     links[route.name] = graph
@@ -248,7 +248,7 @@ async function freshRouteLinks(files: Files): Promise<Links> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-route-module-fresh-'));
   try {
     write(dir, files);
-    const fresh = await CodeGraph.init(dir, { index: true });
+    const fresh = await ProjectMap.init(dir, { index: true });
     try {
       return routeLinks(fresh);
     } finally {
@@ -263,7 +263,7 @@ describe('sync links a route to the module it lazily loads', () => {
   it.each(SCENARIOS)('when the module is added after the router: $name', async (s) => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-route-module-'));
     write(root, s.initial);
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     expect(routeLinks(cg)).toEqual(unlinked(s.expected));
 
     write(root, s.added);
@@ -279,7 +279,7 @@ describe('sync links a route to the module it lazily loads', () => {
   it.each(EDITED)('when an edit gives the module its component: $name', async (s) => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-route-module-'));
     write(root, s.initial);
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     expect(routeLinks(cg)).toEqual(unlinked(s.expected));
 
     write(root, s.added);
@@ -293,7 +293,7 @@ describe('sync links a route to the module it lazily loads', () => {
     const [react] = SCENARIOS;
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-route-module-'));
     write(root, { ...react!.initial, ...react!.added });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     expect(routeLinks(cg)['/team']).toEqual(['references src/pages/Team.tsx::Team']);
 
     fs.rmSync(path.join(root, 'src/pages/Team.tsx'));
@@ -310,7 +310,7 @@ describe('sync links a route to the module it lazily loads', () => {
     const [react] = SCENARIOS;
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-route-module-'));
     write(root, react!.initial);
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     cg.close();
     cg = undefined;
 
@@ -327,7 +327,7 @@ describe('sync links a route to the module it lazily loads', () => {
     db.close();
     db = undefined;
 
-    cg = await CodeGraph.open(root);
+    cg = await ProjectMap.open(root);
     write(root, react!.added);
     await cg.sync();
     expect(routeLinks(cg)).toEqual(react!.expected);

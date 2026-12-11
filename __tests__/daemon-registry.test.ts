@@ -28,7 +28,7 @@ async function deadPid(): Promise<number> {
 }
 
 function rec(root: string, pid: number, startedAt = Date.now()): DaemonRecord {
-  return { root, pid, version: '1.0.0', socketPath: `${root}/.codegraph/daemon.sock`, startedAt };
+  return { root, pid, version: '1.0.0', socketPath: `${root}/.projectmap/daemon.sock`, startedAt };
 }
 
 function waitForExit(child: ReturnType<typeof spawn>): Promise<void> {
@@ -39,13 +39,13 @@ function waitForExit(child: ReturnType<typeof spawn>): Promise<void> {
 
 /**
  * A live process standing in for a daemon. Its command line reads like a
- * CodeGraph MCP server's: one that is plainly another program would make its
+ * ProjectMap MCP server's: one that is plainly another program would make its
  * lock stale (#2770).
  */
 function startDetachedProcess(): number {
   const source = [
     "const { spawn } = require('child_process');",
-    "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', 'codegraph.js', 'serve', '--mcp'], { detached: true, stdio: 'ignore' });",
+    "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', 'projectmap.js', 'serve', '--mcp'], { detached: true, stdio: 'ignore' });",
     'child.unref();',
     'console.log(child.pid);',
   ].join(' ');
@@ -66,7 +66,7 @@ describe('daemon-registry', () => {
     process.env.HOME = tmpHome; // os.homedir() honors HOME (POSIX) ...
     process.env.USERPROFILE = tmpHome; // ... and USERPROFILE (Windows)
     // Sanity: the registry must resolve under our temp home, or the test would
-    // pollute the real ~/.codegraph.
+    // pollute the real ~/.projectmap.
     expect(getRegistryDir().startsWith(tmpHome)).toBe(true);
   });
 
@@ -86,13 +86,13 @@ describe('daemon-registry', () => {
     });
   });
 
-  it('does not signal a live PID unless its socket identifies a CodeGraph daemon', async () => {
+  it('does not signal a live PID unless its socket identifies a ProjectMap daemon', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-foreign-daemon-'));
-    fs.mkdirSync(path.join(root, '.codegraph'));
+    fs.mkdirSync(path.join(root, '.projectmap'));
     const pid = startDetachedProcess();
     fs.writeFileSync(
       getDaemonPidPath(root),
-      encodeLockInfo({ pid, version: 'test', socketPath: path.join(root, '.codegraph', 'missing.sock'), startedAt: Date.now() }),
+      encodeLockInfo({ pid, version: 'test', socketPath: path.join(root, '.projectmap', 'missing.sock'), startedAt: Date.now() }),
     );
 
     try {
@@ -106,15 +106,15 @@ describe('daemon-registry', () => {
     }
   });
 
-  it('clears, without signalling it, the lock of a live process that is not a CodeGraph server (#2770)', async () => {
+  it('clears, without signalling it, the lock of a live process that is not a ProjectMap server (#2770)', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-foreign-holder-'));
-    fs.mkdirSync(path.join(root, '.codegraph'));
+    fs.mkdirSync(path.join(root, '.projectmap'));
     const holder = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
     const pid = holder.pid!;
     try {
       fs.writeFileSync(
         getDaemonPidPath(root),
-        encodeLockInfo({ pid, version: 'test', socketPath: path.join(root, '.codegraph', 'missing.sock'), startedAt: Date.now() }),
+        encodeLockInfo({ pid, version: 'test', socketPath: path.join(root, '.projectmap', 'missing.sock'), startedAt: Date.now() }),
       );
       expect((await stopDaemonAt(root, { preserveUnverified: true })).outcome).toBe('not-running');
       expect(fs.existsSync(getDaemonPidPath(root))).toBe(false);
@@ -134,11 +134,11 @@ describe('daemon-registry', () => {
 
   it.each([false, true])('confirms daemon termination (refused: %s)', async (refused) => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-daemon-identity-'));
-    fs.mkdirSync(path.join(root, '.codegraph'));
+    fs.mkdirSync(path.join(root, '.projectmap'));
     const socketPath = getDaemonSocketPath(root);
     const pid = startDetachedProcess();
     const server = net.createServer((socket) => {
-      socket.end(`${JSON.stringify({ protocol: 1, codegraph: 'test', pid, socketPath })}\n`);
+      socket.end(`${JSON.stringify({ protocol: 1, projectmap: 'test', pid, socketPath })}\n`);
     });
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
@@ -183,12 +183,12 @@ describe('daemon-registry', () => {
     root: string,
     onTerm: (daemon: { server: net.Server; pidPath: string; exitAfter: (ms: number) => void }) => void,
   ): Promise<{ root: string; pid: number; pidPath: string; signalled: (signal: string) => boolean; dispose: () => Promise<void> }> {
-    fs.mkdirSync(path.join(root, '.codegraph'));
+    fs.mkdirSync(path.join(root, '.projectmap'));
     const socketPath = getDaemonSocketPath(root);
     const pidPath = getDaemonPidPath(root);
     const pid = startDetachedProcess();
     const server = net.createServer((socket) => {
-      socket.end(`${JSON.stringify({ protocol: 1, codegraph: 'test', pid, socketPath })}\n`);
+      socket.end(`${JSON.stringify({ protocol: 1, projectmap: 'test', pid, socketPath })}\n`);
     });
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
@@ -279,7 +279,7 @@ describe('daemon-registry', () => {
 
   it('preserves a newer lock installed during a successful stop identity probe', async () => {
     const root = fs.mkdtempSync(path.join(tmpHome, 'stop-race-'));
-    fs.mkdirSync(path.join(root, '.codegraph'));
+    fs.mkdirSync(path.join(root, '.projectmap'));
     const pid = startDetachedProcess();
     const socketPath = getDaemonSocketPath(root);
     const pidPath = getDaemonPidPath(root);
@@ -288,7 +288,7 @@ describe('daemon-registry', () => {
     fs.writeFileSync(pidPath, encodeLockInfo(original));
     const server = net.createServer(socket => {
       fs.writeFileSync(pidPath, replacement);
-      socket.end(JSON.stringify({ protocol: 1, codegraph: 'test', pid }) + '\n');
+      socket.end(JSON.stringify({ protocol: 1, projectmap: 'test', pid }) + '\n');
     });
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
@@ -357,7 +357,7 @@ describe('daemon-registry', () => {
       socket.end(JSON.stringify({
         protocol: 1,
         pid: process.pid,
-        codegraph: '1.5.0',
+        projectmap: '1.5.0',
         socketPath,
       }) + '\n');
     });
@@ -380,7 +380,7 @@ describe('daemon-registry', () => {
     fs.writeFileSync(pidPath, encodeLockInfo({
       pid: process.pid,
       version: '1.5.0',
-      socketPath: path.join(root, '.codegraph', 'missing.sock'),
+      socketPath: path.join(root, '.projectmap', 'missing.sock'),
       startedAt: Date.now() - 60_000,
     }));
 
@@ -388,7 +388,7 @@ describe('daemon-registry', () => {
       root,
       pid: process.pid,
       version: '1.5.0',
-      socketPath: path.join(root, '.codegraph', 'missing.sock'),
+      socketPath: path.join(root, '.projectmap', 'missing.sock'),
       startedAt: Date.now() - 60_000,
     });
 
@@ -467,7 +467,7 @@ describe('daemon-registry', () => {
     const lock = encodeLockInfo({
       pid: process.pid,
       version: '1.5.0',
-      socketPath: path.join(root, '.codegraph', 'not-listening.sock'),
+      socketPath: path.join(root, '.projectmap', 'not-listening.sock'),
       startedAt: 1,
     });
     fs.mkdirSync(path.dirname(pidPath), { recursive: true });

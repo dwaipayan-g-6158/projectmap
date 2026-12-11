@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Check mode over real projects: index each one with CODEGRAPH_KERNEL_RESOLVE=check,
+// Check mode over real projects: index each one with PROJECTMAP_KERNEL_RESOLVE=check,
 // so every call of every resolution function the native kernel answers is
 // answered by both engines and compared field by field (src/resolution/kernel-route.ts),
 // and print per function: the calls, those the gate kept in TypeScript, those the
@@ -10,7 +10,7 @@
 //
 //   node scripts/resolve-parity.mjs [--dist <dist>] [--pool] [--keep] <project> [project…]
 //
-// A project is copied (without .codegraph, node_modules, .git) and indexed in a
+// A project is copied (without .projectmap, node_modules, .git) and indexed in a
 // process of its own with the build in <dist> (default: this checkout's dist/).
 // Resolution runs on one thread unless --pool (then the resolver workers count
 // too: each thread appends its counts to the same file). Exits 1 on any
@@ -37,14 +37,14 @@ if (projects.length === 0) {
   console.error('usage: resolve-parity.mjs [--dist <dist>] [--pool] [--keep] <project> [project…]');
   process.exit(2);
 }
-const cli = join(dist, 'bin', 'codegraph.js');
+const cli = join(dist, 'bin', 'projectmap.js');
 if (!existsSync(cli)) {
   console.error(`no build at ${dist} (npm run build)`);
   process.exit(2);
 }
 
 const FIELDS = ['calls', 'gated', 'answered', 'deferred', 'reference', 'failed', 'differences', 'gateViolations', 'results', 'nulls', 'trues'];
-const SKIP = new Set(['.codegraph', 'node_modules', '.git']);
+const SKIP = new Set(['.projectmap', 'node_modules', '.git']);
 let bad = false;
 const all = {};
 
@@ -61,13 +61,13 @@ for (const project of projects) {
       maxBuffer: 1 << 28,
       env: {
         ...process.env,
-        CODEGRAPH_KERNEL_RESOLVE: 'check',
-        CODEGRAPH_KERNEL_RESOLVE_STATS: stats,
-        CODEGRAPH_NO_DAEMON: '1',
-        CODEGRAPH_TELEMETRY: '0',
+        PROJECTMAP_KERNEL_RESOLVE: 'check',
+        PROJECTMAP_KERNEL_RESOLVE_STATS: stats,
+        PROJECTMAP_NO_DAEMON: '1',
+        PROJECTMAP_TELEMETRY: '0',
         DO_NOT_TRACK: '1',
-        CODEGRAPH_NO_UPDATE_CHECK: '1',
-        ...(pool ? {} : { CODEGRAPH_NO_PARALLEL_RESOLVE: '1' }),
+        PROJECTMAP_NO_UPDATE_CHECK: '1',
+        ...(pool ? {} : { PROJECTMAP_NO_PARALLEL_RESOLVE: '1' }),
       },
     });
     const ms = Date.now() - t0;

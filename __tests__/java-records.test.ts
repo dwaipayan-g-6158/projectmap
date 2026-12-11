@@ -16,7 +16,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 type NodeRow = { kind: string; name: string; qualified_name: string; signature: string | null; docstring: string | null };
 type EdgeRow = { kind: string; src: string; tgt: string; tgtKind: string };
@@ -29,13 +29,13 @@ describe.each([
   let savedKernel: string | undefined;
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'java-records-'));
-    savedKernel = process.env.CODEGRAPH_KERNEL;
-    if (kernelEnv === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernelEnv;
+    savedKernel = process.env.PROJECTMAP_KERNEL;
+    if (kernelEnv === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernelEnv;
   });
   afterEach(() => {
-    if (savedKernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = savedKernel;
+    if (savedKernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = savedKernel;
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
@@ -46,7 +46,7 @@ describe.each([
   };
 
   const load = async () => {
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const db = (cg as any).db.db;
     const nodes: NodeRow[] = db

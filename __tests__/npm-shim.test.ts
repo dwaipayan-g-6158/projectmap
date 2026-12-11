@@ -8,7 +8,7 @@
  * + node_modules), so resolution and version lookup behave hermetically.
  *
  * The download/checksum paths run against a local self-signed HTTPS server via
- * CODEGRAPH_DOWNLOAD_BASE — no real network, no published release needed. The
+ * PROJECTMAP_DOWNLOAD_BASE — no real network, no published release needed. The
  * shim is launched with async `spawn` (not spawnSync), so the test's event loop
  * stays free to serve those requests.
  *
@@ -27,7 +27,7 @@ import type { AddressInfo } from 'net';
 
 const SHIM_SRC = path.join(__dirname, '..', 'scripts', 'npm-shim.js');
 const target = `${process.platform}-${process.arch}`;
-const asset = `codegraph-${target}.tar.gz`;
+const asset = `projectmap-${target}.tar.gz`;
 const isWindows = process.platform === 'win32';
 
 function hasOpenssl(): boolean {
@@ -52,17 +52,17 @@ function makePkg(version = '9.9.9-test'): string {
 // shim found and exec'd it (and passed args through).
 function writeLauncher(binDir: string): void {
   fs.mkdirSync(binDir, { recursive: true });
-  const p = path.join(binDir, 'codegraph');
+  const p = path.join(binDir, 'projectmap');
   fs.writeFileSync(p, '#!/bin/sh\necho "FAKE_BUNDLE_RAN args:$*"\n');
   fs.chmodSync(p, 0o755);
 }
 
 // A fake bundle launcher that echoes the threaded host pid, so we can prove the
-// shim passed CODEGRAPH_HOST_PPID down to the server (#1185).
+// shim passed PROJECTMAP_HOST_PPID down to the server (#1185).
 function writeHostPpidLauncher(binDir: string): void {
   fs.mkdirSync(binDir, { recursive: true });
-  const p = path.join(binDir, 'codegraph');
-  fs.writeFileSync(p, '#!/bin/sh\necho "HOST_PPID=[${CODEGRAPH_HOST_PPID}]"\n');
+  const p = path.join(binDir, 'projectmap');
+  fs.writeFileSync(p, '#!/bin/sh\necho "HOST_PPID=[${PROJECTMAP_HOST_PPID}]"\n');
   fs.chmodSync(p, 0o755);
 }
 
@@ -104,9 +104,9 @@ describe('npm-shim windowsHide (#1092)', () => {
 describe('npm-shim exit status (#3277)', () => {
   function runStubbedShim(result: { status: number | null; signal: string | null }) {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `projectmap-${target}`);
     // Both layouts the shim resolves: Windows' node.exe + entry, and POSIX's launcher.
-    for (const file of ['node.exe', path.join('lib', 'dist', 'bin', 'codegraph.js'), path.join('bin', 'codegraph')]) {
+    for (const file of ['node.exe', path.join('lib', 'dist', 'bin', 'projectmap.js'), path.join('bin', 'projectmap')]) {
       fs.mkdirSync(path.dirname(path.join(platformPkg, file)), { recursive: true });
       fs.writeFileSync(path.join(platformPkg, file), '');
     }
@@ -119,7 +119,7 @@ describe('npm-shim exit status (#3277)', () => {
     ].join('\n'));
     return new Promise<{ status: number | null; stderr: string }>((resolve) => {
       const child = spawn(process.execPath, ['--require', stub, path.join(pkg, 'npm-shim.js'), 'index'], {
-        env: { ...process.env, CODEGRAPH_INSTALL_DIR: mkTmp('cache'), CG_TEST_SPAWN_RESULT: JSON.stringify(result) },
+        env: { ...process.env, PROJECTMAP_INSTALL_DIR: mkTmp('cache'), CG_TEST_SPAWN_RESULT: JSON.stringify(result) },
       });
       let stderr = '';
       child.stderr.on('data', (d) => { stderr += d.toString(); });
@@ -130,13 +130,13 @@ describe('npm-shim exit status (#3277)', () => {
   it('names SIGKILL as a likely out-of-memory kill and exits 137', async () => {
     const r = await runStubbedShim({ status: null, signal: 'SIGKILL' });
     expect(r.status).toBe(137);
-    expect(r.stderr).toBe('codegraph: the process was killed by SIGKILL; the system may have run out of memory.\n');
+    expect(r.stderr).toBe('projectmap: the process was killed by SIGKILL; the system may have run out of memory.\n');
   });
 
   it('names another signal and exits 128 plus its number', async () => {
     const r = await runStubbedShim({ status: null, signal: 'SIGTERM' });
     expect(r.status).toBe(143);
-    expect(r.stderr).toBe('codegraph: the process was stopped by SIGTERM.\n');
+    expect(r.stderr).toBe('projectmap: the process was stopped by SIGTERM.\n');
   });
 
   it('passes the runtime\'s exit code through, with nothing on stderr', async () => {
@@ -149,12 +149,12 @@ describe('npm-shim exit status (#3277)', () => {
 describe.skipIf(isWindows)('npm-shim launcher', () => {
   it('runs the installed optional-dependency bundle without any download', async () => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `projectmap-${target}`);
     writeLauncher(path.join(platformPkg, 'bin'));
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
       JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
     const cache = mkTmp('cache');
-    const r = await runShim(pkg, ['--probe-abc'], { CODEGRAPH_INSTALL_DIR: cache });
+    const r = await runShim(pkg, ['--probe-abc'], { PROJECTMAP_INSTALL_DIR: cache });
 
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('FAKE_BUNDLE_RAN');
@@ -168,8 +168,8 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
     const cache = mkTmp('cache');
     writeLauncher(path.join(cache, 'bundles', `${target}-1.2.3-cached`, 'bin'));
     const r = await runShim(pkg, ['--probe-xyz'], {
-      CODEGRAPH_INSTALL_DIR: cache,
-      CODEGRAPH_NO_DOWNLOAD: '1',
+      PROJECTMAP_INSTALL_DIR: cache,
+      PROJECTMAP_NO_DOWNLOAD: '1',
     });
 
     expect(r.status).toBe(0);
@@ -191,8 +191,8 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
     fs.mkdirSync(path.join(bundles, '.dl-inflight'), { recursive: true });
 
     const r = await runShim(pkg, ['--probe-prune'], {
-      CODEGRAPH_INSTALL_DIR: cache,
-      CODEGRAPH_NO_DOWNLOAD: '1',
+      PROJECTMAP_INSTALL_DIR: cache,
+      PROJECTMAP_NO_DOWNLOAD: '1',
     });
 
     expect(r.status).toBe(0);
@@ -208,8 +208,8 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
   it('prints actionable guidance and exits 1 when disabled with no bundle', async () => {
     const pkg = makePkg();
     const r = await runShim(pkg, ['--version'], {
-      CODEGRAPH_INSTALL_DIR: mkTmp('cache'),
-      CODEGRAPH_NO_DOWNLOAD: '1',
+      PROJECTMAP_INSTALL_DIR: mkTmp('cache'),
+      PROJECTMAP_NO_DOWNLOAD: '1',
     });
 
     expect(r.status).toBe(1);
@@ -223,13 +223,13 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
   // bundled server so the server's orphan watchdog can poll the host directly
   // — the fix for a server left orphaned when the launcher is killed during its
   // startup. The shim's own parent here is the vitest runner (a real live pid).
-  it('threads CODEGRAPH_HOST_PPID to the bundled server (#1185)', async () => {
+  it('threads PROJECTMAP_HOST_PPID to the bundled server (#1185)', async () => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `projectmap-${target}`);
     writeHostPpidLauncher(path.join(platformPkg, 'bin'));
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
       JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
-    const r = await runShim(pkg, [], { CODEGRAPH_INSTALL_DIR: mkTmp('cache') });
+    const r = await runShim(pkg, [], { PROJECTMAP_INSTALL_DIR: mkTmp('cache') });
 
     expect(r.status).toBe(0);
     // Non-empty and numeric — the shim's parent pid was passed through.
@@ -238,15 +238,15 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
     expect(Number(m![1])).toBeGreaterThan(0);
   });
 
-  it('does not clobber an already-set CODEGRAPH_HOST_PPID (#1185)', async () => {
+  it('does not clobber an already-set PROJECTMAP_HOST_PPID (#1185)', async () => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `projectmap-${target}`);
     writeHostPpidLauncher(path.join(platformPkg, 'bin'));
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
       JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
     // An outer launcher already threaded the true host pid — it must win over
     // the shim's own parent, or a chain of launchers would each overwrite it.
-    const r = await runShim(pkg, [], { CODEGRAPH_INSTALL_DIR: mkTmp('cache'), CODEGRAPH_HOST_PPID: '424242' });
+    const r = await runShim(pkg, [], { PROJECTMAP_INSTALL_DIR: mkTmp('cache'), PROJECTMAP_HOST_PPID: '424242' });
 
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('HOST_PPID=[424242]');
@@ -256,18 +256,18 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
   // killer, most often) made the shim exit 1 with nothing on stderr. It names
   // the signal and exits as a shell would, 128 plus its number.
   it.each([
-    ['KILL', 137, 'codegraph: the process was killed by SIGKILL; the system may have run out of memory.'],
-    ['TERM', 143, 'codegraph: the process was stopped by SIGTERM.'],
+    ['KILL', 137, 'projectmap: the process was killed by SIGKILL; the system may have run out of memory.'],
+    ['TERM', 143, 'projectmap: the process was stopped by SIGTERM.'],
   ])('reports a bundle killed by SIG%s and exits %i (#3277)', async (signal, code, message) => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `projectmap-${target}`);
     const binDir = path.join(platformPkg, 'bin');
     fs.mkdirSync(binDir, { recursive: true });
-    fs.writeFileSync(path.join(binDir, 'codegraph'), `#!/bin/sh\nkill -${signal} $$\n`);
-    fs.chmodSync(path.join(binDir, 'codegraph'), 0o755);
+    fs.writeFileSync(path.join(binDir, 'projectmap'), `#!/bin/sh\nkill -${signal} $$\n`);
+    fs.chmodSync(path.join(binDir, 'projectmap'), 0o755);
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
       JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
-    const r = await runShim(pkg, ['index'], { CODEGRAPH_INSTALL_DIR: mkTmp('cache') });
+    const r = await runShim(pkg, ['index'], { PROJECTMAP_INSTALL_DIR: mkTmp('cache') });
 
     expect(r.status).toBe(code);
     expect(r.stderr).toContain(message);
@@ -275,14 +275,14 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
 
   it('passes a bundle\'s own exit code through unchanged (#3277)', async () => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `codegraph-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `projectmap-${target}`);
     const binDir = path.join(platformPkg, 'bin');
     fs.mkdirSync(binDir, { recursive: true });
-    fs.writeFileSync(path.join(binDir, 'codegraph'), '#!/bin/sh\nexit 3\n');
-    fs.chmodSync(path.join(binDir, 'codegraph'), 0o755);
+    fs.writeFileSync(path.join(binDir, 'projectmap'), '#!/bin/sh\nexit 3\n');
+    fs.chmodSync(path.join(binDir, 'projectmap'), 0o755);
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
       JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
-    const r = await runShim(pkg, [], { CODEGRAPH_INSTALL_DIR: mkTmp('cache') });
+    const r = await runShim(pkg, [], { PROJECTMAP_INSTALL_DIR: mkTmp('cache') });
 
     expect(r.status).toBe(3);
     expect(r.stderr).toBe('');
@@ -306,11 +306,11 @@ describe.skipIf(!CAN_NET)('npm-shim download fallback (local HTTPS)', () => {
       { stdio: 'ignore' },
     );
 
-    // Build a fake bundle archive (codegraph-<target>/bin/codegraph), like a real release asset.
+    // Build a fake bundle archive (projectmap-<target>/bin/projectmap), like a real release asset.
     const work = mkTmp('fixture');
-    writeLauncher(path.join(work, `codegraph-${target}`, 'bin'));
+    writeLauncher(path.join(work, `projectmap-${target}`, 'bin'));
     const archive = path.join(work, asset);
-    execSync(`tar -czf ${JSON.stringify(archive)} -C ${JSON.stringify(work)} codegraph-${target}`);
+    execSync(`tar -czf ${JSON.stringify(archive)} -C ${JSON.stringify(work)} projectmap-${target}`);
     fixtureBytes = fs.readFileSync(archive);
     fixtureSha = crypto.createHash('sha256').update(fixtureBytes).digest('hex');
 
@@ -333,8 +333,8 @@ describe.skipIf(!CAN_NET)('npm-shim download fallback (local HTTPS)', () => {
 
   function netEnv(cache: string): Record<string, string> {
     return {
-      CODEGRAPH_INSTALL_DIR: cache,
-      CODEGRAPH_DOWNLOAD_BASE: `https://127.0.0.1:${port}`,
+      PROJECTMAP_INSTALL_DIR: cache,
+      PROJECTMAP_DOWNLOAD_BASE: `https://127.0.0.1:${port}`,
       NODE_TLS_REJECT_UNAUTHORIZED: '0',
     };
   }
@@ -350,7 +350,7 @@ describe.skipIf(!CAN_NET)('npm-shim download fallback (local HTTPS)', () => {
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('FAKE_BUNDLE_RAN');
     expect(r.stdout).toContain('--probe-net');
-    expect(fs.existsSync(path.join(cache, 'bundles', `${target}-5.0.0-net`, 'bin', 'codegraph'))).toBe(true);
+    expect(fs.existsSync(path.join(cache, 'bundles', `${target}-5.0.0-net`, 'bin', 'projectmap'))).toBe(true);
   }, 20000);
 
   it('prunes older cached bundles after downloading a new one (#1074)', async () => {
@@ -367,7 +367,7 @@ describe.skipIf(!CAN_NET)('npm-shim download fallback (local HTTPS)', () => {
     expect(r.stderr).toContain('downloading');
     expect(r.stdout).toContain('FAKE_BUNDLE_RAN');
     // freshly downloaded version present, stale one pruned
-    expect(fs.existsSync(path.join(bundles, `${target}-6.0.0-new`, 'bin', 'codegraph'))).toBe(true);
+    expect(fs.existsSync(path.join(bundles, `${target}-6.0.0-new`, 'bin', 'projectmap'))).toBe(true);
     expect(fs.existsSync(path.join(bundles, `${target}-5.0.0-stale`))).toBe(false);
   }, 20000);
 

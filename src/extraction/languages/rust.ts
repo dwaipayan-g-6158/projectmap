@@ -35,7 +35,7 @@ function extractRustReturnType(node: SyntaxNode, source: string): string | undef
 /**
  * The implementing type's simple name for an `impl` block, read from the
  * grammar's `type` field (#1588). Mirrored byte-for-byte by the native
- * kernel's `impl_type_name` (codegraph-kernel/src/rustlang.rs) — change both.
+ * kernel's `impl_type_name` (projectmap-kernel/src/rustlang.rs) — change both.
  *
  * `impl<T> Source for BufSource<T>`, `impl<'a> Iterator for Parents<'a>`,
  * `impl Trait for &Foo`, `impl Trait for m::Foo` all yield the implementing
@@ -77,7 +77,7 @@ export function rustImplTypeName(typeNode: SyntaxNode | null, source: string): s
  * `ValueHint::Err`, as the impl's methods are `ValueHint::…`. A type no single
  * name stands for (`()`, `(A, B)`, `[u8]`, `u32`) is written as the impl
  * writes it. Undefined for an item outside an impl. Mirrored byte-for-byte by
- * the native kernel's `impl_item_owner` (codegraph-kernel/src/rustlang.rs) —
+ * the native kernel's `impl_item_owner` (projectmap-kernel/src/rustlang.rs) —
  * change both.
  */
 export function rustImplItemOwner(node: SyntaxNode, source: string): string | undefined {

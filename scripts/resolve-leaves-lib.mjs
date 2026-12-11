@@ -1,7 +1,7 @@
 // The text leaves of resolution held to their references
 // (docs/design/kernel-resolution.md, "The text leaves"): strip-comments.ts,
 // jsx-code.ts and cpp-raw-strings.ts against their ports in the native kernel
-// (codegraph-kernel/src/resolve/strip.rs, jsx_code.rs, cpp_raw_strings.rs),
+// (projectmap-kernel/src/resolve/strip.rs, jsx_code.rs, cpp_raw_strings.rs),
 // through `debugResolveStep('json:<step>', …)`, unit for unit.
 //
 // Shared by scripts/resolve-leaves-parity.mjs (real projects, every short

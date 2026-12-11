@@ -12,10 +12,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 
 afterEach(() => {
   cg?.close();
@@ -24,18 +24,18 @@ afterEach(() => {
   root = '';
 });
 
-async function index(files: Record<string, string>): Promise<CodeGraph> {
+async function index(files: Record<string, string>): Promise<ProjectMap> {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-kotlin-ext-alias-'));
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
   return cg;
 }
 
 /** The files of what `calls` edges from the function `fn` reach. */
-function calleeFiles(graph: CodeGraph, fn: string): string[] {
+function calleeFiles(graph: ProjectMap, fn: string): string[] {
   const db = (graph as unknown as { db: { getDb(): { prepare(sql: string): { all(...a: unknown[]): Array<{ f: string }> } } } }).db;
   return db.getDb().prepare(`
     SELECT t.file_path f FROM edges e

@@ -13,11 +13,11 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { applyAliases, loadProjectAliases } from '../src/resolution/path-aliases';
 
 let dirs: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 afterEach(() => {
   for (const graph of graphs) graph.close();
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
@@ -76,7 +76,7 @@ describe('a wildcard alias whose prefix and suffix overlap', () => {
         "import { press } from '@x/button/index';\n" +
         'export function go(): number { return caught() + press(); }\n',
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     graphs.push(cg);
 
     const fn = (name: string, file: string) =>

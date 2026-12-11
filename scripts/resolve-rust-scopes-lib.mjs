@@ -1,5 +1,5 @@
 // rust-scopes.ts (src/resolution/rust-scopes.ts) held to its port in the native kernel
-// (codegraph-kernel/src/resolve/rust_scopes.rs), function against function
+// (projectmap-kernel/src/resolve/rust_scopes.rs), function against function
 // (docs/design/kernel-resolution.md, "Rust scopes").
 //
 // Shared by scripts/resolve-rust-scopes-proof.mjs (real projects, every short text, the scope

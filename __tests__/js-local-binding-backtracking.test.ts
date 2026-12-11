@@ -11,7 +11,7 @@
  * go-ethereum's bundled `graphiql.min.js` is one 980 KB line, and the
  * stripper, which doesn't know regex literals, read the `//` that ends
  * `/Trident\//` as a comment and blanked the remaining 962 KB of it. Two pool
- * workers sat on one such check each until the run was killed (`codegraph
+ * workers sat on one such check each until the run was killed (`projectmap
  * init` never finished resolving).
  *
  * The cost lives inside one regex execution, where there is nothing to count,
@@ -23,11 +23,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as v8 from 'v8';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 describe('JS local-binding check on a long comment (go-ethereum graphiql.min.js)', () => {
   let tmpDir: string | undefined;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.close();
@@ -36,7 +36,7 @@ describe('JS local-binding check on a long comment (go-ethereum graphiql.min.js)
     tmpDir = undefined;
   });
 
-  const callees = (graph: CodeGraph, name: string): string[] => {
+  const callees = (graph: ProjectMap, name: string): string[] => {
     const from = graph.getNodesByName(name).find((n) => n.kind === 'function')!;
     return graph.getOutgoingEdges(from.id).filter((e) => e.kind === 'calls')
       .map((e) => graph.getNode(e.target)!.name);
@@ -58,7 +58,7 @@ describe('JS local-binding check on a long comment (go-ethereum graphiql.min.js)
     v8.setFlagsFromString('--no-regexp-optimization');
     const started = Date.now();
     try {
-      cg = CodeGraph.initSync(tmpDir);
+      cg = ProjectMap.initSync(tmpDir);
       await cg.indexAll();
     } finally {
       v8.setFlagsFromString('--regexp-optimization');

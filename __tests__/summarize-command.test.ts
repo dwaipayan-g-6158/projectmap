@@ -1,22 +1,22 @@
 /**
- * `codegraph summarize`: off unless turned on, dry run first, asked before it spends.
+ * `projectmap summarize`: off unless turned on, dry run first, asked before it spends.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { summarizeCommand } from '../src/summaries/command';
 import type { SummaryClient } from '../src/summaries/summarize';
 
 let dir: string;
 
 beforeAll(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summarize-cmd-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-summarize-cmd-'));
   fs.mkdirSync(path.join(dir, 'src'));
   fs.writeFileSync(path.join(dir, 'src', 'a.ts'), 'export function a() { return 1; }\n');
   fs.writeFileSync(path.join(dir, 'README.md'), '# Demo\nA demo project.\n');
-  const cg = CodeGraph.initSync(dir);
+  const cg = ProjectMap.initSync(dir);
   await cg.indexAll();
   cg.close();
 }, 120_000);
@@ -31,7 +31,7 @@ function deps(over: { env?: NodeJS.ProcessEnv; isTTY?: boolean; confirm?: boolea
   return {
     lines, made: () => made, calls: () => calls, madeWith: () => madeWith,
     deps: {
-      env: over.env ?? { CODEGRAPH_SUMMARIES: '1' },
+      env: over.env ?? { PROJECTMAP_SUMMARIES: '1' },
       isTTY: over.isTTY ?? false,
       confirm: async () => over.confirm ?? true,
       makeClient: async (...args: unknown[]) => { made++; madeWith = args; return client; },
@@ -41,11 +41,11 @@ function deps(over: { env?: NodeJS.ProcessEnv; isTTY?: boolean; confirm?: boolea
 }
 
 describe('summarizeCommand', () => {
-  it('does nothing until CODEGRAPH_SUMMARIES=1, and says how to turn it on', async () => {
+  it('does nothing until PROJECTMAP_SUMMARIES=1, and says how to turn it on', async () => {
     const d = deps({ env: {} });
     expect(await summarizeCommand(dir, { yes: true }, d.deps)).toBeNull();
     expect(d.made()).toBe(0);
-    expect(d.lines.join('\n')).toContain('CODEGRAPH_SUMMARIES=1');
+    expect(d.lines.join('\n')).toContain('PROJECTMAP_SUMMARIES=1');
     expect(d.lines.join('\n')).toContain('ant auth login');
     expect(d.lines.join('\n')).toContain('--via claude-code');
   });
@@ -112,19 +112,19 @@ describe('summarizeCommand', () => {
     expect(d.madeWith()).toEqual(['haiku', 'claude-code']);
   });
 
-  it('counts what codegraph.json excludes without listing each file', async () => {
-    const p = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summarize-excl-'));
+  it('counts what projectmap.json excludes without listing each file', async () => {
+    const p = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-summarize-excl-'));
     try {
       fs.mkdirSync(path.join(p, 'fixtures'));
       fs.writeFileSync(path.join(p, 'fixtures', 'f.ts'), 'export function f() { return 1; }\n');
       fs.writeFileSync(path.join(p, 'main.ts'), 'export function main() { return 2; }\n');
-      fs.writeFileSync(path.join(p, 'codegraph.json'), JSON.stringify({ summaries: { exclude: ['fixtures/'] } }));
-      const cg = CodeGraph.initSync(p);
+      fs.writeFileSync(path.join(p, 'projectmap.json'), JSON.stringify({ summaries: { exclude: ['fixtures/'] } }));
+      const cg = ProjectMap.initSync(p);
       await cg.indexAll();
       cg.close();
       const d = deps({ env: {} });
       const r = await summarizeCommand(p, { dryRun: true }, d.deps);
-      expect(r?.planned.files).toBe(2); // main.ts and codegraph.json (its key names)
+      expect(r?.planned.files).toBe(2); // main.ts and projectmap.json (its key names)
       const out = d.lines.join('\n');
       expect(out).toContain('1 excluded');
       expect(out).toContain('summaries.exclude');
@@ -133,11 +133,11 @@ describe('summarizeCommand', () => {
   }, 120_000);
 
   it('says so for a project that is not indexed', async () => {
-    const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summarize-bare-'));
+    const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-summarize-bare-'));
     try {
       const d = deps();
       expect(await summarizeCommand(bare, { yes: true }, d.deps)).toBeNull();
-      expect(d.lines.join('\n')).toContain('codegraph init');
+      expect(d.lines.join('\n')).toContain('projectmap init');
     } finally { fs.rmSync(bare, { recursive: true, force: true }); }
   });
 });

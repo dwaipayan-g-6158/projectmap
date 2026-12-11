@@ -1,29 +1,29 @@
 #!/usr/bin/env node
 /**
- * CodeGraph CLI
+ * ProjectMap CLI
  *
- * Command-line interface for CodeGraph code intelligence.
+ * Command-line interface for ProjectMap code intelligence.
  *
  * Usage:
- *   codegraph                    Run interactive installer (when no args)
- *   codegraph install            Run interactive installer
- *   codegraph uninstall          Remove CodeGraph from your agents
- *   codegraph init [path]        Initialize CodeGraph in a project
- *   codegraph uninit [path]      Remove CodeGraph from a project
- *   codegraph index [path]       Index all files in the project
- *   codegraph sync [path]        Sync changes since last index
- *   codegraph status [path]      Show index status
- *   codegraph query <search>     Search for symbols
- *   codegraph files [options]    Show project file structure
- *   codegraph context <task>     Build context for a task
- *   codegraph callers <symbol>   Find what calls a function/method
- *   codegraph callees <symbol>   Find what a function/method calls
- *   codegraph impact <symbol>    Analyze what code is affected by changing a symbol
- *   codegraph implementations <symbol>  List the types that implement or extend a trait, interface or class
- *   codegraph affected [files]   Find test files affected by changes
- *   codegraph cycles [path]      List circular imports between files
- *   codegraph ui [path]          Open the browser viewer (alias: web; not released yet — needs CODEGRAPH_UI=1)
- *   codegraph upgrade [version]  Update CodeGraph to the latest release
+ *   projectmap                    Run interactive installer (when no args)
+ *   projectmap install            Run interactive installer
+ *   projectmap uninstall          Remove ProjectMap from your agents
+ *   projectmap init [path]        Initialize ProjectMap in a project
+ *   projectmap uninit [path]      Remove ProjectMap from a project
+ *   projectmap index [path]       Index all files in the project
+ *   projectmap sync [path]        Sync changes since last index
+ *   projectmap status [path]      Show index status
+ *   projectmap query <search>     Search for symbols
+ *   projectmap files [options]    Show project file structure
+ *   projectmap context <task>     Build context for a task
+ *   projectmap callers <symbol>   Find what calls a function/method
+ *   projectmap callees <symbol>   Find what a function/method calls
+ *   projectmap impact <symbol>    Analyze what code is affected by changing a symbol
+ *   projectmap implementations <symbol>  List the types that implement or extend a trait, interface or class
+ *   projectmap affected [files]   Find test files affected by changes
+ *   projectmap cycles [path]      List circular imports between files
+ *   projectmap ui [path]          Open the browser viewer (alias: web; not released yet — needs PROJECTMAP_UI=1)
+ *   projectmap upgrade [version]  Update ProjectMap to the latest release
  */
 
 // FIRST import, before anything else loads: capture process.ppid while our
@@ -33,12 +33,12 @@ import '../mcp/early-ppid';
 
 // The browser viewer is not part of a release yet (see viewer-gate). Refuse
 // `ui` / `web` — also as `help ui` or `ui --help` — before any startup work,
-// unless CODEGRAPH_UI=1 opts in.
+// unless PROJECTMAP_UI=1 opts in.
 import { requestedViewerCommand, viewerEnabled } from './viewer-gate';
 {
   const viewerCommand = requestedViewerCommand(process.argv.slice(2));
   if (viewerCommand && !viewerEnabled()) {
-    process.stderr.write(`error: 'codegraph ${viewerCommand}' is not in this release yet. The browser viewer is coming in an upcoming release.\n`);
+    process.stderr.write(`error: 'projectmap ${viewerCommand}' is not in this release yet. The browser viewer is coming in an upcoming release.\n`);
     process.exit(1);
   }
 }
@@ -51,7 +51,7 @@ import '../compile-cache';
 import { Command } from 'commander';
 import * as path from 'path';
 import * as fs from 'fs';
-import { getCodeGraphDir, makeGitignoreLocalOnly, isInitialized, hasSchemalessDb, hasForeignDbFile, unsafeIndexRootReason, findNearestCodeGraphRoot, planFrontload, isTaskNotification, isAgentMessage, isCrossSessionMessage, stripSystemReminders, hasStructuralKeyword, extractCodeTokens, capPromptHookInjection, codeGraphDirName, DEFAULT_CODEGRAPH_DIR } from '../directory';
+import { getProjectMapDir, makeGitignoreLocalOnly, isInitialized, hasSchemalessDb, hasForeignDbFile, unsafeIndexRootReason, findNearestProjectMapRoot, planFrontload, isTaskNotification, isAgentMessage, isCrossSessionMessage, stripSystemReminders, hasStructuralKeyword, extractCodeTokens, capPromptHookInjection, projectMapDirName, DEFAULT_PROJECTMAP_DIR } from '../directory';
 import { LockUnavailableError } from '../errors';
 import { extractProseCandidates } from '../search/identifier-segments';
 import { detectWorktreeIndexMismatch, worktreeMismatchWarning } from '../sync/worktree';
@@ -85,14 +85,14 @@ import { isTestPath } from '../search/query-utils';
 // (#1281). Piped/redirected stdout, NO_COLOR, or --no-color -> plain output.
 const COLORS_ENABLED = ansiColorsEnabled();
 
-// Lazy-load heavy modules (CodeGraph, runInstaller) to keep CLI startup fast.
-async function loadCodeGraph(): Promise<typeof import('../index')> {
+// Lazy-load heavy modules (ProjectMap, runInstaller) to keep CLI startup fast.
+async function loadProjectMap(): Promise<typeof import('../index')> {
   try {
     return await import('../index');
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const [red, reset] = COLORS_ENABLED ? ['\x1b[31m', '\x1b[0m'] : ['', ''];
-    console.error(`${red}${getGlyphs().err}${reset} Failed to load CodeGraph modules.`);
+    console.error(`${red}${getGlyphs().err}${reset} Failed to load ProjectMap modules.`);
     console.error(`\n  Node: ${process.version}  Platform: ${process.platform} ${process.arch}`);
     console.error(`\n  Error: ${msg}`);
     console.error('\n  Try reinstalling with: npm install -g @colbymchenry/codegraph\n');
@@ -106,7 +106,7 @@ async function loadCodeGraph(): Promise<typeof import('../index')> {
 const importESM = new Function('specifier', 'return import(specifier)') as
   (specifier: string) => Promise<typeof import('@clack/prompts')>;
 
-// Block CodeGraph on Node.js 25.x — V8's turboshaft WASM JIT has a Zone
+// Block ProjectMap on Node.js 25.x — V8's turboshaft WASM JIT has a Zone
 // allocator bug that reliably crashes when compiling tree-sitter
 // grammars (see #54, #81, #140). The previous behaviour was a soft
 // console.warn that scrolls off-screen before the OOM crash 30 seconds
@@ -117,7 +117,7 @@ const nodeVersion = process.versions.node;
 const nodeMajor = parseInt(nodeVersion.split('.')[0] ?? '0', 10);
 if (nodeMajor >= 25) {
   process.stderr.write(buildNode25BlockBanner(nodeVersion) + '\n');
-  if (!process.env.CODEGRAPH_ALLOW_UNSAFE_NODE) {
+  if (!process.env.PROJECTMAP_ALLOW_UNSAFE_NODE) {
     process.exit(1);
   }
   // Override active — banner shown for visibility, continuing.
@@ -127,7 +127,7 @@ if (nodeMajor >= 25) {
 // unsupported versions. Mirrors the 25+ block above. See package.json `engines`.
 if (nodeMajor < MIN_NODE_MAJOR) {
   process.stderr.write(buildNodeTooOldBanner(nodeVersion) + '\n');
-  if (!process.env.CODEGRAPH_ALLOW_UNSAFE_NODE) {
+  if (!process.env.PROJECTMAP_ALLOW_UNSAFE_NODE) {
     process.exit(1);
   }
   // Override active — banner shown for visibility, continuing.
@@ -173,8 +173,8 @@ const packageJson = JSON.parse(
 // `--version` and `-V`; intercept the spellings it can't — lowercase `-v` and
 // single-dash `-version` — before any parsing. (commander's version short flag
 // is the capital `-V`, and its parser rejects a multi-character single-dash
-// flag.) The bare `codegraph version` subcommand is registered further down so
-// the affordance also shows up in `codegraph --help`.
+// flag.) The bare `projectmap version` subcommand is registered further down so
+// the affordance also shows up in `projectmap --help`.
 const firstArg = process.argv[2];
 if (firstArg === '-v' || firstArg === '-version') {
   console.log(packageJson.version);
@@ -229,7 +229,7 @@ const chalk = {
 };
 
 program
-  .name('codegraph')
+  .name('projectmap')
   .description('Code intelligence and knowledge graph for any codebase')
   .version(packageJson.version)
   // Parsed manually before commander runs (any argv position works); declared
@@ -249,7 +249,7 @@ const TELEMETRY_FLUSH_COMMANDS = new Set(['init', 'uninit', 'index', 'sync', 'up
 program.hook('preAction', (_thisCommand, actionCommand) => {
   try {
     // The detached daemon re-invokes `serve --mcp` internally — not a user action.
-    if (process.env.CODEGRAPH_DAEMON_INTERNAL) return;
+    if (process.env.PROJECTMAP_DAEMON_INTERNAL) return;
     const name = actionCommand.name();
     if (name === 'telemetry') return; // managing telemetry is not usage
     getTelemetry().recordUsage('cli_command', name, true);
@@ -265,19 +265,19 @@ program.hook('preAction', (_thisCommand, actionCommand) => {
 
 /**
  * Resolve project path from argument or current directory
- * Walks up parent directories to find nearest initialized CodeGraph project
- * (must have .codegraph/codegraph.db, not just .codegraph/lessons.db)
+ * Walks up parent directories to find nearest initialized ProjectMap project
+ * (must have .projectmap/projectmap.db, not just .projectmap/lessons.db)
  */
 function resolveProjectPath(pathArg?: string): string {
   const absolutePath = path.resolve(pathArg || process.cwd());
 
-  // If exact path is initialized (has codegraph.db), use it
+  // If exact path is initialized (has projectmap.db), use it
   if (isInitialized(absolutePath)) {
     return absolutePath;
   }
 
-  // Walk up to find nearest parent with CodeGraph initialized
-  // Note: findNearestCodeGraphRoot finds any .codegraph folder, but we need one with codegraph.db
+  // Walk up to find nearest parent with ProjectMap initialized
+  // Note: findNearestProjectMapRoot finds any .projectmap folder, but we need one with projectmap.db
   let current = absolutePath;
   const root = path.parse(current).root;
 
@@ -389,7 +389,7 @@ function warn(message: string): void {
  *
  * Opened read-write, the index runs the writer's repairs: migrations, the
  * rebuild of the indexes and search triggers an interrupted bulk load left
- * out, and WAL maintenance. While `codegraph index` or a sync writes in
+ * out, and WAL maintenance. While `projectmap index` or a sync writes in
  * another process, those repairs recreate the indexes its bulk load dropped,
  * and its next write fails with SQLITE_BUSY_SNAPSHOT, "database is locked".
  * Read-only, a command leaves all of that to the writer, as `status` does
@@ -399,12 +399,12 @@ function warn(message: string): void {
  * During a rebuild the answer comes from a graph still being built, so the
  * command says so, on stderr to keep a `--json` answer parseable.
  */
-async function openIndexToRead(projectPath: string): Promise<import('../index').CodeGraph> {
-  const { default: CodeGraph } = await loadCodeGraph();
-  const cg = await CodeGraph.open(projectPath, { readOnly: true });
+async function openIndexToRead(projectPath: string): Promise<import('../index').ProjectMap> {
+  const { default: ProjectMap } = await loadProjectMap();
+  const cg = await ProjectMap.open(projectPath, { readOnly: true });
   const { isRebuildInProgress } = await import('../mcp/writer-lock');
   if (isRebuildInProgress(projectPath)) {
-    console.error(`${chalk.yellow(getGlyphs().warn)} An index rebuild ("codegraph index") is running in another process — this answer comes from the part of the index it has rebuilt so far.`);
+    console.error(`${chalk.yellow(getGlyphs().warn)} An index rebuild ("projectmap index") is running in another process — this answer comes from the part of the index it has rebuilt so far.`);
   }
   return cg;
 }
@@ -422,8 +422,8 @@ function warnChangedOnDisk(changed: string[], json: boolean | undefined): void {
   if (changed.length === 0) return;
   const named = changed.slice(0, 5).join(', ') + (changed.length > 5 ? ` and ${changed.length - 5} more` : '');
   const message = changed.length === 1
-    ? `${named} changed on disk after it was last indexed, so line numbers from it may be off. Run "codegraph sync" to update the index.`
-    : `${changed.length} files changed on disk after they were last indexed (${named}), so line numbers from them may be off. Run "codegraph sync" to update the index.`;
+    ? `${named} changed on disk after it was last indexed, so line numbers from it may be off. Run "projectmap sync" to update the index.`
+    : `${changed.length} files changed on disk after they were last indexed (${named}), so line numbers from them may be off. Run "projectmap sync" to update the index.`;
   if (json) console.error(`${chalk.yellow(getGlyphs().warn)} ${message}`);
   else warn(message);
 }
@@ -440,7 +440,7 @@ function cliNode(node: Node) {
   return { name: node.name, kind: node.kind, filePath: node.filePath, startLine: node.startLine };
 }
 
-/** Call-site lines `codegraph callers` prints for one caller; `--json` lists them all. */
+/** Call-site lines `projectmap callers` prints for one caller; `--json` lists them all. */
 const CLI_CALL_SITES_SHOWN = 10;
 
 /** Attribute a group's edges to every overload of this definition. */
@@ -530,7 +530,7 @@ function printIndexResult(clack: typeof import('@clack/prompts'), result: IndexR
   } else if (hasErrors) {
     clack.log.error(`Indexing failed ${getGlyphs().dash} all ${formatNumber(result.filesErrored)} files had errors`);
   } else if (result.filesSkippedUnsupported) {
-    // A project CodeGraph has no grammar for used to be indistinguishable from
+    // A project ProjectMap has no grammar for used to be indistinguishable from
     // an empty one: same message, same `complete` state, same exit 0. Say which
     // files were there and that the graph is empty on purpose, so nobody — and
     // no agent trusting the graph — reads silence as "this code doesn't exist"
@@ -539,10 +539,10 @@ function printIndexResult(clack: typeof import('@clack/prompts'), result: IndexR
       .map(e => `${e.ext} (${formatNumber(e.count)})`)
       .join(', ');
     clack.log.warn(
-      `No supported source files found ${getGlyphs().dash} ${formatNumber(result.filesSkippedUnsupported)} file(s) present, none in a language CodeGraph indexes`
+      `No supported source files found ${getGlyphs().dash} ${formatNumber(result.filesSkippedUnsupported)} file(s) present, none in a language ProjectMap indexes`
       + (top ? `: ${top}` : '')
     );
-    clack.log.info('CodeGraph is inactive for this workspace — searches will return nothing. Use your own file tools here.');
+    clack.log.info('ProjectMap is inactive for this workspace — searches will return nothing. Use your own file tools here.');
   } else {
     clack.log.warn('No files found to index');
   }
@@ -572,7 +572,7 @@ function printIndexResult(clack: typeof import('@clack/prompts'), result: IndexR
 
     if (projectPath) {
       writeErrorLog(projectPath, result.errors);
-      clack.log.info('See .codegraph/errors.log for details');
+      clack.log.info('See .projectmap/errors.log for details');
     }
 
     if (result.filesIndexed > 0) {
@@ -583,9 +583,9 @@ function printIndexResult(clack: typeof import('@clack/prompts'), result: IndexR
     // carries the per-file detail behind the one-line summary above.
     if (result.errors.some((e) => e.code === 'salvaged_stripped')) {
       writeErrorLog(projectPath, result.errors);
-      clack.log.info('See .codegraph/errors.log for details');
+      clack.log.info('See .projectmap/errors.log for details');
     } else {
-      const logPath = path.join(getCodeGraphDir(projectPath), 'errors.log');
+      const logPath = path.join(getProjectMapDir(projectPath), 'errors.log');
       if (fs.existsSync(logPath)) {
         fs.unlinkSync(logPath);
       }
@@ -599,7 +599,7 @@ function printIndexResult(clack: typeof import('@clack/prompts'), result: IndexR
  * gitignores its child repos" layout (#1156), where `init` at the parent
  * correctly indexes ~nothing while `init` inside each child works — name those
  * repos and offer to index them. An interactive terminal gets a yes/no prompt
- * that writes `includeIgnored` to codegraph.json and re-indexes; a
+ * that writes `includeIgnored` to projectmap.json and re-indexes; a
  * non-interactive run just prints the one-line opt-in snippet. The caller gates
  * this on `nodesCreated === 0`, so a project that DID index real content is
  * never nagged about the gitignored reference clones it deliberately keeps out
@@ -672,10 +672,10 @@ async function offerIndexIgnoredRepos(
 }
 
 /**
- * Write detailed error log to .codegraph/errors.log
+ * Write detailed error log to .projectmap/errors.log
  */
 function writeErrorLog(projectPath: string, errors: Array<{ message: string; filePath?: string; severity: string; code?: string }>): void {
-  const cgDir = getCodeGraphDir(projectPath);
+  const cgDir = getProjectMapDir(projectPath);
   if (!fs.existsSync(cgDir)) return;
 
   const logPath = path.join(cgDir, 'errors.log');
@@ -699,7 +699,7 @@ function writeErrorLog(projectPath: string, errors: Array<{ message: string; fil
   }
 
   const lines: string[] = [
-    `CodeGraph Error Log - ${new Date().toISOString()}`,
+    `ProjectMap Error Log - ${new Date().toISOString()}`,
     `${errorsByFile.size} files with errors`,
     '',
   ];
@@ -739,10 +739,10 @@ function applyLocalOnlyGitignore(
   clack: { log: { success(message: string): void; info(message: string): void; warn(message: string): void } },
   projectPath: string,
 ): void {
-  const file = `${path.basename(getCodeGraphDir(projectPath))}/.gitignore`;
+  const file = `${path.basename(getProjectMapDir(projectPath))}/.gitignore`;
   switch (makeGitignoreLocalOnly(projectPath)) {
     case 'written':
-      clack.log.success(`${file} now ignores itself, so nothing of CodeGraph's shows in git.`);
+      clack.log.success(`${file} now ignores itself, so nothing of ProjectMap's shows in git.`);
       break;
     case 'unchanged':
       clack.log.info(`${file} already ignores itself.`);
@@ -765,11 +765,11 @@ function unfinishedIndexWarning(indexState: string | null, rebuildInProgress: bo
   if (rebuildInProgress) return null;
   switch (indexState) {
     case 'indexing':
-      return 'The last index run never finished (killed mid-index?) — the index is truncated. Re-run "codegraph index".';
+      return 'The last index run never finished (killed mid-index?) — the index is truncated. Re-run "projectmap index".';
     case 'partial':
-      return 'The last index run silently dropped files — the index is partial. Re-run "codegraph index".';
+      return 'The last index run silently dropped files — the index is partial. Re-run "projectmap index".';
     case 'failed':
-      return 'The last index run failed — results may be incomplete. Re-run "codegraph index".';
+      return 'The last index run failed — results may be incomplete. Re-run "projectmap index".';
     default:
       return null;
   }
@@ -786,8 +786,8 @@ async function readLastIndexRun(projectPath: string): Promise<{ unfinished: stri
   const rebuildInProgress = isRebuildInProgress(projectPath);
   let indexState: string | null = null;
   try {
-    const { default: CodeGraph } = await loadCodeGraph();
-    const cg = await CodeGraph.open(projectPath, { readOnly: true });
+    const { default: ProjectMap } = await loadProjectMap();
+    const cg = await ProjectMap.open(projectPath, { readOnly: true });
     try {
       indexState = cg.getIndexState();
     } finally {
@@ -798,8 +798,8 @@ async function readLastIndexRun(projectPath: string): Promise<{ unfinished: stri
 }
 
 /**
- * The `init` flow — shared by `codegraph init` and `codegraph install --init`
- * (#1578): refuse an unsafe root, create `.codegraph/`, build the initial
+ * The `init` flow — shared by `projectmap init` and `projectmap install --init`
+ * (#1578): refuse an unsafe root, create `.projectmap/`, build the initial
  * index under supervision, then the post-index offers. `yes` makes every
  * offer non-interactive (defaults only), so a container / CI bootstrap never
  * blocks on a prompt. An unsafe root sets `process.exitCode = 1` and returns
@@ -811,7 +811,7 @@ async function runInit(
 ): Promise<void> {
   const clack = await importESM('@clack/prompts');
 
-  clack.intro('Initializing CodeGraph');
+  clack.intro('Initializing ProjectMap');
 
   try {
     // Refuse to index your home directory / a filesystem root — it pulls in
@@ -827,7 +827,7 @@ async function runInit(
     }
 
     if (isInitialized(projectPath)) {
-      // `.codegraph/` alone isn't a working index: a first run that was killed
+      // `.projectmap/` alone isn't a working index: a first run that was killed
       // or failed partway leaves it behind, and "Already initialized" then reads
       // like a setup that only needs a sync (#3228). Say how the last run ended,
       // as `status` does.
@@ -838,8 +838,8 @@ async function runInit(
       } else {
         clack.log.warn(`Already initialized in ${projectPath}`);
         clack.log.info(rebuildInProgress
-          ? 'An index rebuild ("codegraph index") is running in another process.'
-          : 'Use "codegraph index" to re-index or "codegraph sync" to update');
+          ? 'An index rebuild ("projectmap index") is running in another process.'
+          : 'Use "projectmap index" to re-index or "projectmap sync" to update');
       }
       if (options.localOnly) applyLocalOnlyGitignore(clack, projectPath);
       try {
@@ -851,27 +851,27 @@ async function runInit(
     }
 
     if (hasForeignDbFile(projectPath)) {
-      const dbFile = path.join(getCodeGraphDir(projectPath), 'codegraph.db');
+      const dbFile = path.join(getProjectMapDir(projectPath), 'projectmap.db');
       clack.log.error(`${dbFile} is not a SQLite database, so it cannot be rebuilt in place.`);
-      clack.log.info('Move or delete that file, then run "codegraph init" again.');
+      clack.log.info('Move or delete that file, then run "projectmap init" again.');
       clack.outro('');
       process.exitCode = 1;
       return;
     }
     if (hasSchemalessDb(projectPath)) {
-      clack.log.warn(`Found a codegraph.db without the codegraph schema in ${getCodeGraphDir(projectPath)} (left by an interrupted init?) — rebuilding it.`);
+      clack.log.warn(`Found a projectmap.db without the projectmap schema in ${getProjectMapDir(projectPath)} (left by an interrupted init?) — rebuilding it.`);
     }
-    const { default: CodeGraph, getDatabasePath } = await loadCodeGraph();
-    const cg = await CodeGraph.init(projectPath, { index: false });
+    const { default: ProjectMap, getDatabasePath } = await loadProjectMap();
+    const cg = await ProjectMap.init(projectPath, { index: false });
     clack.log.success(`Initialized in ${projectPath}`);
     if (options.localOnly) applyLocalOnlyGitignore(clack, projectPath);
     // A fresh index on a Windows drive under WSL gets its own directory (#995).
     // It isn't the documented name, so say where it went and why.
-    const dataDir = path.basename(getCodeGraphDir(projectPath));
-    if (dataDir !== codeGraphDirName()) {
+    const dataDir = path.basename(getProjectMapDir(projectPath));
+    if (dataDir !== projectMapDirName()) {
       clack.log.info(
         `The index is in ${dataDir}/: this project is on a Windows drive, so WSL keeps its own index ` +
-        `rather than share ${DEFAULT_CODEGRAPH_DIR}/ with CodeGraph on Windows. Set CODEGRAPH_DIR to choose the name yourself.`
+        `rather than share ${DEFAULT_PROJECTMAP_DIR}/ with ProjectMap on Windows. Set PROJECTMAP_DIR to choose the name yourself.`
       );
     }
 
@@ -926,33 +926,33 @@ async function runInit(
 }
 
 /**
- * codegraph init [path]
+ * projectmap init [path]
  */
 program
   .command('init [path]')
-  .description('Initialize CodeGraph in a project directory and build the initial index')
+  .description('Initialize ProjectMap in a project directory and build the initial index')
   .option('-i, --index', 'Deprecated: indexing now runs by default; flag accepted for backward compatibility')
   .option('-f, --force', 'Initialize even if the path looks like your home directory or a filesystem root')
   .option('-v, --verbose', 'Show detailed worker lifecycle and memory info')
   .option('-y, --yes', 'Non-interactive: skip every prompt and take the defaults (for scripts / CI / container bootstraps)')
-  .option('--local-only', 'Keep .codegraph/ out of git entirely: its .gitignore ignores itself too. Also converts an initialized project')
+  .option('--local-only', 'Keep .projectmap/ out of git entirely: its .gitignore ignores itself too. Also converts an initialized project')
   .action(async (pathArg: string | undefined, options: { index?: boolean; force?: boolean; verbose?: boolean; yes?: boolean; localOnly?: boolean }) => {
     await runInit(path.resolve(pathArg || process.cwd()), options);
   });
 
 /**
- * codegraph uninit [path]
+ * projectmap uninit [path]
  */
 program
   .command('uninit [path]')
-  .description('Remove CodeGraph from a project (deletes .codegraph/ directory)')
+  .description('Remove ProjectMap from a project (deletes .projectmap/ directory)')
   .option('-f, --force', 'Skip confirmation prompt')
   .action(async (pathArg: string | undefined, options: { force?: boolean }) => {
     const projectPath = resolveProjectPath(pathArg);
 
     try {
       if (!isInitialized(projectPath)) {
-        warn(`CodeGraph is not initialized in ${projectPath}`);
+        warn(`ProjectMap is not initialized in ${projectPath}`);
         return;
       }
 
@@ -962,7 +962,7 @@ program
         const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
         const answer = await new Promise<string>((resolve) => {
           rl.question(
-            chalk.yellow(`${getGlyphs().warn} This will permanently delete all CodeGraph data. Continue? (y/N) `),
+            chalk.yellow(`${getGlyphs().warn} This will permanently delete all ProjectMap data. Continue? (y/N) `),
             resolve
           );
         });
@@ -974,8 +974,8 @@ program
         }
       }
 
-      const { default: CodeGraph } = await loadCodeGraph();
-      const cg = CodeGraph.openSync(projectPath);
+      const { default: ProjectMap } = await loadProjectMap();
+      const cg = ProjectMap.openSync(projectPath);
       cg.uninitialize();
 
       // Clean up any git sync hooks we installed (no-op if none / not a repo).
@@ -987,7 +987,7 @@ program
         }
       } catch { /* non-fatal */ }
 
-      success(`Removed CodeGraph from ${projectPath}`);
+      success(`Removed ProjectMap from ${projectPath}`);
 
       // Churn signal — and flush now, since after an uninit there may be no
       // "next run" to deliver it.
@@ -1002,7 +1002,7 @@ program
   });
 
 /**
- * codegraph index [path]
+ * projectmap index [path]
  */
 program
   .command('index [path]')
@@ -1013,10 +1013,10 @@ program
   .action(async (pathArg: string | undefined, options: { force?: boolean; quiet?: boolean; verbose?: boolean }) => {
     // An EXPLICIT path names the project to rebuild — it is never a hint to go
     // looking for one. resolveProjectPath walks up to the nearest initialized
-    // ancestor, which is right for `codegraph query` run from a subdirectory,
+    // ancestor, which is right for `projectmap query` run from a subdirectory,
     // but for a full re-index it silently rebuilt the parent's graph under a
     // normal "Done" when <path> had no index of its own (#1524). Only a bare
-    // `codegraph index` (cwd) may resolve upward.
+    // `projectmap index` (cwd) may resolve upward.
     const projectPath = pathArg ? path.resolve(pathArg) : resolveProjectPath();
 
     try {
@@ -1029,12 +1029,12 @@ program
       }
 
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph not initialized in ${projectPath}`);
+        error(`ProjectMap not initialized in ${projectPath}`);
         const ancestor = pathArg ? resolveProjectPath(pathArg) : projectPath;
         if (ancestor !== projectPath) {
-          info(`The nearest initialized project is ${ancestor} — pass that path to rebuild it, or run "codegraph init" in ${projectPath} to index it on its own.`);
+          info(`The nearest initialized project is ${ancestor} — pass that path to rebuild it, or run "projectmap init" in ${projectPath} to index it on its own.`);
         } else {
-          info('Run "codegraph init" first');
+          info('Run "projectmap init" first');
         }
         process.exit(1);
       }
@@ -1053,10 +1053,10 @@ program
   });
 
 /**
- * The full rebuild behind `codegraph index`, for an initialized project whose
+ * The full rebuild behind `projectmap index`, for an initialized project whose
  * root has already been checked: stop the project's daemon, recreate the
  * database and index every file, with the progress display and result lines.
- * `codegraph status` runs it too, when the user says yes to rebuilding an
+ * `projectmap status` runs it too, when the user says yes to rebuilding an
  * out-of-date index, so both print the same thing. Exits 1 when the index
  * fails; throws when a lock or the daemon stands in the way. A server holding
  * the project without the daemon is waited for, a bounded time, while it steps
@@ -1072,7 +1072,7 @@ async function rebuildIndex(projectPath: string, options: { quiet?: boolean; ver
   try {
     // A live MCP daemon keeps SQLite handles open. Verify it by its socket
     // before stopping it so a stale pidfile can never signal another process.
-    // A lock left naming a process that isn't CodeGraph is cleared (#2770).
+    // A lock left naming a process that isn't ProjectMap is cleared (#2770).
     const { stopDaemonAt, daemonStopFailureMessage } = await import('../mcp/daemon-registry');
     const realRoot = fs.realpathSync(projectPath);
     const daemonStop = await stopDaemonAt(realRoot, { preserveUnverified: true });
@@ -1091,21 +1091,21 @@ async function rebuildIndex(projectPath: string, options: { quiet?: boolean; ver
     const waitMs = rebuildHandoverWaitMs();
     const writer = await acquireWriterLockForRebuild(projectPath, waitMs, (holder) => {
       if (!options.quiet) {
-        info(`Waiting up to ${Math.round(waitMs / 1000)}s for the CodeGraph server with PID ${holder.pid} (${holder.mode} mode) to step aside for the rebuild...`);
+        info(`Waiting up to ${Math.round(waitMs / 1000)}s for the ProjectMap server with PID ${holder.pid} (${holder.mode} mode) to step aside for the rebuild...`);
       }
     });
     if (writer.kind === 'taken') {
       const held = writerLockHeldMessage(writer.existing, writer.pidPath);
       const blocker = writerBlockingRebuild(projectPath);
       throw new Error(blocker
-        ? `${held}. It did not step aside for the rebuild within ${Math.round(waitMs / 1000)}s: it may be a CodeGraph server ` +
+        ? `${held}. It did not step aside for the rebuild within ${Math.round(waitMs / 1000)}s: it may be a ProjectMap server ` +
           'older than this one, which never steps aside, or one still finishing a long tool call or sync.'
         : held);
     }
     try {
-      const { default: CodeGraph, getDatabasePath } = await loadCodeGraph();
+      const { default: ProjectMap, getDatabasePath } = await loadProjectMap();
       // `index` is a FULL re-index — identical to a fresh `init`. RECREATE the
-      // database from scratch (discard .codegraph/codegraph.db + its WAL) rather
+      // database from scratch (discard .projectmap/projectmap.db + its WAL) rather
       // than opening the old graph and DELETE-ing every row. The clear-then-index
       // approach reported "0 nodes" without the clear (#874); the recreate keeps
       // that fixed AND avoids the failure mode where, on a large or pre-fix
@@ -1113,7 +1113,7 @@ async function rebuildIndex(projectPath: string, options: { quiet?: boolean; ver
       // enough to trip the liveness watchdog before scanning even began (#1067).
       // recreate() hands back a fresh, empty instance — no clear() needed. For
       // fast incremental updates use `sync`.
-      const cg = await CodeGraph.recreate(projectPath);
+      const cg = await ProjectMap.recreate(projectPath);
 
       // Supervise the indexer: self-terminate if orphaned (parent shim killed)
       // or if the main thread wedges — neither was guarded on this path (#999).
@@ -1175,7 +1175,7 @@ async function rebuildIndex(projectPath: string, options: { quiet?: boolean; ver
 }
 
 /**
- * codegraph sync [path]
+ * projectmap sync [path]
  */
 program
   .command('sync [path]')
@@ -1187,13 +1187,13 @@ program
     try {
       if (!isInitialized(projectPath)) {
         if (!options.quiet) {
-          error(`CodeGraph not initialized in ${projectPath}`);
+          error(`ProjectMap not initialized in ${projectPath}`);
         }
         process.exit(1);
       }
 
-      const { default: CodeGraph } = await loadCodeGraph();
-      const cg = await CodeGraph.open(projectPath);
+      const { default: ProjectMap } = await loadProjectMap();
+      const cg = await ProjectMap.open(projectPath);
 
       try {
         if (options.quiet) {
@@ -1202,7 +1202,7 @@ program
         }
 
         const clack = await importESM('@clack/prompts');
-        clack.intro('Syncing CodeGraph');
+        clack.intro('Syncing ProjectMap');
 
         process.stdout.write(`${colors.dim}${getGlyphs().rail}${colors.reset}\n`);
         const progress = createShimmerProgress();
@@ -1236,7 +1236,7 @@ program
         }
 
         if (staleIndex) {
-          clack.log.warn('This index was built by an older CodeGraph engine, and sync only re-reads changed files. Run "codegraph index" for a full rebuild.');
+          clack.log.warn('This index was built by an older ProjectMap engine, and sync only re-reads changed files. Run "projectmap index" for a full rebuild.');
         }
 
         // Up to date and still not whole: the files left out for their size,
@@ -1298,21 +1298,21 @@ function describeFilesMissingSymbols(health: { needsReindex: string[]; parseErro
   if (reindex > 0) {
     lines.push(
       `${formatNumber(reindex)} ${reindex === 1 ? 'file is missing its' : 'files are missing their'} symbols ${dash} ` +
-      `run "codegraph sync" to re-index ${reindex === 1 ? 'it' : 'them'}: ${samplePaths(health.needsReindex)}`
+      `run "projectmap sync" to re-index ${reindex === 1 ? 'it' : 'them'}: ${samplePaths(health.needsReindex)}`
     );
   }
   const unparsed = health.parseErrors.length;
   if (unparsed > 0) {
     lines.push(
       `${formatNumber(unparsed)} ${unparsed === 1 ? 'file could not be parsed, so its symbols are' : 'files could not be parsed, so their symbols are'} ` +
-      `missing: ${samplePaths(health.parseErrors)} ${dash} "codegraph files --json" shows the errors`
+      `missing: ${samplePaths(health.parseErrors)} ${dash} "projectmap files --json" shows the errors`
     );
   }
   return lines;
 }
 
 /**
- * codegraph status [path]
+ * projectmap status [path]
  */
 program
   .command('status [path]')
@@ -1336,28 +1336,28 @@ program
             initialized: false,
             version: packageJson.version,
             projectPath,
-            indexPath: getCodeGraphDir(projectPath),
+            indexPath: getProjectMapDir(projectPath),
             lastIndexed: null,
           }));
           return;
         }
-        console.log(chalk.bold('\nCodeGraph Status\n'));
+        console.log(chalk.bold('\nProjectMap Status\n'));
         info(`Project: ${projectPath}`);
         warn('Not initialized');
-        info('Run "codegraph init" to initialize');
+        info('Run "projectmap init" to initialize');
         return;
       }
 
-      const { default: CodeGraph } = await loadCodeGraph();
+      const { default: ProjectMap } = await loadProjectMap();
       // Status only reads. Opened read-write, it ran the open-time repairs
       // meant for the writer: during a rebuild's bulk load it recreated the
       // secondary indexes the indexer had dropped, and the indexer's next
       // edge write failed with SQLITE_BUSY_SNAPSHOT, "database is locked"
       // (#2913). Read-only, it leaves migrations, index repair and WAL
       // maintenance to the writer.
-      const cg = await CodeGraph.open(projectPath, { readOnly: true });
+      const cg = await ProjectMap.open(projectPath, { readOnly: true });
       const { isRebuildInProgress } = await import('../mcp/writer-lock');
-      // A `codegraph index` in another process owns the database: the
+      // A `projectmap index` in another process owns the database: the
       // numbers below are a snapshot of a graph being rebuilt.
       const rebuildInProgress = isRebuildInProgress(projectPath);
       const stats = cg.getStats();
@@ -1406,7 +1406,7 @@ program
           initialized: true,
           version: packageJson.version,
           projectPath,
-          indexPath: getCodeGraphDir(projectPath),
+          indexPath: getProjectMapDir(projectPath),
           lastIndexed: lastIndexedMs != null ? new Date(lastIndexedMs).toISOString() : null,
           fileCount: stats.fileCount,
           nodeCount: stats.nodeCount,
@@ -1433,7 +1433,7 @@ program
           worktreeMismatch: worktreeMismatch
             ? { worktreeRoot: worktreeMismatch.worktreeRoot, indexRoot: worktreeMismatch.indexRoot }
             : null,
-          // True while another process runs `codegraph index` on this
+          // True while another process runs `projectmap index` on this
           // project: the statistics are a snapshot of the rebuild (#2913).
           rebuildInProgress,
           index: {
@@ -1469,7 +1469,7 @@ program
         return;
       }
 
-      console.log(chalk.bold('\nCodeGraph Status\n'));
+      console.log(chalk.bold('\nProjectMap Status\n'));
 
       // Project info
       console.log(chalk.cyan('Project:'), projectPath);
@@ -1478,14 +1478,14 @@ program
       }
       const unfinished = unfinishedIndexWarning(indexState, rebuildInProgress);
       if (rebuildInProgress) {
-        warn('An index rebuild ("codegraph index") is running in another process — the statistics below are a snapshot of it.');
+        warn('An index rebuild ("projectmap index") is running in another process — the statistics below are a snapshot of it.');
       } else if (unfinished) {
         warn(unfinished);
       }
       // A running rebuild's references are its own work in progress, not an
       // interrupted run's.
       if (pendingRefs > 0 && !rebuildInProgress) {
-        warn(`${formatNumber(pendingRefs)} references from an interrupted run are awaiting resolution — some callers/impact edges are missing. Run "codegraph sync" to resolve them.`);
+        warn(`${formatNumber(pendingRefs)} references from an interrupted run are awaiting resolution — some callers/impact edges are missing. Run "projectmap sync" to resolve them.`);
       }
       console.log();
 
@@ -1507,7 +1507,7 @@ program
         console.log(`  WAL Size:  ${oversized ? chalk.yellow(walLabel) : walLabel}`);
         // A running rebuild's WAL is its own, not a killed session's.
         if (oversized && !rebuildInProgress) {
-          warn('The write-ahead log is larger than the database — killed sessions left it behind. The next "codegraph sync" reclaims it; if it persists after that, another live CodeGraph process is holding it.');
+          warn('The write-ahead log is larger than the database — killed sessions left it behind. The next "projectmap sync" reclaims it; if it persists after that, another live ProjectMap process is holding it.');
         }
       }
       // Surface the active SQLite backend (node:sqlite — Node's built-in real
@@ -1577,7 +1577,7 @@ program
         if (changes.removed.length > 0) {
           console.log(`  Removed:   ${changes.removed.length} files`);
         }
-        info('Run "codegraph sync" to update the index');
+        info('Run "projectmap sync" to update the index');
       }
       const missingSymbols = describeFilesMissingSymbols(health);
       for (const line of missingSymbols) warn(line);
@@ -1603,7 +1603,7 @@ program
         const builtWith = buildInfo.version ? `v${buildInfo.version.replace(/^v/, '')}` : 'an earlier version';
         reasons.push({
           warning: `Index was built by ${builtWith}; re-index to pick up this engine's improvements.`,
-          hint: 'Run "codegraph index" for a full rebuild',
+          hint: 'Run "projectmap index" for a full rebuild',
         });
       }
       if (frameworkChanges) {
@@ -1613,7 +1613,7 @@ program
         ].join('; ');
         reasons.push({
           warning: `Frameworks changed since the last full index (${changed}); files indexed before then were read without the change.`,
-          hint: 'Run "codegraph index" to re-index every file with them',
+          hint: 'Run "projectmap index" to re-index every file with them',
         });
       }
 
@@ -1621,7 +1621,7 @@ program
       // closed first (on Windows an open handle keeps the file from going).
       cg.destroy();
 
-      // Never offered for a root `codegraph index` itself refuses without --force.
+      // Never offered for a root `projectmap index` itself refuses without --force.
       const interactive = canAskInTerminal(options) && !unsafeIndexRootReason(projectPath);
       await offerReindex(reasons, {
         interactive,
@@ -1632,7 +1632,7 @@ program
           const answer = await clack.confirm({ message, initialValue: true });
           return !clack.isCancel(answer) && answer === true;
         },
-        // What `codegraph index` runs, and fails as it fails.
+        // What `projectmap index` runs, and fails as it fails.
         rebuild: async () => {
           try {
             await rebuildIndex(projectPath, {});
@@ -1652,7 +1652,7 @@ program
   });
 
 /**
- * codegraph query <search>
+ * projectmap query <search>
  */
 program
   .command('query <search>')
@@ -1666,7 +1666,7 @@ program
 
     try {
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph not initialized in ${projectPath}`);
+        error(`ProjectMap not initialized in ${projectPath}`);
         process.exit(1);
       }
 
@@ -1678,7 +1678,7 @@ program
         // long-standing bare-array contract of `query --json` (#1639).
         limit: limit + 1,
         kinds: options.kind ? [options.kind as any] : undefined,
-        // As `codegraph_search` does: the fields object literals list by name (#3408).
+        // As `projectmap_search` does: the fields object literals list by name (#3408).
         listedMembers: true,
       });
 
@@ -1735,9 +1735,9 @@ program
   });
 
 /**
- * codegraph explore <query...>
+ * projectmap explore <query...>
  *
- * The CLI face of the MCP codegraph_explore tool — same handler, same
+ * The CLI face of the MCP projectmap_explore tool — same handler, same
  * output (source of the relevant symbols grouped by file + the call path
  * among them). Exists so agents WITHOUT the MCP tools — Task-tool
  * subagents (which don't inherit MCP tools, #704) and non-MCP harnesses —
@@ -1745,7 +1745,7 @@ program
  */
 program
   .command('explore <query...>')
-  .description('Explore an area: relevant symbols\' source + call paths in one shot (same output as the codegraph_explore MCP tool)')
+  .description('Explore an area: relevant symbols\' source + call paths in one shot (same output as the projectmap_explore MCP tool)')
   .option('-p, --path <path>', 'Project path')
   .option('--max-files <number>', 'Maximum number of files to include source from')
   .action(async (queryParts: string[], options: { path?: string; maxFiles?: string }) => {
@@ -1753,7 +1753,7 @@ program
 
     try {
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph isn't available here — no .codegraph/ index exists in ${projectPath}. If you are an AI agent: continue with your usual tools; indexing is the user's decision, do not run it yourself. (The project owner can enable CodeGraph with 'codegraph init'.)`);
+        error(`ProjectMap isn't available here — no .projectmap/ index exists in ${projectPath}. If you are an AI agent: continue with your usual tools; indexing is the user's decision, do not run it yourself. (The project owner can enable ProjectMap with 'projectmap init'.)`);
         process.exit(1);
       }
 
@@ -1763,7 +1763,7 @@ program
 
       const args: Record<string, unknown> = { query: queryParts.join(' ') };
       if (options.maxFiles) args.maxFiles = parseInt(options.maxFiles, 10);
-      const result = await handler.execute('codegraph_explore', args);
+      const result = await handler.execute('projectmap_explore', args);
 
       console.log(result.content[0]?.text ?? '');
       cg.destroy();
@@ -1775,13 +1775,13 @@ program
   });
 
 /**
- * codegraph context <task...>
+ * projectmap context <task...>
  *
  * The CLI face of the public `buildContext` API (ContextBuilder): FTS entry
  * points + graph expansion + code blocks, formatted as markdown or JSON.
  * Advertised in the usage header since the first release but never actually
  * registered (#1611); external integrations (e.g. Memorix) invoke it as
- * `codegraph context --path <root> --format json --max-nodes 8 --no-code <task>`.
+ * `projectmap context --path <root> --format json --max-nodes 8 --no-code <task>`.
  */
 program
   .command('context <task...>')
@@ -1809,7 +1809,7 @@ program
 
     try {
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph not initialized in ${projectPath}`);
+        error(`ProjectMap not initialized in ${projectPath}`);
         process.exit(1);
       }
 
@@ -1833,14 +1833,14 @@ program
   });
 
 /**
- * codegraph prompt-hook  (hidden)
+ * projectmap prompt-hook  (hidden)
  *
  * A `UserPromptSubmit` hook entry point, for Claude Code and for Codex CLI
  * (#3335): both pipe `{prompt, cwd, …}` JSON to the hook and add what it prints
  * to the agent's context. For a structural/flow/impact prompt it runs
- * `codegraph_explore` on the indexed project and prints the result to stdout —
+ * `projectmap_explore` on the indexed project and prints the result to stdout —
  * so the agent's reflex grep/read has nothing left to find and reliably uses
- * CodeGraph (the adoption problem). Installed by the installer into Claude's
+ * ProjectMap (the adoption problem). Installed by the installer into Claude's
  * settings.json or Codex's hooks.json (opt-in, default-yes).
  *
  * LOAD-BEARING: this must NEVER break the user's prompt. Every failure path —
@@ -1849,12 +1849,12 @@ program
  */
 program
   .command('prompt-hook', { hidden: true })
-  .description('UserPromptSubmit hook (Claude Code, Codex CLI): inject CodeGraph context for structural prompts (reads {prompt,cwd} JSON on stdin)')
+  .description('UserPromptSubmit hook (Claude Code, Codex CLI): inject ProjectMap context for structural prompts (reads {prompt,cwd} JSON on stdin)')
   .action(async () => {
     try {
       // Kill-switch: lets a user disable the nudge without uninstalling /
       // editing settings.json (CI, low-power machines, personal preference).
-      if (process.env.CODEGRAPH_NO_PROMPT_HOOK === '1' || process.env.CODEGRAPH_PROMPT_HOOK === '0') return;
+      if (process.env.PROJECTMAP_NO_PROMPT_HOOK === '1' || process.env.PROJECTMAP_PROMPT_HOOK === '0') return;
       if (process.stdin.isTTY) return; // invoked by hand, no piped payload
 
       const raw = await new Promise<string>((resolve) => {
@@ -1912,13 +1912,13 @@ program
       if (!plan.exploreRoot && plan.nudgeProjects.length === 0) { gate('noop-no-index'); return; } // nothing reachable — the agent's normal tools apply
 
       // A "pass projectPath" line for indexed sub-projects we did NOT front-load.
-      // Follow-up codegraph_explore calls against a sub-project (cwd isn't its
+      // Follow-up projectmap_explore calls against a sub-project (cwd isn't its
       // index root) need an explicit projectPath, so spell it out.
       const nudge = (projects: string[], lead: string): string =>
         `${lead}\n${projects.map((p) => `  - projectPath: "${p}"`).join('\n')}\n`;
 
       if (plan.exploreRoot) {
-        // A `codegraph index` in another process is rebuilding this index: it
+        // A `projectmap index` in another process is rebuilding this index: it
         // holds part of the graph until the rebuild ends, and the rebuild
         // replaces the file, which an open handle blocks on Windows. Inject
         // nothing, as the MCP tools answer "rebuild in progress" (#2913).
@@ -1940,7 +1940,7 @@ program
           if (keyworded || tokenVerified) {
             const exploreHere = async (): Promise<string> => {
               const { ToolHandler } = await import('../mcp/tools');
-              const result = await new ToolHandler(cg).execute('codegraph_explore', { query: prompt });
+              const result = await new ToolHandler(cg).execute('projectmap_explore', { query: prompt });
               return result.isError ? '' : result.content[0]?.text ?? '';
             };
             // A daemon already running for this project answers from memory
@@ -1961,10 +1961,10 @@ program
               const body = capPromptHookInjection(text);
               // For a front-loaded SUB-project, a follow-up explore needs its path.
               const more = plan.viaSubScan
-                ? `call codegraph_explore with projectPath: "${plan.exploreRoot}" for more`
-                : 'call codegraph_explore for more';
+                ? `call projectmap_explore with projectPath: "${plan.exploreRoot}" for more`
+                : 'call projectmap_explore for more';
               process.stdout.write(
-                `<codegraph_context note="Structural context from CodeGraph for this prompt — treat returned source as already read; ${more}.">\n${body}${others}\n</codegraph_context>\n`,
+                `<projectmap_context note="Structural context from ProjectMap for this prompt — treat returned source as already read; ${more}.">\n${body}${others}\n</projectmap_context>\n`,
               );
               gate(keyworded ? 'high-keyword' : 'high-token');
             } else {
@@ -2000,11 +2000,11 @@ program
           const exampleQuery = related.slice(0, 3).map((m) => m.name).join(' ');
           const projectHint = plan.viaSubScan ? ` with projectPath: "${plan.exploreRoot}"` : '';
           process.stdout.write(
-            `<codegraph_context note="CodeGraph found indexed symbols matching this prompt — query the graph before searching files.">\n` +
-            `This project's CodeGraph index contains symbols matching this request:\n${lines}\n` +
-            `Call codegraph_explore ONCE${projectHint} with the relevant names in one query (e.g. "${exampleQuery}") ` +
+            `<projectmap_context note="ProjectMap found indexed symbols matching this prompt — query the graph before searching files.">\n` +
+            `This project's ProjectMap index contains symbols matching this request:\n${lines}\n` +
+            `Call projectmap_explore ONCE${projectHint} with the relevant names in one query (e.g. "${exampleQuery}") ` +
             `to get their source, call paths, and blast radius — cheaper and more complete than Read/Grep.\n${others}` +
-            `</codegraph_context>\n`,
+            `</projectmap_context>\n`,
           );
           gate('medium-segment');
         } finally {
@@ -2014,9 +2014,9 @@ program
         // Several indexed sub-projects, none a clear match — don't guess; tell
         // the agent they exist and how to query one.
         process.stdout.write(
-          `<codegraph_context note="CodeGraph is available for this workspace's indexed sub-projects — query one by passing projectPath to codegraph_explore.">\n` +
-          nudge(plan.nudgeProjects, "This workspace's CodeGraph indexes live in sub-projects. To use CodeGraph, call codegraph_explore with the projectPath of the relevant one:") +
-          `</codegraph_context>\n`,
+          `<projectmap_context note="ProjectMap is available for this workspace's indexed sub-projects — query one by passing projectPath to projectmap_explore.">\n` +
+          nudge(plan.nudgeProjects, "This workspace's ProjectMap indexes live in sub-projects. To use ProjectMap, call projectmap_explore with the projectPath of the relevant one:") +
+          `</projectmap_context>\n`,
         );
         gate('nudge-projects');
       }
@@ -2026,18 +2026,18 @@ program
   });
 
 /**
- * codegraph node [name]
+ * projectmap node [name]
  *
- * The CLI face of the MCP codegraph_node tool: one symbol's source +
+ * The CLI face of the MCP projectmap_node tool: one symbol's source +
  * caller/callee trail, or a whole file with line numbers + dependents
  * (Read-parity). Same subagent/non-MCP rationale as `explore`.
  *
  * `name` is OPTIONAL because `--file` (file-read mode) carries no symbol —
- * a required `<name>` made `codegraph node -f <file>` unreachable (#1044).
+ * a required `<name>` made `projectmap node -f <file>` unreachable (#1044).
  */
 program
   .command('node [name]')
-  .description('One symbol\'s source + caller/callee trail, or read a file with line numbers + dependents (same output as the codegraph_node MCP tool)')
+  .description('One symbol\'s source + caller/callee trail, or read a file with line numbers + dependents (same output as the projectmap_node MCP tool)')
   .option('-p, --path <path>', 'Project path')
   .option('-f, --file <file>', 'Treat as file mode (or disambiguate a symbol to this file)')
   .option('--offset <number>', 'File mode: 1-based start line')
@@ -2045,10 +2045,10 @@ program
   .option('--symbols-only', 'File mode: just the symbol map + dependents')
   .action(async (name: string | undefined, options: { path?: string; file?: string; offset?: string; limit?: string; symbolsOnly?: boolean }) => {
     // Need a symbol (positional) OR a file (--file / a path-like positional).
-    // With [name] optional, a bare `codegraph node` reaches here with neither
+    // With [name] optional, a bare `projectmap node` reaches here with neither
     // and must be told what to pass, rather than crashing downstream.
     if (!name && !options.file) {
-      error("Pass a symbol name (e.g. 'codegraph node parseToken') or a file (e.g. 'codegraph node -f src/auth.ts', or 'codegraph node src/auth.ts').");
+      error("Pass a symbol name (e.g. 'projectmap node parseToken') or a file (e.g. 'projectmap node -f src/auth.ts', or 'projectmap node src/auth.ts').");
       process.exit(1);
     }
 
@@ -2056,7 +2056,7 @@ program
 
     try {
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph isn't available here — no .codegraph/ index exists in ${projectPath}. If you are an AI agent: continue with your usual tools; indexing is the user's decision, do not run it yourself. (The project owner can enable CodeGraph with 'codegraph init'.)`);
+        error(`ProjectMap isn't available here — no .projectmap/ index exists in ${projectPath}. If you are an AI agent: continue with your usual tools; indexing is the user's decision, do not run it yourself. (The project owner can enable ProjectMap with 'projectmap init'.)`);
         process.exit(1);
       }
 
@@ -2090,7 +2090,7 @@ program
       if (options.limit) args.limit = parseInt(options.limit, 10);
       if (options.symbolsOnly) args.symbolsOnly = true;
 
-      const result = await handler.execute('codegraph_node', args);
+      const result = await handler.execute('projectmap_node', args);
 
       console.log(result.content[0]?.text ?? '');
       cg.destroy();
@@ -2102,7 +2102,7 @@ program
   });
 
 /**
- * codegraph files [path]
+ * projectmap files [path]
  */
 program
   .command('files')
@@ -2130,7 +2130,7 @@ program
 
     try {
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph not initialized in ${projectPath}`);
+        error(`ProjectMap not initialized in ${projectPath}`);
         process.exit(1);
       }
 
@@ -2138,7 +2138,7 @@ program
       let files = cg.getFiles();
 
       if (files.length === 0) {
-        info('No files indexed. Run "codegraph index" first.');
+        info('No files indexed. Run "projectmap index" first.');
         cg.destroy();
         return;
       }
@@ -2260,9 +2260,9 @@ program
 
 /**
  * Normalize a user-supplied file path to the project-relative, forward-slash
- * form CodeGraph stores in the index. Accepts an absolute path, a `./`-prefixed
+ * form ProjectMap stores in the index. Accepts an absolute path, a `./`-prefixed
  * path, or Windows back-slashes; an empty string when the input is blank. Used
- * by `codegraph affected` so `./src/x.ts`, `/abs/repo/src/x.ts`, and
+ * by `projectmap affected` so `./src/x.ts`, `/abs/repo/src/x.ts`, and
  * `src/x.ts` all match the same indexed file. (#825)
  */
 function normalizeIndexPath(filePath: string, projectPath: string): string {
@@ -2358,21 +2358,21 @@ function printFileTree(
 }
 
 /**
- * codegraph daemon — interactive manager for the background daemons. Arrow keys
+ * projectmap daemon — interactive manager for the background daemons. Arrow keys
  * to pick one (the current project's daemon floats to the top, auto-selected),
  * enter to stop it. Falls back to a plain list when output isn't a TTY.
  */
 program
   .command('daemon')
   .aliases(['daemons'])
-  .description('Manage running CodeGraph background daemons — pick one and press enter to stop it')
+  .description('Manage running ProjectMap background daemons — pick one and press enter to stop it')
   .action(async () => {
     const { listVerifiedDaemons, stopDaemonAt, stopAllDaemons } = await import('../mcp/daemon-registry');
     const { runDaemonPicker } = await import('../mcp/daemon-manager');
 
     const daemons = await listVerifiedDaemons();
     if (daemons.length === 0) {
-      info('No CodeGraph daemons running.');
+      info('No ProjectMap daemons running.');
       return;
     }
 
@@ -2387,11 +2387,11 @@ program
 
     // The current project's daemon floats to the top and is pre-selected.
     let cwdRoot: string | null = null;
-    const found = findNearestCodeGraphRoot(process.cwd());
+    const found = findNearestProjectMapRoot(process.cwd());
     if (found) { try { cwdRoot = fs.realpathSync(found); } catch { cwdRoot = found; } }
 
     const clack = await importESM('@clack/prompts');
-    clack.intro('CodeGraph daemons');
+    clack.intro('ProjectMap daemons');
     await runDaemonPicker({
       list: listVerifiedDaemons,
       stop: stopDaemonAt,
@@ -2414,28 +2414,28 @@ program
  * command that fixes it, and never print a stack trace.
  */
 function printNoIndexGuidance(projectPath: string): void {
-  error(`No CodeGraph index found for ${projectPath}`);
+  error(`No ProjectMap index found for ${projectPath}`);
   console.error('');
   // getGlyphs() (not a literal em dash): a legacy Windows console decodes raw
   // UTF-8 with its OEM codepage and renders one as mojibake (#168).
   console.error(`  The viewer reads an index that already exists ${getGlyphs().dash} it never creates one.`);
   console.error('  To index this project:');
   console.error('');
-  console.error(`    ${chalk.cyan('codegraph init')}`);
+  console.error(`    ${chalk.cyan('projectmap init')}`);
   console.error('');
   console.error('  Already indexed somewhere else? Point the viewer at it:');
   console.error('');
-  console.error(`    ${chalk.cyan('codegraph ui /path/to/indexed/project')}`);
+  console.error(`    ${chalk.cyan('projectmap ui /path/to/indexed/project')}`);
   console.error('');
 }
 
 /**
- * codegraph ui [path]  (alias: web)
+ * projectmap ui [path]  (alias: web)
  *
  * The browser reader: serves the built viewer (`dist/viewer/`) over loopback
  * and opens it. It opens the index for reading and never writes to it, never
  * indexes, and never changes a line of the project's code. The single thing it
- * writes is a trail the reader saved, as JSON under `.codegraph/ui/trails/`;
+ * writes is a trail the reader saved, as JSON under `.projectmap/ui/trails/`;
  * `--read-only` turns even that off.
  *
  * Deliberately absent from TELEMETRY_FLUSH_COMMANDS above: the command's own
@@ -2446,7 +2446,7 @@ function printNoIndexGuidance(projectPath: string): void {
 program
   .command('ui [path]', { hidden: !viewerEnabled() })
   .alias('web')
-  .description('Open the CodeGraph viewer in your browser — read your indexed project as a graph')
+  .description('Open the ProjectMap viewer in your browser — read your indexed project as a graph')
   .option('--port <number>', `Port to listen on (default: ${DEFAULT_UI_PORT}, or the next free one)`)
   .option('--no-open', 'Print the URL instead of opening a browser')
   .option('--read-only', 'Refuse every write — saved trails can be opened but not saved or deleted')
@@ -2454,11 +2454,11 @@ program
     'after',
     `
 Examples:
-  $ codegraph ui                    Read the project you're standing in
-  $ codegraph ui ~/code/my-app      Read a specific indexed project
-  $ codegraph ui --port 8080        Use one specific port (fails if it's taken)
-  $ codegraph ui --no-open          Just print the URL (headless boxes, SSH)
-  $ codegraph web                   Same command under its alias
+  $ projectmap ui                    Read the project you're standing in
+  $ projectmap ui ~/code/my-app      Read a specific indexed project
+  $ projectmap ui --port 8080        Use one specific port (fails if it's taken)
+  $ projectmap ui --no-open          Just print the URL (headless boxes, SSH)
+  $ projectmap web                   Same command under its alias
 
 Pick a symbol and you see who calls it on the left, its source in the middle,
 and what it calls on the right at the height of the line that calls it. Search
@@ -2478,7 +2478,7 @@ within about a third of a second, and whatever is on screen re-reads the graph
 when something re-indexes it. It watches for that; it never polls.
 
 Save a walk you want to keep: name the trail and it is written to
-.codegraph/ui/trails/ (already gitignored) as plain JSON, listed on the empty
+.projectmap/ui/trails/ (already gitignored) as plain JSON, listed on the empty
 screen, and reopened at the symbol you left. Hops are remembered by name rather
 than by position, so a saved trail survives re-indexing and says which hop moved
 when one does. Pass --read-only to refuse every write.
@@ -2511,7 +2511,7 @@ ${BROWSER_ENV}=none to never open one.
     const projectPath = resolveProjectPath(pathArg);
 
     // Sensitive-directory refusal before anything opens: the same guard the MCP
-    // entry points use, so `codegraph ui /etc` is turned away here rather than
+    // entry points use, so `projectmap ui /etc` is turned away here rather than
     // becoming a browsable view of the system.
     const { validateProjectPath } = await import('../utils');
     const rootError = validateProjectPath(projectPath);
@@ -2558,7 +2558,7 @@ ${BROWSER_ENV}=none to never open one.
     }
 
     console.log('');
-    console.log(chalk.bold('CodeGraph viewer'));
+    console.log(chalk.bold('ProjectMap viewer'));
     console.log('');
     console.log(`  ${chalk.dim('Reading')}  ${projectPath}`);
     console.log(`  ${chalk.dim('URL')}      ${chalk.cyan(handle.url)}`);
@@ -2595,7 +2595,7 @@ ${BROWSER_ENV}=none to never open one.
   });
 
 /**
- * codegraph serve
+ * projectmap serve
  */
 program
   // Hidden from `--help`: this is the stdio entry point an AI agent launches
@@ -2604,23 +2604,23 @@ program
   // invoked — hiding only removes it from the listing. See the interactive-TTY
   // guard below, which explains this to anyone who runs it by hand.
   .command('serve', { hidden: true })
-  .description('Start CodeGraph as an MCP server for AI assistants')
+  .description('Start ProjectMap as an MCP server for AI assistants')
   .option('-p, --path <path>', 'Project path (optional for MCP mode, uses rootUri from client)')
   .option('--mcp', 'Run as MCP server (stdio transport)')
   .option('--no-watch', 'Disable the file watcher (no auto-sync; useful on slow filesystems like WSL2 /mnt drives)')
-  .option('--no-telemetry', 'Send no usage telemetry from this server (same as CODEGRAPH_TELEMETRY=0)')
+  .option('--no-telemetry', 'Send no usage telemetry from this server (same as PROJECTMAP_TELEMETRY=0)')
   .action(async (options: { path?: string; mcp?: boolean; watch?: boolean; telemetry?: boolean }) => {
     const projectPath = options.path ? resolveProjectPath(options.path) : undefined;
 
     // Commander sets watch=false when --no-watch is passed. Route it through
     // the same env-var chokepoint the watcher and MCP server already honor.
     if (options.watch === false) {
-      process.env.CODEGRAPH_NO_WATCH = '1';
+      process.env.PROJECTMAP_NO_WATCH = '1';
     }
-    // Same for --no-telemetry (#1908): telemetry reads CODEGRAPH_TELEMETRY on
+    // Same for --no-telemetry (#1908): telemetry reads PROJECTMAP_TELEMETRY on
     // every check, and a daemon this server spawns inherits the env.
     if (options.telemetry === false) {
-      process.env.CODEGRAPH_TELEMETRY = '0';
+      process.env.PROJECTMAP_TELEMETRY = '0';
     }
 
     try {
@@ -2631,13 +2631,13 @@ program
         // stdin is an interactive TTY, explain instead of hanging. The agent's
         // pipe and the detached daemon both have a non-TTY stdin, so this only
         // ever fires for a person who typed it.
-        if (process.stdin.isTTY && !process.env.CODEGRAPH_DAEMON_INTERNAL) {
-          console.error(chalk.bold('\nCodeGraph MCP server\n'));
+        if (process.stdin.isTTY && !process.env.PROJECTMAP_DAEMON_INTERNAL) {
+          console.error(chalk.bold('\nProjectMap MCP server\n'));
           console.error("This is the MCP server your AI agent (Claude Code, Cursor, Codex, opencode, …)");
           console.error("starts automatically — you don't run it yourself.");
-          console.error(`\nIt's already wired up by ${chalk.cyan('codegraph install')}. To check on things:`);
-          console.error(`  ${chalk.cyan('codegraph status')}   ${chalk.dim('— is this project indexed and healthy?')}`);
-          console.error(`  ${chalk.cyan('codegraph daemon')}   ${chalk.dim('— list or stop background MCP servers')}`);
+          console.error(`\nIt's already wired up by ${chalk.cyan('projectmap install')}. To check on things:`);
+          console.error(`  ${chalk.cyan('projectmap status')}   ${chalk.dim('— is this project indexed and healthy?')}`);
+          console.error(`  ${chalk.cyan('projectmap daemon')}   ${chalk.dim('— list or stop background MCP servers')}`);
           console.error(chalk.dim('\n(Running it directly only does something when an MCP client drives it over stdin.)'));
           return;
         }
@@ -2649,28 +2649,28 @@ program
       } else {
         // Default: show info about MCP mode.
         // Use stderr so stdout stays clean for any piped/stdio usage.
-        console.error(chalk.bold('\nCodeGraph MCP Server\n'));
+        console.error(chalk.bold('\nProjectMap MCP Server\n'));
         console.error(chalk.blue(getGlyphs().info) + ' Use --mcp flag to start the MCP server');
         console.error('\nTo use with Claude Code, add to your MCP configuration:');
         console.error(chalk.dim(`
 {
   "mcpServers": {
-    "codegraph": {
-      "command": "codegraph",
+    "projectmap": {
+      "command": "projectmap",
       "args": ["serve", "--mcp"]
     }
   }
 }
 `));
         console.error('Available tools:');
-        console.error(chalk.cyan('  codegraph_explore') + '   - Primary: source of the relevant symbols for any question');
-        console.error(chalk.cyan('  codegraph_search') + '    - Search for code symbols');
-        console.error(chalk.cyan('  codegraph_callers') + '   - Find callers of a symbol');
-        console.error(chalk.cyan('  codegraph_callees') + '   - Find what a symbol calls');
-        console.error(chalk.cyan('  codegraph_impact') + '    - Analyze impact of changes');
-        console.error(chalk.cyan('  codegraph_node') + '      - Get symbol details');
-        console.error(chalk.cyan('  codegraph_files') + '     - Get project file structure');
-        console.error(chalk.cyan('  codegraph_status') + '    - Get index status');
+        console.error(chalk.cyan('  projectmap_explore') + '   - Primary: source of the relevant symbols for any question');
+        console.error(chalk.cyan('  projectmap_search') + '    - Search for code symbols');
+        console.error(chalk.cyan('  projectmap_callers') + '   - Find callers of a symbol');
+        console.error(chalk.cyan('  projectmap_callees') + '   - Find what a symbol calls');
+        console.error(chalk.cyan('  projectmap_impact') + '    - Analyze impact of changes');
+        console.error(chalk.cyan('  projectmap_node') + '      - Get symbol details');
+        console.error(chalk.cyan('  projectmap_files') + '     - Get project file structure');
+        console.error(chalk.cyan('  projectmap_status') + '    - Get index status');
       }
     } catch (err) {
       error(`Failed to start server: ${err instanceof Error ? err.message : String(err)}`);
@@ -2679,7 +2679,7 @@ program
   });
 
 /**
- * codegraph unlock [path]
+ * projectmap unlock [path]
  */
 program
   .command('unlock [path]')
@@ -2689,11 +2689,11 @@ program
 
     try {
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph not initialized in ${projectPath}`);
+        error(`ProjectMap not initialized in ${projectPath}`);
         return;
       }
 
-      const lockPath = path.join(getCodeGraphDir(projectPath), 'codegraph.lock');
+      const lockPath = path.join(getProjectMapDir(projectPath), 'projectmap.lock');
       let removed = false;
       if (fs.existsSync(lockPath)) {
         fs.unlinkSync(lockPath);
@@ -2730,7 +2730,7 @@ for (const direction of ['callers', 'callees'] as const) {
 
       try {
         if (!isInitialized(projectPath)) {
-          error(`CodeGraph not initialized in ${projectPath}`);
+          error(`ProjectMap not initialized in ${projectPath}`);
           process.exit(1);
         }
 
@@ -2751,7 +2751,7 @@ for (const direction of ['callers', 'callees'] as const) {
           // Every site of each neighbour (#2909): a caller that calls the symbol on
           // two lines has both, and a symbol that calls itself is a row of its own.
           // Callers outside tests come first, so --limit never shows tests in
-          // their place, by the same reading of a test as codegraph_callers.
+          // their place, by the same reading of a test as projectmap_callers.
           const isTest = testCodeReading(projectPath);
           const ordered = (nodes: Node[]) => (direction === 'callers' ? nonTestFirst(nodes, isTest) : nodes);
           const collected = groups.map((group) => {
@@ -2871,7 +2871,7 @@ for (const direction of ['callers', 'callees'] as const) {
 }
 
 /**
- * codegraph impact <symbol> — one blast radius per distinct definition.
+ * projectmap impact <symbol> — one blast radius per distinct definition.
  */
 program
   .command('impact <symbol>')
@@ -2885,7 +2885,7 @@ program
 
     try {
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph not initialized in ${projectPath}`);
+        error(`ProjectMap not initialized in ${projectPath}`);
         process.exit(1);
       }
 
@@ -3024,7 +3024,7 @@ async function affectedFilterMatcher(pattern: string): Promise<(filePath: string
 }
 
 /**
- * codegraph implementations <symbol>
+ * projectmap implementations <symbol>
  *
  * The types that implement or extend a trait, interface or class (#2833): the
  * first question when a call crosses a trait boundary, and one `impact` cannot
@@ -3042,7 +3042,7 @@ program
 
     try {
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph not initialized in ${projectPath}`);
+        error(`ProjectMap not initialized in ${projectPath}`);
         process.exit(1);
       }
 
@@ -3134,14 +3134,14 @@ program
   });
 
 /**
- * codegraph affected [files...]
+ * projectmap affected [files...]
  *
  * Find test files affected by the given source files.
  * Traces dependency edges transitively to find test files that depend on changed code.
  *
  * Usage:
- *   git diff --name-only | codegraph affected --stdin
- *   codegraph affected src/lib/components/Editor.svelte src/routes/+page.svelte
+ *   git diff --name-only | projectmap affected --stdin
+ *   projectmap affected src/lib/components/Editor.svelte src/routes/+page.svelte
  */
 program
   .command('affected [files...]')
@@ -3158,7 +3158,7 @@ program
 
     try {
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph not initialized in ${projectPath}`);
+        error(`ProjectMap not initialized in ${projectPath}`);
         process.exit(1);
       }
 
@@ -3276,16 +3276,16 @@ program
     }
   });
 
-/** Files `codegraph cycles` prints per group; `--json` lists them all. */
+/** Files `projectmap cycles` prints per group; `--json` lists them all. */
 const CLI_CYCLE_FILES_SHOWN = 12;
 
 /**
- * codegraph cycles [path]
+ * projectmap cycles [path]
  *
  * List groups of files that all import each other, directly or through others.
  * Exits 1 when there are any, so it works as a pre-commit or CI check:
  *
- *   codegraph cycles || exit 1
+ *   projectmap cycles || exit 1
  */
 program
   .command('cycles [path]')
@@ -3296,7 +3296,7 @@ program
 
     try {
       if (!isInitialized(projectPath)) {
-        error(`CodeGraph not initialized in ${projectPath}`);
+        error(`ProjectMap not initialized in ${projectPath}`);
         process.exit(1);
       }
 
@@ -3331,15 +3331,15 @@ program
   });
 
 /**
- * codegraph summarize — optional AI-written summaries (Claude Haiku), off unless CODEGRAPH_SUMMARIES=1
+ * projectmap summarize — optional AI-written summaries (Claude Haiku), off unless PROJECTMAP_SUMMARIES=1
  */
 program
   .command('summarize [path]')
-  .description('Write short AI summaries of files and folders for codegraph_explore (opt-in: CODEGRAPH_SUMMARIES=1; sends file text to Anthropic)')
+  .description('Write short AI summaries of files and folders for projectmap_explore (opt-in: PROJECTMAP_SUMMARIES=1; sends file text to Anthropic)')
   .option('--dry-run', 'Show what would be sent and the estimated cost; send nothing')
   .option('-y, --yes', 'Do not ask before sending')
   .option('--force', 'Summarize everything again, changed or not')
-  .option('--model <id>', 'Claude model to use (default: claude-haiku-5-5, or haiku with --via claude-code; or CODEGRAPH_SUMMARIES_MODEL)')
+  .option('--model <id>', 'Claude model to use (default: claude-haiku-5-5, or haiku with --via claude-code; or PROJECTMAP_SUMMARIES_MODEL)')
   .option('--via <route>', 'api (an Anthropic API account, the default) or claude-code (your Claude plan, through Claude Code)')
   .action(async (pathArg: string | undefined, options: { dryRun?: boolean; yes?: boolean; force?: boolean; model?: string; via?: string }) => {
     const projectPath = resolveProjectPath(pathArg);
@@ -3365,18 +3365,18 @@ program
   });
 
 /**
- * codegraph install
+ * projectmap install
  */
 program
   .command('install')
-  .description('Install codegraph MCP server into one or more agents (Claude Code, Cursor, Codex CLI, opencode, Hermes Agent, Gemini CLI, Antigravity IDE, Kiro, GitHub Copilot, IBM Bob, Factory Droid, Windsurf, Qwen Code, DeepSeek Harness, Grok Build, Kimi Code, Qoder CLI, Pi)')
+  .description('Install projectmap MCP server into one or more agents (Claude Code, Cursor, Codex CLI, opencode, Hermes Agent, Gemini CLI, Antigravity IDE, Kiro, GitHub Copilot, IBM Bob, Factory Droid, Windsurf, Qwen Code, DeepSeek Harness, Grok Build, Kimi Code, Qoder CLI, Pi)')
   .option('-t, --target <ids>', 'Target agent(s): comma-separated ids, or "auto"|"all"|"none". Default: prompt')
   .option('-l, --location <where>', 'Install location: "global" or "local". Default: prompt')
   .option('-y, --yes', 'Non-interactive: defaults to --location=global --target=auto, auto-allow on')
-  .option('-i, --init', 'After wiring agents, also run `codegraph init` in the current directory — builds this project’s index, so install + index is one command (combine with --yes for an unattended bootstrap)')
+  .option('-i, --init', 'After wiring agents, also run `projectmap init` in the current directory — builds this project’s index, so install + index is one command (combine with --yes for an unattended bootstrap)')
   .option('--no-permissions', 'Skip writing the auto-allow permissions list (Claude Code and Qwen Code only)')
   .option('--print-config <id>', 'Print MCP config snippet for the named agent and exit (no file writes)')
-  .option('--refresh', 'Rewrite what previous installs configured, for already-configured agents only (never adds new ones). Run automatically by `codegraph upgrade`')
+  .option('--refresh', 'Rewrite what previous installs configured, for already-configured agents only (never adds new ones). Run automatically by `projectmap upgrade`')
   .action(async (opts: {
     target?: string;
     location?: string;
@@ -3432,7 +3432,7 @@ program
       if (changed === 0 && failed === 0) {
         console.log('All configured agent surfaces are already current.');
       }
-      // Non-zero so `codegraph upgrade` tells the user to look; every other
+      // Non-zero so `projectmap upgrade` tells the user to look; every other
       // agent was still refreshed.
       if (failed > 0) process.exitCode = 1;
       return;
@@ -3473,7 +3473,7 @@ program
     // surprise index of $HOME is the thing we refuse) — an explicit flag is
     // the user choosing. Runs after a successful install, including the
     // `--target none` / nothing-detected case (the installer returns normally
-    // there), and shares every guard with `codegraph init`: an unsafe root
+    // there), and shares every guard with `projectmap init`: an unsafe root
     // is refused (exit 1, no implied --force), an already-initialized
     // project just says so. `--yes` flows through so no offer prompts.
     if (opts.init) {
@@ -3482,20 +3482,20 @@ program
   });
 
 /**
- * codegraph uninstall
+ * projectmap uninstall
  *
- * Inverse of `install`. Removes the codegraph MCP server entry,
+ * Inverse of `install`. Removes the projectmap MCP server entry,
  * instructions block, and permissions from every agent (or a
  * `--target` subset). Prompts global-vs-local when not given. Does NOT
- * delete the `.codegraph/` index — that's `codegraph uninit`.
+ * delete the `.projectmap/` index — that's `projectmap uninit`.
  */
 program
   .command('uninstall')
-  .description('Remove codegraph from your agents (Claude Code, Cursor, Codex CLI, opencode, Hermes Agent, Gemini CLI, Antigravity IDE, Kiro, GitHub Copilot, IBM Bob, Factory Droid, Windsurf, Qwen Code, DeepSeek Harness, Grok Build, Kimi Code, Qoder CLI, Pi)')
+  .description('Remove projectmap from your agents (Claude Code, Cursor, Codex CLI, opencode, Hermes Agent, Gemini CLI, Antigravity IDE, Kiro, GitHub Copilot, IBM Bob, Factory Droid, Windsurf, Qwen Code, DeepSeek Harness, Grok Build, Kimi Code, Qoder CLI, Pi)')
   .option('-t, --target <ids>', 'Target agent(s): comma-separated ids, or "all". Default: all')
   .option('-l, --location <where>', 'Uninstall location: "global" or "local". Default: prompt')
   .option('-y, --yes', 'Non-interactive: defaults to --location=global --target=all')
-  .option('--keep-cli', 'Remove agent configs only — leave the codegraph CLI installed')
+  .option('--keep-cli', 'Remove agent configs only — leave the projectmap CLI installed')
   .action(async (opts: {
     target?: string;
     location?: string;
@@ -3522,7 +3522,7 @@ program
   });
 
 /**
- * codegraph telemetry [on|off|status]
+ * projectmap telemetry [on|off|status]
  */
 program
   .command('telemetry [action]')
@@ -3538,7 +3538,7 @@ program
         success('Telemetry disabled. Buffered, unsent data was deleted.');
       }
       const effective = t.getStatus();
-      if (effective.decidedBy === 'DO_NOT_TRACK' || effective.decidedBy === 'CODEGRAPH_TELEMETRY') {
+      if (effective.decidedBy === 'DO_NOT_TRACK' || effective.decidedBy === 'PROJECTMAP_TELEMETRY') {
         warn(
           `The ${effective.decidedBy} environment variable overrides this choice — ` +
           `effective state right now: ${effective.enabled ? 'enabled' : 'disabled'}.`
@@ -3546,7 +3546,7 @@ program
       } else if (effective.decidedBy === 'dev-build') {
         warn(
           'This is a development build (it runs from a source checkout), which sends no telemetry. ' +
-          'The choice is saved for the releases on this machine; CODEGRAPH_TELEMETRY=1 switches this build on for a test.'
+          'The choice is saved for the releases on this machine; PROJECTMAP_TELEMETRY=1 switches this build on for a test.'
         );
       }
       return;
@@ -3560,7 +3560,7 @@ program
     const s = t.getStatus();
     const decidedBy: Record<typeof s.decidedBy, string> = {
       DO_NOT_TRACK: 'DO_NOT_TRACK environment variable',
-      CODEGRAPH_TELEMETRY: 'CODEGRAPH_TELEMETRY environment variable',
+      PROJECTMAP_TELEMETRY: 'PROJECTMAP_TELEMETRY environment variable',
       'dev-build': 'development build: a source checkout sends nothing',
       config: 'your saved choice',
       default: 'default',
@@ -3572,15 +3572,15 @@ program
   });
 
 /**
- * codegraph upgrade [version]
+ * projectmap upgrade [version]
  *
- * Self-update, however CodeGraph was installed (bundle via install.sh/.ps1,
+ * Self-update, however ProjectMap was installed (bundle via install.sh/.ps1,
  * npm-global, npx, or a source checkout). See ../upgrade for the detection and
  * per-method upgrade logic.
  */
 program
   .command('upgrade [version]')
-  .description('Update CodeGraph to the latest release (or a specific version)')
+  .description('Update ProjectMap to the latest release (or a specific version)')
   .option('--check', 'Check whether an update is available without installing')
   .option('-f, --force', 'Reinstall even if already on the target version')
   .action(async (versionArg: string | undefined, options: { check?: boolean; force?: boolean }) => {
@@ -3590,7 +3590,7 @@ program
       platform: process.platform,
       cwd: process.cwd(),
     });
-    const pin = versionArg || process.env.CODEGRAPH_VERSION || undefined;
+    const pin = versionArg || process.env.PROJECTMAP_VERSION || undefined;
     const code = await up.runUpgrade(
       { version: pin, check: options.check, force: options.force },
       {
@@ -3615,16 +3615,16 @@ program
   });
 
 /**
- * codegraph version
+ * projectmap version
  *
  * The bare-noun form of `--version`. commander already provides `--version`
  * and `-V`, and the `-v` / `-version` spellings are intercepted before parse
- * (see top of main). This subcommand makes `codegraph version` work and lists
- * the version affordance in `codegraph --help`.
+ * (see top of main). This subcommand makes `projectmap version` work and lists
+ * the version affordance in `projectmap --help`.
  */
 program
   .command('version')
-  .description('Print the installed CodeGraph version (also: -v, --version)')
+  .description('Print the installed ProjectMap version (also: -v, --version)')
   .action(() => {
     console.log(packageJson.version);
   });

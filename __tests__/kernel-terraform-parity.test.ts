@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm Terraform / OpenTofu extraction parity (kernel port milestone 1).
  *
- * Asserts the native walker (codegraph-kernel/src/terraform.rs) produces the
+ * Asserts the native walker (projectmap-kernel/src/terraform.rs) produces the
  * SAME ExtractionResult as the wasm TreeSitterExtractor: nodes, edges and
  * unresolved refs compared as full objects IN EMISSION ORDER (a different
  * order changes DB rowids, and resolution iterates refs in rowid order).
@@ -27,7 +27,7 @@
  *
  * The full-repo sweep lives in scripts/kernel-parity.mjs; this suite keeps the
  * invariant alive in `npm test`. Skips when no kernel binary is staged;
- * CODEGRAPH_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
+ * PROJECTMAP_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
@@ -41,10 +41,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -59,7 +59,7 @@ function ordered(result: ExtractionResult): { nodes: string[]; edges: string[]; 
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel Terraform extraction parity', () => {
@@ -82,14 +82,14 @@ describe.skipIf(!kernelBuilt)('kernel Terraform extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'terraform');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'terraform');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = ordered(viaKernel!);
     const w = ordered(viaWasm);
@@ -203,16 +203,16 @@ describe.skipIf(!kernelBuilt)('kernel Terraform extraction parity', () => {
   it('files with parse errors are read at parity; outside ASCII they defer', () => {
     const broken = 'variable "ok" {}\nresource "a" "b" {\n  x = \n';
     assertParity('src/broken.tf', broken, 2);
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/broken.tf', broken, 'terraform');
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/broken.tf', broken, 'terraform');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
     expect(viaKernel!.errors, 'errors').toEqual(viaWasm.errors);
     // The same text with a character outside ASCII defers.
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const wide = `${broken}# é\n`;
     expect(wide).not.toBe(broken);
     expect(tryKernelExtract('src/broken-wide.tf', wide, 'terraform')).toBeNull();

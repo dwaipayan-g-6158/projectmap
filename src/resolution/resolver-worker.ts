@@ -62,7 +62,7 @@ port.on('message', (msg: InMessage) => {
         resolver?.endKernelSession();
         resolver = new ReferenceResolver(msg.projectRoot, queries);
         resolver.initialize(msg.frameworks);
-        if (process.env.CODEGRAPH_SYNTH_TIMINGS) console.error(`[pool-timing] worker open: db=${tDb - tOpen}ms init=${Date.now() - tDb}ms`);
+        if (process.env.PROJECTMAP_SYNTH_TIMINGS) console.error(`[pool-timing] worker open: db=${tDb - tOpen}ms init=${Date.now() - tDb}ms`);
         port.postMessage({ type: 'ready' });
         break;
       }
@@ -93,7 +93,7 @@ port.on('message', (msg: InMessage) => {
         if (!resolver) throw new Error('resolver-worker: resolve before open');
         const tRes = Date.now();
         const out = resolver.resolveListForAdmission(msg.refs);
-        if (process.env.CODEGRAPH_SYNTH_TIMINGS) console.error(`[pool-timing] worker resolve: ${msg.refs.length} refs in ${Date.now() - tRes}ms`);
+        if (process.env.PROJECTMAP_SYNTH_TIMINGS) console.error(`[pool-timing] worker resolve: ${msg.refs.length} refs in ${Date.now() - tRes}ms`);
         port.postMessage({ type: 'result', id: msg.id, ...out });
         break;
       }
@@ -126,7 +126,7 @@ port.on('message', (msg: InMessage) => {
       case 'close': {
         try {
           resolver?.dumpResolveProfile(`worker#${threadId}`);
-          // The native route's counts of this thread (CODEGRAPH_KERNEL_RESOLVE_STATS).
+          // The native route's counts of this thread (PROJECTMAP_KERNEL_RESOLVE_STATS).
           flushKernelRouteCounts();
           // And what the native kernel kept for this thread's resolver, freed now.
           resolver?.endKernelSession();

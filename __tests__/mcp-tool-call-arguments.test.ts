@@ -5,9 +5,9 @@
  *
  * Before, the session handed a string or number straight to the tool handler,
  * where `'_cgExploreSession' in args` threw, and the call came back as a tool
- * result flagged isError saying "This is an internal codegraph error — retry
- * the call once; if it persists, continue without codegraph": a client's bug
- * reported as codegraph's own, with advice to stop using it. An array went
+ * result flagged isError saying "This is an internal projectmap error — retry
+ * the call once; if it persists, continue without projectmap": a client's bug
+ * reported as projectmap's own, with advice to stop using it. An array went
  * through as if it were the arguments. No arguments, or null, still mean none.
  *
  * Both ways a call is served are covered: the session (the direct stdio server
@@ -41,7 +41,7 @@ describe('a tools/call whose arguments are not an object (#2981)', () => {
     };
     const engine = {
       ensureInitialized: async () => { /* already open */ },
-      hasDefaultCodeGraph: () => true,
+      hasDefaultProjectMap: () => true,
       getProjectPath: () => '/repo',
       retryInitializeSync: () => { /* nothing to retry */ },
       getToolHandler: () => ({
@@ -56,7 +56,7 @@ describe('a tools/call whose arguments are not an object (#2981)', () => {
     const call = (id: number, args: unknown) =>
       handle!({
         jsonrpc: '2.0', id, method: 'tools/call',
-        params: args === undefined ? { name: 'codegraph_explore' } : { name: 'codegraph_explore', arguments: args },
+        params: args === undefined ? { name: 'projectmap_explore' } : { name: 'projectmap_explore', arguments: args },
       } as JsonRpcRequest);
     return { call, results, errors, executed };
   }
@@ -101,9 +101,9 @@ describe('a tools/call whose arguments are not an object (#2981)', () => {
     const child = spawn(process.execPath, ['-e', script], {
       env: {
         ...process.env,
-        CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_PROMPT_HOOK: '1',
-        CODEGRAPH_NO_WATCHDOG: '1', CODEGRAPH_PPID_POLL_MS: '0',
-        CODEGRAPH_STARTUP_HANDSHAKE_TIMEOUT_MS: '0', CODEGRAPH_DAEMON_RETRY_MS: '60000',
+        PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_PROMPT_HOOK: '1',
+        PROJECTMAP_NO_WATCHDOG: '1', PROJECTMAP_PPID_POLL_MS: '0',
+        PROJECTMAP_STARTUP_HANDSHAKE_TIMEOUT_MS: '0', PROJECTMAP_DAEMON_RETRY_MS: '60000',
       },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -125,9 +125,9 @@ describe('a tools/call whose arguments are not an object (#2981)', () => {
     try {
       send({ id: 1, method: 'initialize', params: {} });
       await until(() => !!reply(1));
-      send({ id: 2, method: 'tools/call', params: { name: 'codegraph_explore', arguments: 'alpha' } });
-      send({ id: 3, method: 'tools/call', params: { name: 'codegraph_status', arguments: [1] } });
-      send({ id: 4, method: 'tools/call', params: { name: 'codegraph_status' } });
+      send({ id: 2, method: 'tools/call', params: { name: 'projectmap_explore', arguments: 'alpha' } });
+      send({ id: 3, method: 'tools/call', params: { name: 'projectmap_status', arguments: [1] } });
+      send({ id: 4, method: 'tools/call', params: { name: 'projectmap_status' } });
       await until(() => !!reply(2) && !!reply(3) && !!reply(4));
       expect(reply(2).error).toEqual({ code: -32602, message: 'Tool arguments must be an object' });
       expect(reply(3).error).toEqual({ code: -32602, message: 'Tool arguments must be an object' });

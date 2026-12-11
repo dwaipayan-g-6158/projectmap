@@ -39,7 +39,7 @@ function runChild(script: string, args: string[]) {
   return spawnSync(process.execPath, [...WASM_RUNTIME_FLAGS, '-e', script, DIST, ...args], {
     encoding: 'utf8',
     timeout: DEADLINE_MS,
-    env: { ...process.env, CODEGRAPH_TELEMETRY: '0' },
+    env: { ...process.env, PROJECTMAP_TELEMETRY: '0' },
   });
 }
 
@@ -133,7 +133,7 @@ describe('CFML queryExecute with no double quote after it (cfscript scanner)', (
     let root: string;
 
     beforeEach(() => {
-      root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cfml-query-eof-'));
+      root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cfml-query-eof-'));
     });
 
     afterEach(() => {
@@ -146,8 +146,8 @@ describe('CFML queryExecute with no double quote after it (cfscript scanner)', (
       const script = `
 const fs = require('fs');
 const path = require('path');
-const { default: CodeGraph } = require(path.join(process.argv[1], 'index.js'));
-const cg = CodeGraph.initSync(process.argv[2]);
+const { default: ProjectMap } = require(path.join(process.argv[1], 'index.js'));
+const cg = ProjectMap.initSync(process.argv[2]);
 (async () => {
   const indexed = await cg.indexAll();
   fs.writeFileSync(path.join(process.argv[2], 'Svc.cfc'), process.argv[3]);

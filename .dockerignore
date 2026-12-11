@@ -1,10 +1,10 @@
 node_modules
 dist
 .git
-.codegraph
+.projectmap
 .kommandr
 docs
 assets
-codegraph-kernel/target
-codegraph-kernel/prebuilds
+projectmap-kernel/target
+projectmap-kernel/prebuilds
 release

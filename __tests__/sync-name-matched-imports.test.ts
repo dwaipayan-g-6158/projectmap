@@ -21,7 +21,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { DatabaseConnection, getDatabasePath } from '../src/db';
 import { QueryBuilder } from '../src/db/queries';
 
@@ -32,7 +32,7 @@ const reader = (from: string, name = 'Widget'): string =>
   `import { ${name} } from '${from}';\nexport function make(): unknown { return new ${name}(); }\nexport function call(w: ${name}): number { return w.run(); }\n`;
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -55,14 +55,14 @@ function write(root: string, files: Files): void {
   }
 }
 
-async function index(root: string): Promise<CodeGraph> {
-  const graph = await CodeGraph.init(root, { index: true });
+async function index(root: string): Promise<ProjectMap> {
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   return graph;
 }
 
 /** Every edge by its ends' natural keys, and every reference left unresolved. */
-function stateOf(root: string, graph: CodeGraph): string[] {
+function stateOf(root: string, graph: ProjectMap): string[] {
   const keys = new Map(
     graph.getFiles()
       .flatMap((file) => graph.getNodesInFile(file.path))
@@ -83,7 +83,7 @@ function stateOf(root: string, graph: CodeGraph): string[] {
 }
 
 /** Where each reference to `refName` landed and how: `<source> -> <target file>::<qualified name> (<resolvedBy>)`. */
-function targetsOf(graph: CodeGraph, refName: string): string[] {
+function targetsOf(graph: ProjectMap, refName: string): string[] {
   const ids = graph.getFiles().flatMap((file) => graph.getNodesInFile(file.path)).map((n) => n.id);
   return graph.getOutgoingEdgesFrom(ids)
     .filter((e) => e.metadata?.refName === refName)
@@ -95,7 +95,7 @@ function targetsOf(graph: CodeGraph, refName: string): string[] {
 }
 
 /** Index `before`, write `after` over it, sync; return the graph and what a full index of the final tree holds. */
-async function syncEdit(before: Files, after: Files): Promise<{ root: string; graph: CodeGraph; full: string[] }> {
+async function syncEdit(before: Files, after: Files): Promise<{ root: string; graph: ProjectMap; full: string[] }> {
   const root = tempRoot();
   write(root, before);
   const graph = await index(root);

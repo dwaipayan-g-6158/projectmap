@@ -27,7 +27,7 @@ describe('telemetry opt-out across running instances (#1869)', () => {
 
   it.each(['persist', 'flush'] as const)('drops memory and new recording after another instance opts out: %s', async action => {
     const a = make(); a.setEnabled(true, 'cli'); a.recordLifecycle('install', {});
-    make().setEnabled(false, 'cli'); a.recordLifecycle('index', {}); a.recordUsage('mcp_tool', 'codegraph_explore', true);
+    make().setEnabled(false, 'cli'); a.recordLifecycle('index', {}); a.recordUsage('mcp_tool', 'projectmap_explore', true);
     if (action === 'persist') a.persistSync(); else await a.flushNow();
     expect(sends).toEqual([]); expect(queued()).toEqual([]);
     make().setEnabled(true, 'cli'); await a.flushNow();
@@ -77,7 +77,7 @@ describe('telemetry opt-out across running instances (#1869)', () => {
     a.setEnabled(false, 'cli'); expect(queued()).toEqual([]); a.setEnabled(true, 'cli'); await a.flushNow(); expect(sends).toEqual([]);
   });
 
-  it.each(['DO_NOT_TRACK', 'CODEGRAPH_TELEMETRY'])('environment off drops pending memory: %s', async key => {
+  it.each(['DO_NOT_TRACK', 'PROJECTMAP_TELEMETRY'])('environment off drops pending memory: %s', async key => {
     const env: NodeJS.ProcessEnv = {}; const a = make(env); a.setEnabled(true, 'cli'); a.recordLifecycle('install', {});
     env[key] = key === 'DO_NOT_TRACK' ? '1' : '0'; await a.flushNow(); a.persistSync(); delete env[key]; await a.flushNow();
     expect(sends).toEqual([]); expect(queued()).toEqual([]);
@@ -85,7 +85,7 @@ describe('telemetry opt-out across running instances (#1869)', () => {
 
   it('retains the documented explicit environment-on override without resurrecting the old identity', async () => {
     const a = make(); a.setEnabled(true, 'cli'); const old = a.getStatus().machineId; a.setEnabled(false, 'cli');
-    const forced = make({ CODEGRAPH_TELEMETRY: '1' }); forced.recordLifecycle('index', {}); await forced.flushNow();
+    const forced = make({ PROJECTMAP_TELEMETRY: '1' }); forced.recordLifecycle('index', {}); await forced.flushNow();
     expect(sends).toHaveLength(1); expect(sends[0].machine_id).toMatch(/^[0-9a-f-]{36}$/); expect(sends[0].machine_id).not.toBe(old);
     expect(make().isEnabled()).toBe(false);
   });

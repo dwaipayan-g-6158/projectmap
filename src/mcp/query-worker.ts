@@ -2,7 +2,7 @@
  * Query worker thread — issue: concurrent MCP tool calls starve the daemon.
  *
  * The shared daemon serves every session on ONE event loop with synchronous
- * `node:sqlite`. `codegraph_explore` is CPU-heavy (FTS + RWR/personalized-
+ * `node:sqlite`. `projectmap_explore` is CPU-heavy (FTS + RWR/personalized-
  * PageRank + impact + output building) stitched together by microtask `await`s,
  * so N concurrent explores keep the microtask queue continuously full and
  * starve the macrotask phases — timers AND socket I/O. The transport freezes:
@@ -17,7 +17,7 @@
  * transport. The worker runs {@link ToolHandler.executeReadTool} — validation +
  * dispatch + error classification — and returns the raw {@link ToolResult}; the
  * MAIN thread keeps the catch-up gate, the watcher-state notices (staleness /
- * worktree), `codegraph_status`, and telemetry, none of which a watcher-less
+ * worktree), `projectmap_status`, and telemetry, none of which a watcher-less
  * read connection can answer.
  */
 
@@ -48,7 +48,7 @@ interface TrimMessage {
 
 /**
  * The pool letting a `projectPath` project go (the main thread released it, or
- * `codegraph index` is rebuilding it): close this worker's connection to it,
+ * `projectmap index` is rebuilding it): close this worker's connection to it,
  * then say so.
  */
 interface ReleaseMessage {
@@ -57,9 +57,9 @@ interface ReleaseMessage {
   root: string;
 }
 
-// Mirror the engine's lazy-require of the heavy CodeGraph + tools chain. This
+// Mirror the engine's lazy-require of the heavy ProjectMap + tools chain. This
 // module is only ever loaded as a Worker, so the require runs once on spawn.
-const loadCodeGraph = (): typeof import('../index').default =>
+const loadProjectMap = (): typeof import('../index').default =>
   (require('../index') as typeof import('../index')).default;
 const loadToolHandler = (): typeof import('./tools').ToolHandler =>
   (require('./tools') as typeof import('./tools')).ToolHandler;
@@ -82,7 +82,7 @@ if (parentPort) {
   // that owns them. A worker that started in the middle of the writer's bulk
   // load used to find the search triggers gone and "repair" them itself.
   const openToRead = (projectRoot: string): import('../index').default =>
-    loadCodeGraph().openSync(projectRoot, { readOnly: true });
+    loadProjectMap().openSync(projectRoot, { readOnly: true });
   let cg: import('../index').default | null = null;
   let handler: InstanceType<typeof import('./tools').ToolHandler> | null = null;
   let initError: string | null = null;
@@ -138,14 +138,14 @@ if (parentPort) {
     // Test-only crash hook so the pool's worker-recovery path is exercisable
     // deterministically. Gated behind an env flag only the suite sets — inert in
     // normal operation (and `__test_crash__` isn't a real tool name anyway).
-    if (msg.toolName === '__test_crash__' && process.env.CODEGRAPH_QUERY_WORKER_ALLOW_TEST_CRASH === '1') {
+    if (msg.toolName === '__test_crash__' && process.env.PROJECTMAP_QUERY_WORKER_ALLOW_TEST_CRASH === '1') {
       process.exit(13);
     }
     if (!handler) {
       port.postMessage({
         type: 'result',
         id: msg.id,
-        result: errorResult(`codegraph worker could not open the project: ${initError}`),
+        result: errorResult(`projectmap worker could not open the project: ${initError}`),
       });
       return;
     }

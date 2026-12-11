@@ -26,7 +26,7 @@ fn c_build() -> cc::Build {
 /// scripts, which see nothing of this file: only the environment the cc crate
 /// reads (`CFLAGS_<target>`, `CFLAGS_<target with underscores>`,
 /// `TARGET_CFLAGS` or `HOST_CFLAGS`, `CFLAGS`; it joins all that are set),
-/// which `codegraph-kernel/.cargo/config.toml` fills with `-fsigned-char`.
+/// which `projectmap-kernel/.cargo/config.toml` fills with `-fsigned-char`.
 /// Ask the C compiler, with exactly that environment and nothing of
 /// `c_build`'s, whether `char` is signed, and refuse to build a kernel whose C
 /// would read a file differently from the reference. On a target whose `char`
@@ -37,9 +37,9 @@ fn require_signed_char() {
     std::fs::write(
         &probe,
         "#if defined(__CHAR_UNSIGNED__) || defined(_CHAR_UNSIGNED)\n\
-         codegraph_char_is_unsigned\n\
+         projectmap_char_is_unsigned\n\
          #else\n\
-         codegraph_char_is_signed\n\
+         projectmap_char_is_signed\n\
          #endif\n",
     )
     .expect("write the char-sign probe");
@@ -51,21 +51,21 @@ fn require_signed_char() {
         Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
         Err(_) => match cc::Build::new().file(&probe).try_expand() {
             Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
-            Err(e) => panic!("codegraph-kernel: could not ask the C compiler whether `char` is signed: {e}"),
+            Err(e) => panic!("projectmap-kernel: could not ask the C compiler whether `char` is signed: {e}"),
         },
     };
-    if expanded.contains("codegraph_char_is_signed") {
+    if expanded.contains("projectmap_char_is_signed") {
         return;
     }
     let target = std::env::var("TARGET").unwrap_or_default();
     let target_u = target.replace(['-', '.'], "_");
     panic!(
-        "\n\ncodegraph-kernel: the C of this build would have an unsigned `char` (target {target}).\n\
+        "\n\nprojectmap-kernel: the C of this build would have an unsigned `char` (target {target}).\n\
          Every C file of the kernel must be compiled with a signed `char`, as the WebAssembly build\n\
          the reference runs is; with an unsigned one a grammar scanner reads some files differently.\n\
          The grammar crates take their C flags from the environment alone. Build with\n\
-         `bash scripts/build-kernel.sh`, or run cargo from inside codegraph-kernel/ so that it reads\n\
-         codegraph-kernel/.cargo/config.toml (which sets the flag for the release targets), or set\n\
+         `bash scripts/build-kernel.sh`, or run cargo from inside projectmap-kernel/ so that it reads\n\
+         projectmap-kernel/.cargo/config.toml (which sets the flag for the release targets), or set\n\
          \n    CFLAGS_{target_u}=-fsigned-char\n\n\
          and take any -funsigned-char out of CFLAGS, TARGET_CFLAGS, HOST_CFLAGS and CFLAGS_{target}.\n"
     );

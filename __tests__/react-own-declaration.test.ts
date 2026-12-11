@@ -13,20 +13,20 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { Node } from '../src/types';
 
 const roots: string[] = [];
-const graphs: CodeGraph[] = [];
+const graphs: ProjectMap[] = [];
 
-async function index(files: Record<string, string>): Promise<CodeGraph> {
+async function index(files: Record<string, string>): Promise<ProjectMap> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-react-own-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   graphs.push(cg);
   return cg;
 }
@@ -185,8 +185,8 @@ export default function ModeToggle({ mode }: Props) {
   ...NAMESAKES,
 };
 
-let cg: CodeGraph;
-let bare: CodeGraph;
+let cg: ProjectMap;
+let bare: ProjectMap;
 
 beforeAll(async () => {
   cg = await index(FILES);
@@ -199,14 +199,14 @@ afterAll(() => {
   for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
 });
 
-function node(g: CodeGraph, file: string, name: string, kind?: string): Node {
+function node(g: ProjectMap, file: string, name: string, kind?: string): Node {
   const found = g.getNodesInFile(file).filter((n) => n.name === name && (!kind || n.kind === kind));
   expect(found, `${kind ?? 'node'} ${name} in ${file}`).toHaveLength(1);
   return found[0]!;
 }
 
 /** Where a node's references named `name` go, `kind:name@file`, and which strategy resolved each. */
-function referencesFrom(g: CodeGraph, from: Node, name: string, edgeKind = 'references') {
+function referencesFrom(g: ProjectMap, from: Node, name: string, edgeKind = 'references') {
   return g.getOutgoingEdges(from.id)
     .filter((e) => e.kind === edgeKind && e.metadata?.refName === name)
     .map((e) => {

@@ -2,7 +2,7 @@
  * Kernel↔wasm Lua + Luau extraction parity (R7b batch 4 of the kernel
  * migration).
  *
- * Asserts the native walker (codegraph-kernel/src/lua.rs — one module, two
+ * Asserts the native walker (projectmap-kernel/src/lua.rs — one module, two
  * dialects) produces the SAME ExtractionResult as the wasm
  * TreeSitterExtractor — nodes, edges, and unresolved refs compared as
  * canonicalized multisets — over the checked-in torture fixtures
@@ -24,7 +24,7 @@
  * The full-repo sweeps live in scripts/kernel-parity.mjs (kong/lazy.nvim/
  * lua-resty-core + lune/Fusion for the §5 gate); this suite keeps the
  * invariant alive in `npm test`. Skips when no kernel binary is staged;
- * CODEGRAPH_KERNEL_EXPECT=1 turns that into a failure.
+ * PROJECTMAP_KERNEL_EXPECT=1 turns that into a failure.
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
@@ -38,10 +38,10 @@ import type { ExtractionResult, Language } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -59,7 +59,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel Lua/Luau extraction parity', () => {
@@ -87,14 +87,14 @@ describe.skipIf(!kernelBuilt)('kernel Lua/Luau extraction parity', () => {
     lang: Language,
     minNodes = 3
   ): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, lang);
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, lang);
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -208,8 +208,8 @@ describe.skipIf(!kernelBuilt)('kernel Lua/Luau extraction parity', () => {
     // reads the tree with the error itself (policy Ascii, kernel-error-trees.md)
     // and equals the reference, the parse warning included; with a character
     // outside ASCII it defers per-file.
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const cases = [
       ['src/compound.lua', 'x += 1\n', 'x += "é"\n', 'lua'],
       ['src/defaultparam.luau', 'type S<T = U> = {}\n', 'type S<T = Ü> = {}\n', 'luau'],
@@ -218,15 +218,15 @@ describe.skipIf(!kernelBuilt)('kernel Lua/Luau extraction parity', () => {
       const viaKernel = tryKernelExtract(filePath, ascii, lang);
       expect(viaKernel, `${filePath}: read natively`).not.toBeNull();
       expect(tryKernelExtract(filePath, wide, lang), `${filePath}: outside ASCII`).toBeNull();
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, ascii, lang);
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(canon(viaKernel!), filePath).toEqual(canon(viaWasm));
       expect(viaKernel!.errors, `${filePath}: errors`).toEqual(viaWasm.errors);
     }
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/compound.lua', 'x += 1\n', 'lua');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
   });
 });

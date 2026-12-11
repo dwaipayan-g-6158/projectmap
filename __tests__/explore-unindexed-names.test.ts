@@ -4,7 +4,7 @@
  * (#2462).
  *
  * A .NET repo kept real tool projects in a root `build/` folder, which the
- * default skip list leaves unindexed. `codegraph_explore "ReleaseNotesBuilder
+ * default skip list leaves unindexed. `projectmap_explore "ReleaseNotesBuilder
  * Program Main ChangelogParser PersistentData Entry AddFeatures"` came back as
  * an unrelated `Program.Main` and a C++ `Parser`, with nothing to say that four
  * of the names matched nothing. The agent read the wrong code.
@@ -13,7 +13,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler, isIdentifierShapedToken } from '../src/mcp/tools';
 
 const QUERY = 'ReleaseNotesBuilder Program Main ChangelogParser PersistentData Entry AddFeatures';
@@ -110,19 +110,19 @@ namespace ReleaseNotesBuilder
 
 describe('#2462 — explore says which named symbols are not in the index', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   const explore = async (query: string) => {
-    const result = await new ToolHandler(cg).execute('codegraph_explore', { query });
+    const result = await new ToolHandler(cg).execute('projectmap_explore', { query });
     return { text: result.content?.[0]?.text ?? '', isError: result.isError === true };
   };
 
   beforeAll(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-2462-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-2462-'));
     for (const [rel, text] of Object.entries(FILES)) {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), text);
     }
-    cg = CodeGraph.initSync(dir);
+    cg = ProjectMap.initSync(dir);
     await cg.indexAll();
   }, 120_000);
 
@@ -144,7 +144,7 @@ describe('#2462 — explore says which named symbols are not in the index', () =
     // Above the source, where it is read first.
     expect(text.indexOf('**Not in the index:**')).toBeLessThan(text.indexOf('**`src/Agent/Program.cs`**'));
     // Where to look, never "Read"; including a skipped folder is the user's call.
-    expect(text).toContain('`codegraph status` shows what is.');
+    expect(text).toContain('`projectmap status` shows what is.');
     expect(text).toContain('the user can include that folder by adding a re-include such as `!/build/` to `.gitignore`.');
     expect(text).not.toMatch(/\bRead (?:the|these|those|it)\b/);
   });

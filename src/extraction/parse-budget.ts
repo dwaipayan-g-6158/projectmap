@@ -30,7 +30,7 @@ export const DEFAULT_PARSE_TIMEOUT_MS = 10_000;
 const MAX_SCALED_PARSE_TIMEOUT_MS = 20_000;
 
 /**
- * Resolve the base per-parse timeout from the `CODEGRAPH_PARSE_TIMEOUT_MS`
+ * Resolve the base per-parse timeout from the `PROJECTMAP_PARSE_TIMEOUT_MS`
  * override. Slow storage (HDD, network folders) can need a larger budget; a
  * non-numeric / non-positive value falls back to the default (10s).
  */
@@ -55,7 +55,7 @@ export function resolveParseBudgetMs(baseMs: number, contentLength: number): num
 
 /** How long indexing gives the parse of a source this long: the parse pool's per-file budget. */
 export function indexParseBudgetMs(contentLength: number): number {
-  return resolveParseBudgetMs(resolveParseTimeoutMs(process.env.CODEGRAPH_PARSE_TIMEOUT_MS), contentLength);
+  return resolveParseBudgetMs(resolveParseTimeoutMs(process.env.PROJECTMAP_PARSE_TIMEOUT_MS), contentLength);
 }
 
 /**

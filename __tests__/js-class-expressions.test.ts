@@ -12,14 +12,14 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { tryKernelExtract, resetKernelForTests } from '../src/extraction/kernel';
 import type { ExtractionResult, Language } from '../src/types';
 
-const KERNEL_PATH = path.join(__dirname, '..', 'codegraph-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'codegraph-kernel.node');
-const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const KERNEL_PATH = path.join(__dirname, '..', 'projectmap-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'projectmap-kernel.node');
+const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 
 const EXPRESSIONS = `class Base { run() { return 1; } }
 register(class Widget extends Base {
@@ -32,7 +32,7 @@ export const Panel = class PanelImpl extends Base {
 register(class extends Base { anonymous() { return 4; } });
 `;
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 describe('a named class expression is a class (#2499)', () => {
   let savedEnv: Record<string, string | undefined> = {};
@@ -57,11 +57,11 @@ describe('a named class expression is a class (#2499)', () => {
 
   function extract(backend: 'kernel' | 'wasm', file: string, source: string, language: Language): ExtractionResult {
     if (backend === 'wasm') {
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       return extractFromSource(file, source, language);
     }
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const result = tryKernelExtract(file, source, language);
     expect(result, `kernel extraction of ${file}`).not.toBeNull();
     return result!;
@@ -108,7 +108,7 @@ describe('a named class expression is a class (#2499)', () => {
 
 describe.each(['js', 'ts'])('a class expression\'s name reaches it from inside alone (#2499): %s', (ext) => {
   let root = '';
-  let graph: CodeGraph | null = null;
+  let graph: ProjectMap | null = null;
 
   afterEach(() => {
     graph?.close();
@@ -118,7 +118,7 @@ describe.each(['js', 'ts'])('a class expression\'s name reaches it from inside a
   });
 
   /** `kind source -> target [resolvedBy confidence]` for the calls, supertypes and instantiations out of a file's nodes, synthesized ones left out. */
-  function edgesFrom(g: CodeGraph, file: string): string[] {
+  function edgesFrom(g: ProjectMap, file: string): string[] {
     const out: string[] = [];
     for (const node of g.getNodesInFile(file)) {
       for (const e of g.getOutgoingEdges(node.id)) {
@@ -171,7 +171,7 @@ describe.each(['js', 'ts'])('a class expression\'s name reaches it from inside a
         'export function use(env: Env) { return env.fetch("/"); }',
       ]);
     }
-    graph = await CodeGraph.init(root, { index: true });
+    graph = await ProjectMap.init(root, { index: true });
 
     expect(edgesFrom(graph, `src/widgets.${ext}`)).toEqual([
       'calls Panel::PanelImpl::go -> Base::run [instance-method 0.9]',
@@ -203,7 +203,7 @@ describe.each(['js', 'ts'])('a class expression\'s name reaches it from inside a
 
 it('a guess by a receiver\'s name never reaches a class expression\'s member from code its value can\'t reach (#2499)', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-class-expression-guess-'));
-  let graph: CodeGraph | null = null;
+  let graph: ProjectMap | null = null;
   try {
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app' }));
     fs.mkdirSync(path.join(root, 'src'));
@@ -226,7 +226,7 @@ it('a guess by a receiver\'s name never reaches a class expression\'s member fro
       'export function mount(el: unknown) { container.appendChild(el); }',
       '',
     ].join('\n'));
-    graph = await CodeGraph.init(root, { index: true });
+    graph = await ProjectMap.init(root, { index: true });
     for (const name of ['view', 'mount']) {
       const fn = graph.getNodesByQualifiedName(name)[0]!;
       expect(graph.getOutgoingEdges(fn.id).filter((e) => e.kind === 'calls').map((e) => graph!.getNode(e.target)!.qualifiedName), name).toEqual([]);
@@ -239,7 +239,7 @@ it('a guess by a receiver\'s name never reaches a class expression\'s member fro
 
 it('a class a CommonJS module exports is reached through `require` as a declaration is (#2499)', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-class-expression-cjs-'));
-  let graph: CodeGraph | null = null;
+  let graph: ProjectMap | null = null;
   try {
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app' }));
     fs.mkdirSync(path.join(root, 'src'));
@@ -265,7 +265,7 @@ it('a class a CommonJS module exports is reached through `require` as a declarat
       '};',
       '',
     ].join('\n'));
-    graph = await CodeGraph.init(root, { index: true });
+    graph = await ProjectMap.init(root, { index: true });
     const start = graph.getNodesByQualifiedName('start')[0]!;
     const targets = graph.getOutgoingEdges(start.id)
       .filter((e) => e.kind === 'calls' || e.kind === 'instantiates')

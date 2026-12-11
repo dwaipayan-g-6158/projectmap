@@ -11,7 +11,7 @@
  * `ui-server/api/map.ts`.
  */
 
-import type { CodeGraph } from '../index';
+import type { ProjectMap } from '../index';
 import type { EdgeKind, Language } from '../types';
 import { findFileCycles } from './file-cycles';
 import { isTestFile } from '../search/query-utils';
@@ -474,7 +474,7 @@ function collapseLoneRootFiles(ids: ReadonlySet<string>): Map<string, string> {
 // =============================================================================
 
 /** Every indexed file, as the map reads it. */
-export function readMapFiles(cg: CodeGraph): MapFile[] {
+export function readMapFiles(cg: ProjectMap): MapFile[] {
   return cg.getFiles().map((file) => {
     const path = toPosixPath(file.path);
     return {
@@ -511,7 +511,7 @@ export function resolveMapView(
  * symbol pairs — which cost a second pass over the edge table.
  */
 export function computeProjectMap(
-  cg: CodeGraph,
+  cg: ProjectMap,
   opts: { files: ReadonlyArray<MapFile>; root: string; depth: number; detail: boolean; passThrough?: ReadonlySet<string> }
 ): DirectoryMap {
   const { files: fileRecords, root, depth, detail } = opts;

@@ -13,10 +13,10 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 let tempDir: string;
-let cg: CodeGraph | null = null;
+let cg: ProjectMap | null = null;
 
 function write(root: string, files: Record<string, string>): void {
   for (const [rel, content] of Object.entries(files)) {
@@ -27,15 +27,15 @@ function write(root: string, files: Record<string, string>): void {
 }
 
 /** Index `files` (relative to the temp dir) as a project rooted at `projectDir`. */
-async function index(files: Record<string, string>, projectDir = ''): Promise<CodeGraph> {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+async function index(files: Record<string, string>, projectDir = ''): Promise<ProjectMap> {
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
   write(tempDir, files);
-  cg = await CodeGraph.init(path.join(tempDir, projectDir), { index: true });
+  cg = await ProjectMap.init(path.join(tempDir, projectDir), { index: true });
   return cg;
 }
 
 /** `kind file:name` for every calls/imports edge out of `file`. */
-function edgesFrom(graph: CodeGraph, file: string): string[] {
+function edgesFrom(graph: ProjectMap, file: string): string[] {
   const out: string[] = [];
   for (const node of graph.getNodesInFile(file)) {
     for (const e of graph.getOutgoingEdges(node.id)) {
@@ -121,39 +121,39 @@ describe('a name imported from an installed package the manifest does not list',
   });
 
   it('links to no project export when the project is opened through a link out of the monorepo that hoists it', async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
     write(tempDir, { ...installed('react-hook-form', 'mono'), 'mono/apps/app/main.ts': MAIN, 'mono/apps/app/decoy.ts': DECOY });
     fs.mkdirSync(path.join(tempDir, 'elsewhere'));
     fs.symlinkSync(path.join(tempDir, 'mono/apps/app'), path.join(tempDir, 'elsewhere/app'), 'junction');
-    cg = await CodeGraph.init(path.join(tempDir, 'elsewhere/app'), { index: true });
+    cg = await ProjectMap.init(path.join(tempDir, 'elsewhere/app'), { index: true });
     expect(edgesFrom(cg, 'main.ts')).toEqual([]);
   });
 
   it("links to no project export when pnpm's store holds it", async () => {
     // pnpm: node_modules/<name> links into node_modules/.pnpm/<name>@<v>/node_modules/<name>.
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
     write(tempDir, { ...installed('react-hook-form', 'node_modules/.pnpm/react-hook-form@7.0.0'), 'main.ts': MAIN, 'decoy.ts': DECOY });
     fs.symlinkSync(path.join(tempDir, 'node_modules/.pnpm/react-hook-form@7.0.0/node_modules/react-hook-form'),
       path.join(tempDir, 'node_modules/react-hook-form'), 'junction');
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(edgesFrom(cg, 'main.ts')).toEqual([]);
   });
 
   it('links to no project export when the nearest node_modules holds a broken link and a parent one holds the package', async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
     write(tempDir, { ...installed('react-hook-form'), 'app/main.ts': MAIN, 'app/decoy.ts': DECOY });
     fs.mkdirSync(path.join(tempDir, 'app/node_modules'));
     fs.symlinkSync(path.join(tempDir, 'gone'), path.join(tempDir, 'app/node_modules/react-hook-form'), 'junction');
-    cg = await CodeGraph.init(path.join(tempDir, 'app'), { index: true });
+    cg = await ProjectMap.init(path.join(tempDir, 'app'), { index: true });
     expect(edgesFrom(cg, 'main.ts')).toEqual([]);
   });
 
   it.runIf(process.platform !== 'win32')('finishes indexing when an installed package.json is a FIFO', async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
     write(tempDir, { 'main.ts': MAIN, 'decoy.ts': DECOY });
     fs.mkdirSync(path.join(tempDir, 'node_modules/react-hook-form'), { recursive: true });
     execFileSync('mkfifo', [path.join(tempDir, 'node_modules/react-hook-form/package.json')]);
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(edgesFrom(cg, 'main.ts')).toEqual([]);
   }, 30_000);
 
@@ -233,7 +233,7 @@ describe('an undeclared specifier with no install evidence keeps linking', () =>
 
   it('a sibling package that node_modules links back into the project', async () => {
     // As a workspace install leaves it: a link in node_modules.
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
     write(tempDir, {
       'packages/kit/package.json': JSON.stringify({ name: 'acme-kit', main: 'src/index.ts' }),
       'packages/kit/src/index.ts': 'export function makeKit() { return 1; }\n',
@@ -241,13 +241,13 @@ describe('an undeclared specifier with no install evidence keeps linking', () =>
     });
     fs.mkdirSync(path.join(tempDir, 'node_modules'));
     fs.symlinkSync(path.join(tempDir, 'packages/kit'), path.join(tempDir, 'node_modules/acme-kit'), 'junction');
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(edgesFrom(cg, 'packages/app/src/main.ts')).toContain('calls packages/kit/src/index.ts:makeKit');
   });
 
   it('a sibling package linked from node_modules when the project is opened through a link', async () => {
     // macOS's tmpdir is such a path: /var is a link to /private/var.
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
     write(tempDir, {
       'real/packages/kit/package.json': JSON.stringify({ name: 'acme-kit', main: 'src/index.ts' }),
       'real/packages/kit/src/index.ts': 'export function makeKit() { return 1; }\n',
@@ -256,24 +256,24 @@ describe('an undeclared specifier with no install evidence keeps linking', () =>
     fs.mkdirSync(path.join(tempDir, 'real/node_modules'));
     fs.symlinkSync(path.join(tempDir, 'real/packages/kit'), path.join(tempDir, 'real/node_modules/acme-kit'), 'junction');
     fs.symlinkSync(path.join(tempDir, 'real'), path.join(tempDir, 'link'), 'junction');
-    cg = await CodeGraph.init(path.join(tempDir, 'link'), { index: true });
+    cg = await ProjectMap.init(path.join(tempDir, 'link'), { index: true });
     expect(edgesFrom(cg, 'packages/app/src/main.ts')).toContain('calls packages/kit/src/index.ts:makeKit');
   });
 
   it('a subpath of the indexed package itself, which a parent node_modules links to', async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
     write(tempDir, {
       'app/util.ts': 'export function fmt() { return 1; }\n',
       'app/src/main.ts': "import { fmt } from 'acme-app/util';\nexport function run() {\n  return fmt();\n}\n",
     });
     fs.mkdirSync(path.join(tempDir, 'node_modules'));
     fs.symlinkSync(path.join(tempDir, 'app'), path.join(tempDir, 'node_modules/acme-app'), 'junction');
-    cg = await CodeGraph.init(path.join(tempDir, 'app'), { index: true });
+    cg = await ProjectMap.init(path.join(tempDir, 'app'), { index: true });
     expect(edgesFrom(cg, 'src/main.ts')).toContain('calls util.ts:fmt');
   });
 
   it("a worktree whose node_modules links to the main checkout's", async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
     const tree = {
       'packages/sib/package.json': JSON.stringify({ name: '@acme/sib', main: 'src/index.ts' }),
       'packages/sib/src/index.ts': 'export function sibFn() { return 1; }\n',
@@ -284,12 +284,12 @@ describe('an undeclared specifier with no install evidence keeps linking', () =>
     fs.mkdirSync(path.join(tempDir, 'main/node_modules/@acme'), { recursive: true });
     fs.symlinkSync(path.join(tempDir, 'main/packages/sib'), path.join(tempDir, 'main/node_modules/@acme/sib'), 'junction');
     fs.symlinkSync(path.join(tempDir, 'main/node_modules'), path.join(tempDir, 'wt/node_modules'), 'junction');
-    cg = await CodeGraph.init(path.join(tempDir, 'wt'), { index: true });
+    cg = await ProjectMap.init(path.join(tempDir, 'wt'), { index: true });
     expect(edgesFrom(cg, 'packages/app/src/main.ts')).toContain('calls packages/sib/src/index.ts:sibFn');
   });
 
   it('a sibling package under a packages folder that links out of the project', async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
     write(tempDir, {
       'outside/kit/package.json': JSON.stringify({ name: 'acme-kit', main: 'src/index.ts' }),
       'outside/kit/src/index.ts': 'export function makeKit() { return 1; }\n',
@@ -298,12 +298,12 @@ describe('an undeclared specifier with no install evidence keeps linking', () =>
     fs.symlinkSync(path.join(tempDir, 'outside'), path.join(tempDir, 'proj/packages'), 'junction');
     fs.mkdirSync(path.join(tempDir, 'proj/node_modules'));
     fs.symlinkSync(path.join(tempDir, 'proj/packages/kit'), path.join(tempDir, 'proj/node_modules/acme-kit'), 'junction');
-    cg = await CodeGraph.init(path.join(tempDir, 'proj'), { index: true });
+    cg = await ProjectMap.init(path.join(tempDir, 'proj'), { index: true });
     expect(edgesFrom(cg, 'app/src/main.ts')).toContain('calls packages/kit/src/index.ts:makeKit');
   });
 
   it('a sibling package in a folder whose name starts with two dots', async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
     write(tempDir, {
       '..kit/package.json': JSON.stringify({ name: 'acme-kit', main: 'src/index.ts' }),
       '..kit/src/index.ts': 'export function makeKit() { return 1; }\n',
@@ -311,12 +311,12 @@ describe('an undeclared specifier with no install evidence keeps linking', () =>
     });
     fs.mkdirSync(path.join(tempDir, 'node_modules'));
     fs.symlinkSync(path.join(tempDir, '..kit'), path.join(tempDir, 'node_modules/acme-kit'), 'junction');
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(edgesFrom(cg, 'app/src/main.ts')).toContain('calls ..kit/src/index.ts:makeKit');
   });
 
   it('an alias, when a node_modules above the link the project was opened through holds that name', async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
     write(tempDir, {
       ...installed('ui', 'home'),
       'work/app/webpack.config.js': "module.exports = { resolve: { alias: { ui: require('path').resolve(__dirname, 'src/ds') } } };\n",
@@ -324,7 +324,7 @@ describe('an undeclared specifier with no install evidence keeps linking', () =>
       'work/app/src/app.ts': "import { Button } from 'ui';\nexport function App() {\n  return Button();\n}\n",
     });
     fs.symlinkSync(path.join(tempDir, 'work/app'), path.join(tempDir, 'home/link'), 'junction');
-    cg = await CodeGraph.init(path.join(tempDir, 'home/link'), { index: true });
+    cg = await ProjectMap.init(path.join(tempDir, 'home/link'), { index: true });
     expect(edgesFrom(cg, 'src/app.ts')).toContain('calls src/ds/index.ts:Button');
   });
 
@@ -401,14 +401,14 @@ describe('an undeclared specifier with no install evidence keeps linking', () =>
   });
 
   it('a sibling package when the project itself lives inside a node_modules folder', async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-undeclared-pkg-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-undeclared-pkg-'));
     write(tempDir, {
       'node_modules/@acme/core/package.json': JSON.stringify({ name: '@acme/core', main: 'src/index.ts' }),
       'node_modules/@acme/core/src/index.ts': 'export function useCore() { return 1; }\n',
       'node_modules/@acme/ui/package.json': JSON.stringify({ name: '@acme/ui' }),
       'node_modules/@acme/ui/src/main.ts': "import { useCore } from '@acme/core';\nexport function entry() {\n  return useCore();\n}\n",
     });
-    cg = await CodeGraph.init(path.join(tempDir, 'node_modules/@acme'), { index: true });
+    cg = await ProjectMap.init(path.join(tempDir, 'node_modules/@acme'), { index: true });
     expect(edgesFrom(cg, 'ui/src/main.ts')).toContain('calls core/src/index.ts:useCore');
   });
 

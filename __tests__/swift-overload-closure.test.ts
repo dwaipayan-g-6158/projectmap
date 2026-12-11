@@ -13,7 +13,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import type { Node } from '../src/types';
 
 const FILES: Record<string, string> = {
@@ -79,7 +79,7 @@ const FILES: Record<string, string> = {
 
 describe('a Swift closure goes to the overload that takes a function', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   /** The source a declaration's first lines hold: its attribute and its `func` line. */
   const declaration = (n: Node): string => FILES[n.filePath]!.split('\n').slice(n.startLine - 1, n.startLine + 1).join(' ');
@@ -94,7 +94,7 @@ describe('a Swift closure goes to the overload that takes a function', () => {
   beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-swift-closure-'));
     for (const [rel, text] of Object.entries(FILES)) fs.writeFileSync(path.join(dir, rel), text);
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
   }, 60_000);
 
   afterAll(() => {

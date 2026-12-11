@@ -18,7 +18,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { Node } from '../src/types';
 
 const roots: string[] = [];
@@ -26,18 +26,18 @@ afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 
-async function indexed(files: Record<string, string>): Promise<CodeGraph> {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-fixture-'));
+async function indexed(files: Record<string, string>): Promise<ProjectMap> {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-fixture-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  return CodeGraph.init(root, { index: true });
+  return ProjectMap.init(root, { index: true });
 }
 
 /** The function or method `qualifiedName`, the one in `file` when given. */
-function callable(cg: CodeGraph, qualifiedName: string, file?: string): Node {
+function callable(cg: ProjectMap, qualifiedName: string, file?: string): Node {
   const node = [...cg.getNodesByKind('method'), ...cg.getNodesByKind('function')].find(
     (n) => n.qualifiedName === qualifiedName && (file === undefined || n.filePath === file),
   );
@@ -46,7 +46,7 @@ function callable(cg: CodeGraph, qualifiedName: string, file?: string): Node {
 }
 
 /** `calls` callees of a function or method, as `qualifiedName @confidence`, one per call site. */
-function calls(cg: CodeGraph, caller: string, file?: string): string[] {
+function calls(cg: ProjectMap, caller: string, file?: string): string[] {
   return cg
     .getCallees(callable(cg, caller, file).id)
     .filter((r) => r.edge.kind === 'calls')
@@ -55,7 +55,7 @@ function calls(cg: CodeGraph, caller: string, file?: string): string[] {
 }
 
 /** `calls` callees as `qualifiedName by resolvedBy`. */
-function resolvers(cg: CodeGraph, caller: string): string[] {
+function resolvers(cg: ProjectMap, caller: string): string[] {
   return cg
     .getCallees(callable(cg, caller).id)
     .filter((r) => r.edge.kind === 'calls')

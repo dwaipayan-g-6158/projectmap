@@ -66,7 +66,7 @@ lacks() { # lacks <description> <needle> <haystack>
 
 echo "Seeding local D1 from the ingest worker's migrations…"
 for migration in ../telemetry-worker/migrations/*.sql; do
-  npx wrangler d1 execute codegraph-telemetry --local --file="$migration" >/dev/null 2>&1
+  npx wrangler d1 execute projectmap-telemetry --local --file="$migration" >/dev/null 2>&1
 done
 
 echo "Starting wrangler dev on :${DASH_PORT}…"
@@ -100,7 +100,7 @@ contains "no data leaks in the 401 body" '"unauthorized"' "$(body "$BASE/api/hea
 echo
 echo "Login page"
 LOGIN_HTML="$(body "$BASE/login")"
-contains "sentence-case heading"   "codegraph telemetry" "$LOGIN_HTML"
+contains "sentence-case heading"   "projectmap telemetry" "$LOGIN_HTML"
 contains "sentence-case label"     ">Password<"          "$LOGIN_HTML"
 contains "sentence-case button"    ">Sign in<"           "$LOGIN_HTML"
 lacks    "no uppercased labels"    "uppercase"           "$LOGIN_HTML"

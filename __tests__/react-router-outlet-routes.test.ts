@@ -17,7 +17,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const page = (name: string, extra = ''): string =>
   `${extra}export function Component() {\n  return <div>${name}</div>;\n}\n`;
@@ -127,7 +127,7 @@ export function Nav() {
 };
 
 /** `path -> page` for what each route renders, `path ~> layout` for each layout around it; a page is named by its file. */
-function routeBindings(cg: CodeGraph): string[] {
+function routeBindings(cg: ProjectMap): string[] {
   return cg.getNodesByKind('route').flatMap((r) => cg.getOutgoingEdges(r.id)
     .filter((e) => e.kind === 'references')
     .map((e) => {
@@ -140,14 +140,14 @@ function routeBindings(cg: CodeGraph): string[] {
 
 describe('react-router: a route that renders <Outlet /> renders nothing of its own', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rr-outlet-'));
     for (const [rel, content] of Object.entries(FILES)) {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
   afterAll(() => {
     cg?.close();

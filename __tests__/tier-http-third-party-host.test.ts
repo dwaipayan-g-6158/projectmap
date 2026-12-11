@@ -14,12 +14,12 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
 import type { Edge, Node } from '../src/types';
 
 let tmpDir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 function write(rel: string, content: string): void {
   const full = path.join(tmpDir, rel);
@@ -59,7 +59,7 @@ beforeAll(async () => {
       'async function sameHost (id) { return api.get(`https://api.example.com/v2/users/${id}`) }\n' +
       'async function otherHost (id) { return api.get(`https://other.example.org/users/${id}`) }\n'
   );
-  cg = CodeGraph.initSync(tmpDir);
+  cg = ProjectMap.initSync(tmpDir);
   await cg.indexAll();
 });
 

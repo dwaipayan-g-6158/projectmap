@@ -37,7 +37,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { tryKernelExtract, resetKernelForTests } from '../src/extraction/kernel';
@@ -47,12 +47,12 @@ import type { ExtractionResult, Language } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 
 describe('scanAmbientModules', () => {
   it('finds each block of a script, by position, and skips shorthands', () => {
@@ -176,7 +176,7 @@ export declare namespace clipboards {
 }
 `;
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 describe('a bodiless function in an ambient context is a function', () => {
   let savedEnv: Record<string, string | undefined> = {};
@@ -201,11 +201,11 @@ describe('a bodiless function in an ambient context is a function', () => {
 
   function extract(backend: 'kernel' | 'wasm', file: string, source: string, language: Language): ExtractionResult {
     if (backend === 'wasm') {
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       return extractFromSource(file, source, language);
     }
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const result = tryKernelExtract(file, source, language);
     expect(result, `kernel extraction of ${file}`).not.toBeNull();
     return result!;
@@ -289,7 +289,7 @@ function tempRoot(): string {
 }
 
 /** `<kind> <target file>:<target qualified name>` for every edge leaving `file`'s nodes. */
-function edgesFrom(cg: CodeGraph, file: string): string[] {
+function edgesFrom(cg: ProjectMap, file: string): string[] {
   const ids = cg.getNodesInFile(file).map((n) => n.id);
   return cg
     .getOutgoingEdgesFrom(ids)
@@ -410,7 +410,7 @@ describe('an import of a package the repository declares itself', () => {
   it('links each name to its declaration in the block that declares the package', async () => {
     const root = tempRoot();
     write(root, { 'package.json': PACKAGE_JSON, ...DECLARATIONS, ...NAMESAKES, ...APP });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       const edges = edgesFrom(cg, 'src/editor.ts');
       expect(edges).toEqual(expect.arrayContaining([
@@ -460,7 +460,7 @@ describe('an import of a package the repository declares itself', () => {
       'apps/a/src/use.ts': "import { make } from 'shared-lib';\nexport const a = make();\n",
       'apps/b/src/use.ts': "import { make } from 'shared-lib';\nexport const b = make();\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(edgesFrom(cg, 'apps/a/src/use.ts')).toEqual([
         'calls apps/a/typings/shared.d.ts:make',
@@ -488,7 +488,7 @@ describe('an import of a package the repository declares itself', () => {
       'typings/mammoth/index.d.ts': DECLARATIONS['typings/mammoth/index.d.ts']!,
       'src/use.ts': "import { convertToHtml } from 'mammoth';\nexport const html = convertToHtml({ path: 'a' });\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(edgesFrom(cg, 'src/use.ts')).toEqual([
         'calls typings/mammoth/index.d.ts:convertToHtml',
@@ -510,7 +510,7 @@ describe('an import of a package the repository declares itself', () => {
       'src/export.ts': "import encodePng from 'png-chunks-encode';\nexport const png = (chunks: unknown[]) => encodePng(chunks);\n",
       'src/text.ts': "export function pack(text: string) { return encode(text); }\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(edgesFrom(cg, 'src/export.ts')).toContain('calls src/global.d.ts:encode');
       expect(edgesFrom(cg, 'src/text.ts')).toEqual([]);
@@ -574,7 +574,7 @@ declare module 'typescript-lib' {
 `,
       'src/cached.ts': "import type * as Proto from '../typings/protocol';\nexport function ok(response: Proto.Response): boolean { return !!response; }\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(edgesFrom(cg, 'src/ext.ts')).toContain('references typings/vscode.d.ts:TextDocument');
       expect(edgesFrom(cg, 'src/viaShim.ts')).toContain('references typings/vscode.d.ts:TextDocument');
@@ -604,7 +604,7 @@ declare module 'typescript-lib' {
       'packages/app/test/fixtures/shared.d.ts': "declare module 'shared-lib' {\n  export function make(): number;\n}\n",
       'packages/app/src/use.ts': "import { make } from 'shared-lib';\nexport const a = make();\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(edgesFrom(cg, 'packages/app/src/use.ts')).toEqual([
         'calls typings/shared.d.ts:make',
@@ -627,7 +627,7 @@ declare module 'typescript-lib' {
       'typings/vscode.d.ts': "declare module 'vscode' {\n  export class Position { constructor(line: number); }\n  export interface TextLine { text: string }\n}\n",
       'src/lines.ts': "import { TextLine, Position } from 'vscode';\nexport function first(line: TextLine): Position { return new Position(line.text.length); }\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       const edges = edgesFrom(cg, 'src/lines.ts');
       expect(edges).toEqual(expect.arrayContaining([
@@ -653,7 +653,7 @@ declare module 'typescript-lib' {
       'src/stream.ts': "import type { InlineProvider } from 'vscode';\nexport class Wrapper {\n  private readonly _wrapped: InlineProvider;\n  constructor(provider: InlineProvider) { this._wrapped = provider; }\n  run(): void { this._wrapped.setCurrentModelId?.('w'); }\n}\n",
       'src/host.ts': "import type * as vscode from 'vscode';\nexport class Host {\n  constructor(private readonly _provider: vscode.InlineProvider) {}\n  run(): void {\n    this._provider.provide();\n    this._provider.setCurrentModelId?.('m');\n  }\n}\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(edgesFrom(cg, 'src/host.ts')).toEqual(expect.arrayContaining([
         'calls typings/vscode.d.ts:InlineProvider::provide',
@@ -690,7 +690,7 @@ export function work() {
   it('never takes a real module of the repository from another package', async () => {
     const root = tempRoot();
     write(root, FLAGS);
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       const edges = edgesFrom(cg, 'packages/reconciler/src/work.js');
       expect(edges).toEqual(expect.arrayContaining([
@@ -708,7 +708,7 @@ export function work() {
   it('gives way to the real module in its own package too, and answers what only it declares', async () => {
     const root = tempRoot();
     write(root, FLAGS);
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       const edges = edgesFrom(cg, 'packages/eslint/src/rule.ts');
       expect(edges).toContain('imports packages/shared/ReactFeatureFlags.js:enableFoo');
@@ -729,7 +729,7 @@ export function work() {
       'packages/app/typings/own.d.ts': "declare module 'types-only' {\n  export function make(): number;\n}\n",
       'packages/app/src/use.ts': "import { make } from 'types-only';\nexport const made = make();\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(edgesFrom(cg, 'packages/app/src/use.ts')).toEqual([
         'calls packages/app/typings/own.d.ts:make',
@@ -748,7 +748,7 @@ export function work() {
       'packages/eslint/src/whole.ts': "import * as flags from 'shared/ReactFeatureFlags';\nimport 'shared/ReactFeatureFlags';\nexport const name = flags.flagName();\n",
       'packages/reconciler/src/whole.js': "import * as flags from 'shared/ReactFeatureFlags';\nexport const name = flags.flagName();\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       for (const file of ['packages/eslint/src/whole.ts', 'packages/reconciler/src/whole.js']) {
         const edges = edgesFrom(cg, file);
@@ -778,7 +778,7 @@ export function work() {
       'packages/dom/src/__tests__/Dom-test.js': "import { createElement } from 'react';\nimport { string } from 'prop-types';\nexport const made = [createElement(), string()];\n",
       'packages/dom/src/render.js': "import { string } from 'prop-types';\nexport const made = string();\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       const own = edgesFrom(cg, 'packages/react/src/__tests__/Own-test.ts');
       expect(own).toContain('calls packages/react/index.js:createElement');
@@ -809,7 +809,7 @@ export function work() {
       'fixtures/clock/package.json': JSON.stringify({ name: 'clock', dependencies: { react: '^19.0.0' } }),
       'fixtures/clock/src/Clock.js': "import { createRef } from 'react';\nexport const faceRef = createRef();\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       const edges = edgesFrom(cg, 'fixtures/clock/src/Clock.js');
       expect(edges).toContain('calls packages/react/src/ReactCreateRef.js:createRef');
@@ -834,7 +834,7 @@ export function work() {
       'packages/unlisted/package.json': JSON.stringify({ name: 'unlisted' }),
       'packages/unlisted/src/use.ts': use,
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       for (const file of ['packages/typed/src/use.ts', 'packages/typed/src/deep/nested/use.ts']) {
         expect(edgesFrom(cg, file), file).toEqual([
@@ -868,7 +868,7 @@ export function work() {
       'examples/plain/package.json': JSON.stringify({ name: '@example/plain', dependencies: { other: '^1.0.0' } }),
       'examples/plain/src/index.ts': use,
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       for (const file of ['packages/astro/src/own.ts', 'packages/mdx/src/server.ts', 'examples/blog/src/pages/deep/index.ts']) {
         expect(edgesFrom(cg, file), file).toContain('calls packages/astro/client.d.ts:getImage');
@@ -891,7 +891,7 @@ export function work() {
       'extensions/git/test/fixtures/app/package.json': JSON.stringify({ name: 'fixture-app' }),
       'extensions/git/test/fixtures/app/use.ts': "import { Disposable } from 'vscode';\nexport const held = new Disposable();\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       for (const file of ['extensions/git/src/main.ts', 'extensions/git/test/fixtures/app/use.ts']) {
         expect(edgesFrom(cg, file), file).toEqual(expect.arrayContaining([
@@ -913,7 +913,7 @@ export function work() {
       'src/esm/lib.d.ts': "declare module 'untyped-lib' {\n  export function make(): string;\n}\n",
       'src/use.ts': "import { make } from 'untyped-lib';\nexport const made = make();\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(edgesFrom(cg, 'src/use.ts')).toContain('calls src/esm/lib.d.ts:make');
     } finally {
@@ -932,7 +932,7 @@ export function work() {
       'apps/b/package.json': JSON.stringify({ name: 'b' }),
       'apps/b/src/deep/use.ts': "import { make } from 'untyped-lib';\nexport const made = make();\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(edgesFrom(cg, 'apps/a/src/deep/use.ts')).toContain('calls apps/a/src/deep/lib.d.ts:make');
       expect(edgesFrom(cg, 'apps/b/src/deep/use.ts')).toContain('calls typings/lib.d.ts:make');
@@ -951,7 +951,7 @@ export function work() {
       'packages/b/package.json': JSON.stringify({ name: 'b' }),
       'packages/b/lib.d.ts': "declare module 'untyped-lib' {\n  export interface Base { id: string }\n  export class Core {}\n}\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(edgesFrom(cg, 'packages/a/lib.d.ts')).toEqual([]);
     } finally {
@@ -969,7 +969,7 @@ export function work() {
       'packages/b/package.json': JSON.stringify({ name: 'b' }),
       'packages/b/src/use.ts': "import type { Made } from '../../a/lib';\nexport function id(made: Made): string { return made.id; }\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(edgesFrom(cg, 'packages/b/src/use.ts')).toContain('references packages/a/lib.d.ts:Made');
     } finally {
@@ -979,7 +979,7 @@ export function work() {
 });
 
 /** Every edge, by its ends' natural keys, with where it is written and how it resolved. */
-function edgesOf(cg: CodeGraph): string[] {
+function edgesOf(cg: ProjectMap): string[] {
   const keys = new Map(
     cg.getFiles()
       .flatMap((file) => cg.getNodesInFile(file.path))
@@ -993,7 +993,7 @@ function edgesOf(cg: CodeGraph): string[] {
 async function fullIndexOf(files: Files): Promise<string[]> {
   const root = tempRoot();
   write(root, files);
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   try {
     return edgesOf(cg);
   } finally {
@@ -1024,7 +1024,7 @@ export function run(options: MammothOptions): void {
   it('when the declaration file is added after its importers', async () => {
     const root = tempRoot();
     write(root, importers);
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(edgesFrom(cg, 'src/app.ts').filter((e) => e.includes('.d.ts'))).toEqual([]);
       write(root, declarations);
@@ -1049,7 +1049,7 @@ export function run(options: MammothOptions): void {
     const root = tempRoot();
     write(root, importers);
     write(root, Object.fromEntries(Object.keys(declarations).map((file) => [file, '// declarations to come\n'])));
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       write(root, declarations);
       const result = await cg.sync();
@@ -1081,7 +1081,7 @@ export function run(options: MammothOptions): void {
     it('moves its package’s importers to a real module that appears', async () => {
       const root = tempRoot();
       write(root, packages);
-      const cg = await CodeGraph.init(root, { index: true });
+      const cg = await ProjectMap.init(root, { index: true });
       try {
         expect(edgesFrom(cg, 'packages/eslint/src/rule.ts')).toContain('imports packages/eslint/src/flags.d.ts:enableFoo');
         expect(edgesFrom(cg, 'packages/reconciler/src/work.js')).toEqual([]);
@@ -1099,7 +1099,7 @@ export function run(options: MammothOptions): void {
       const root = tempRoot();
       const { 'packages/shared/package.json': manifest, 'packages/shared/other.js': other, ...withoutPackage } = packages;
       write(root, withoutPackage);
-      const cg = await CodeGraph.init(root, { index: true });
+      const cg = await ProjectMap.init(root, { index: true });
       try {
         expect(edgesFrom(cg, 'packages/eslint/src/rule.ts')).toContain('imports packages/eslint/src/flags.d.ts:enableFoo');
         write(root, { 'packages/shared/package.json': manifest!, 'packages/shared/other.js': other!, ...real });
@@ -1114,7 +1114,7 @@ export function run(options: MammothOptions): void {
     it('takes its package’s importers back when the real module goes', async () => {
       const root = tempRoot();
       write(root, { ...packages, ...real });
-      const cg = await CodeGraph.init(root, { index: true });
+      const cg = await ProjectMap.init(root, { index: true });
       try {
         expect(edgesFrom(cg, 'packages/eslint/src/rule.ts')).toContain('imports packages/shared/flags.js:enableFoo');
         fs.rmSync(path.join(root, 'packages/shared/flags.js'));
@@ -1131,7 +1131,7 @@ export function run(options: MammothOptions): void {
       const root = tempRoot();
       const { 'packages/eslint/src/flags.d.ts': stub, ...withoutStub } = packages;
       write(root, { ...withoutStub, ...real });
-      const cg = await CodeGraph.init(root, { index: true });
+      const cg = await ProjectMap.init(root, { index: true });
       try {
         write(root, { 'packages/eslint/src/flags.d.ts': stub! });
         await cg.sync();

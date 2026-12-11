@@ -18,7 +18,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 function writeProject(prefix: string, files: Record<string, string>): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -30,7 +30,7 @@ function writeProject(prefix: string, files: Record<string, string>): string {
 }
 
 /** The edges carrying a call's name out of the function or method `qualifiedName` in `file`. */
-function callEdgesFrom(cg: CodeGraph, file: string, qualifiedName: string) {
+function callEdgesFrom(cg: ProjectMap, file: string, qualifiedName: string) {
   const from = cg.getNodesInFile(file).filter((n) => n.qualifiedName === qualifiedName && (n.kind === 'function' || n.kind === 'method'));
   expect(from.length).toBeGreaterThan(0);
   return cg.getOutgoingEdgesFrom(from.map((n) => n.id)).flatMap((e) => {
@@ -40,12 +40,12 @@ function callEdgesFrom(cg: CodeGraph, file: string, qualifiedName: string) {
 }
 
 /** `name -> target qualified name` for each call (or construction) the named function or method in `file` makes. */
-function callsFrom(cg: CodeGraph, file: string, qualifiedName: string): string[] {
+function callsFrom(cg: ProjectMap, file: string, qualifiedName: string): string[] {
   return callEdgesFrom(cg, file, qualifiedName).map((e) => `${e.refName} -> ${e.target}`).sort();
 }
 
 /** Whether C++ name lookup from the calling function (not a guess by name) placed the call `refName`. */
-function placedByLookup(cg: CodeGraph, file: string, qualifiedName: string, refName: string): boolean {
+function placedByLookup(cg: ProjectMap, file: string, qualifiedName: string, refName: string): boolean {
   return callEdgesFrom(cg, file, qualifiedName).some((e) => e.refName === refName && e.resolvedBy === 'instance-method');
 }
 
@@ -108,7 +108,7 @@ class Api final : public Message {
 
 describe('C++ calls on the calling function’s own object', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = writeProject('cg-cpp-this-', {
@@ -194,7 +194,7 @@ class linked_ptr {
 }  // namespace testing
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {
@@ -226,7 +226,7 @@ class linked_ptr {
 
 describe('C++ name lookup from a member function', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = writeProject('cg-cpp-this-scopes-', {
@@ -292,7 +292,7 @@ void Table::Compact() {
 }  // namespace db
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {
@@ -329,7 +329,7 @@ void Table::Compact() {
 
 describe('C++ overloads a call’s arguments pick', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = writeProject('cg-cpp-this-overloads-', {
@@ -370,7 +370,7 @@ class SimpleConfigurable : public Configurable {
 }  // namespace opts
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {
@@ -396,7 +396,7 @@ class SimpleConfigurable : public Configurable {
 
 describe('C++ classes the index can only see part of', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = writeProject('cg-cpp-this-partial-', {
@@ -449,7 +449,7 @@ void Reflection::SwapField() const {
 }  // namespace pb
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {
@@ -472,7 +472,7 @@ void Reflection::SwapField() const {
 
 describe('C++ name lookup in a class template', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = writeProject('cg-cpp-this-template-', {
@@ -503,7 +503,7 @@ class IntList : public ListBase<int> {
 }  // namespace util
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {

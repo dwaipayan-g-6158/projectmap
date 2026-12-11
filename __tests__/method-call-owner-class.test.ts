@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 // `Logger.log()` must bind to Logger's own `log`, not to the first method in
 // the file whose owner's name merely CONTAINS "Logger" (`FileLogger::log`).
@@ -11,7 +11,7 @@ import { CodeGraph } from '../src';
 // ending in the receiver's won every call.
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-owner-class-'));
@@ -222,7 +222,7 @@ run_it <- function() {
   Bank.Account$deposit(1)
 }
 `);
-  cg = await CodeGraph.init(dir, { index: true });
+  cg = await ProjectMap.init(dir, { index: true });
 });
 
 afterAll(() => {

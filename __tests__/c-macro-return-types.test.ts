@@ -15,7 +15,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import type { Node } from '../src/types';
 import { blankCppAnnotationMacroCalls } from '../src/extraction/languages/c-cpp';
 
@@ -107,18 +107,18 @@ const API_C = lines(
 
 describe('a C function whose return type is a macro call', () => {
   const roots: string[] = [];
-  const graphs: CodeGraph[] = [];
+  const graphs: ProjectMap[] = [];
 
   afterEach(() => {
     for (const cg of graphs.splice(0)) cg.close();
     for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
   });
 
-  const index = async (files: Record<string, string>): Promise<CodeGraph> => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-c-macro-return-'));
+  const index = async (files: Record<string, string>): Promise<ProjectMap> => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-c-macro-return-'));
     roots.push(root);
     for (const [rel, text] of Object.entries(files)) fs.writeFileSync(path.join(root, rel), text);
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     graphs.push(cg);
     return cg;
   };

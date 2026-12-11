@@ -18,7 +18,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 function writeFiles(root: string, files: Record<string, string>): void {
   for (const [rel, content] of Object.entries(files)) {
@@ -27,21 +27,21 @@ function writeFiles(root: string, files: Record<string, string>): void {
   }
 }
 
-async function indexProject(files: Record<string, string>): Promise<{ root: string; cg: CodeGraph }> {
+async function indexProject(files: Record<string, string>): Promise<{ root: string; cg: ProjectMap }> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rr-call-tables-'));
   writeFiles(root, files);
-  return { root, cg: await CodeGraph.init(root, { index: true }) };
+  return { root, cg: await ProjectMap.init(root, { index: true }) };
 }
 
 /** `path -> Component` for what each route renders, `path ~> Layout` for each layout around it, under `dir`. */
-function routeBindings(cg: CodeGraph, dir: string): string[] {
+function routeBindings(cg: ProjectMap, dir: string): string[] {
   return cg.getNodesByKind('route').filter((r) => r.filePath.startsWith(dir)).flatMap((r) => cg.getOutgoingEdges(r.id)
     .filter((e) => e.kind === 'references')
     .map((e) => `${r.name} ${(e.metadata as Record<string, unknown> | undefined)?.layout ? '~>' : '->'} ${cg.getNode(e.target)?.name}`))
     .sort();
 }
 
-const routeNames = (cg: CodeGraph, dir: string): string[] =>
+const routeNames = (cg: ProjectMap, dir: string): string[] =>
   cg.getNodesByKind('route').filter((r) => r.filePath.startsWith(dir)).map((r) => r.name).sort();
 
 /** A component that renders the routes inside it. */
@@ -352,7 +352,7 @@ export const pageList = [{ path: '/computed', element: <HelpIcon /> }];
 
 describe("react-router: a table a function returns, handed over through a local (Medusa's admin dashboard)", () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     ({ root, cg } = await indexProject(MEDUSA));
   }, 60_000);
@@ -389,7 +389,7 @@ describe("react-router: a table a function returns, handed over through a local 
 
 describe('react-router: the other ways a call hands the router its table, and what stays no table', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     ({ root, cg } = await indexProject(SHAPES));
   }, 60_000);

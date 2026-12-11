@@ -11,7 +11,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { Node } from '../src/types';
 
 const FILES: Record<string, string> = {
@@ -43,27 +43,27 @@ public static class Defaults { public const string Name = "x"; }
 
 describe('C# property accessor bodies', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   let kernel: string | undefined;
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-cs-accessors-'));
     for (const [rel, content] of Object.entries(FILES)) fs.writeFileSync(path.join(root, rel), content);
-    kernel = process.env.CODEGRAPH_KERNEL;
+    kernel = process.env.PROJECTMAP_KERNEL;
   });
 
   afterEach(() => {
     cg?.close();
     cg = undefined;
     fs.rmSync(root, { recursive: true, force: true });
-    if (kernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernel;
+    if (kernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernel;
   });
 
   it.each(['default', 'wasm'])('are walked as the property (%s)', async (backend) => {
-    if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-    else delete process.env.CODEGRAPH_KERNEL;
-    cg = await CodeGraph.init(root, { index: true });
+    if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+    else delete process.env.PROJECTMAP_KERNEL;
+    cg = await ProjectMap.init(root, { index: true });
     const graph = cg;
     const member = (qualifiedName: string): Node => {
       const node = graph.getNodesInFile('Box.cs').find((n) => n.qualifiedName === qualifiedName);

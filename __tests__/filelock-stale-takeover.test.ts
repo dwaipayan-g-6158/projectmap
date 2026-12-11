@@ -1,5 +1,5 @@
 /**
- * Taking over a stale `codegraph.lock` must leave exactly one holder (#2979).
+ * Taking over a stale `projectmap.lock` must leave exactly one holder (#2979).
  *
  * `FileLock.acquire()` used to read the lock, see a dead PID, unlink the file
  * and create its own. Two processes that both read the same dead PID could
@@ -38,7 +38,7 @@ describe('FileLock stale takeover (#2979)', () => {
 
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-filelock-'));
-    lockPath = path.join(dir, 'codegraph.lock');
+    lockPath = path.join(dir, 'projectmap.lock');
     markers = path.join(dir, 'markers');
     fs.mkdirSync(markers);
   });
@@ -156,7 +156,7 @@ describe('FileLock stale takeover (#2979)', () => {
     lock.acquire();
     try {
       expect(fs.readFileSync(lockPath, 'utf8')).toBe(String(process.pid));
-      expect(fs.readdirSync(dir).sort()).toEqual(['codegraph.lock', 'markers']);
+      expect(fs.readdirSync(dir).sort()).toEqual(['projectmap.lock', 'markers']);
     } finally {
       lock.release();
     }
@@ -205,7 +205,7 @@ describe('FileLock stale takeover (#2979)', () => {
   it('leaves nothing but the lock file while held, and nothing after release', () => {
     const lock = new FileLock(lockPath);
     lock.acquire();
-    expect(fs.readdirSync(dir).sort()).toEqual(['codegraph.lock', 'markers']);
+    expect(fs.readdirSync(dir).sort()).toEqual(['projectmap.lock', 'markers']);
     lock.release();
     expect(fs.readdirSync(dir)).toEqual(['markers']);
   });

@@ -1,5 +1,5 @@
 /**
- * The one place `codegraph summarize` talks to Claude, through the official
+ * The one place `projectmap summarize` talks to Claude, through the official
  * SDK, imported only when a run actually calls the model. Credentials resolve
  * the SDK's way (ANTHROPIC_API_KEY or an `ant auth login` profile); no key is
  * ever read, printed or stored here.
@@ -30,8 +30,8 @@ export async function createAnthropicSummaryClient(model: string, sdk?: Messages
       } catch (err) {
         // By class, most specific first; the SDK's message can echo request details, so it is not repeated.
         if (err instanceof Anthropic.AuthenticationError) throw new Error('Anthropic API authentication failed: run `ant auth login` or set ANTHROPIC_API_KEY.');
-        if (err instanceof Anthropic.RateLimitError) throw new Error('Anthropic API rate limit reached: wait and run codegraph summarize again; finished summaries are kept.');
-        if (err instanceof Anthropic.APIError) throw new Error(`Anthropic API error (status ${err.status ?? 'unknown'}): run codegraph summarize again; finished summaries are kept.`);
+        if (err instanceof Anthropic.RateLimitError) throw new Error('Anthropic API rate limit reached: wait and run projectmap summarize again; finished summaries are kept.');
+        if (err instanceof Anthropic.APIError) throw new Error(`Anthropic API error (status ${err.status ?? 'unknown'}): run projectmap summarize again; finished summaries are kept.`);
         throw err;
       }
       const stopReason = res.stop_reason ?? 'unknown';

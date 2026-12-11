@@ -16,10 +16,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -47,8 +47,8 @@ function refsFrom(result: ExtractionResult, name: string): string[] {
 }
 
 describe('Kotlin explicit backing fields', () => {
-  const savedLangs = process.env.CODEGRAPH_KERNEL_LANGS;
-  const savedKernel = process.env.CODEGRAPH_KERNEL;
+  const savedLangs = process.env.PROJECTMAP_KERNEL_LANGS;
+  const savedKernel = process.env.PROJECTMAP_KERNEL;
 
   beforeAll(async () => {
     await initGrammars();
@@ -56,10 +56,10 @@ describe('Kotlin explicit backing fields', () => {
   });
 
   afterEach(() => {
-    if (savedLangs === undefined) delete process.env.CODEGRAPH_KERNEL_LANGS;
-    else process.env.CODEGRAPH_KERNEL_LANGS = savedLangs;
-    if (savedKernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = savedKernel;
+    if (savedLangs === undefined) delete process.env.PROJECTMAP_KERNEL_LANGS;
+    else process.env.PROJECTMAP_KERNEL_LANGS = savedLangs;
+    if (savedKernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = savedKernel;
   });
 
   it('attribute the initializer’s calls to the property, and mint no `field`', () => {
@@ -71,8 +71,8 @@ describe('Kotlin explicit backing fields', () => {
   });
 
   it.runIf(kernelBuilt)('the kernel reads them the same', () => {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/StatsViewModel.kt', SOURCE, 'kotlin');
     expect(viaKernel).not.toBeNull();
     expect(refsFrom(viaKernel!, 'state')).toEqual(expect.arrayContaining(['calls MutableStateFlow', 'calls State']));

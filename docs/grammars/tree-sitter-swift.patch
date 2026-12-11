@@ -1,9 +1,9 @@
-tree-sitter-swift 0.7.4 (the crates.io tarball): the changes CodeGraph applies to src/scanner.c
+tree-sitter-swift 0.7.4 (the crates.io tarball): the changes ProjectMap applies to src/scanner.c
 (docs/grammars/tree-sitter-swift.md has the hashes, the reasons and the rebuild).
 
 1. tree_sitter_swift_external_scanner_create returns calloc's result instead of reporting a
    failed allocation with fprintf(stderr, ...) and exit(1): a wasm parser has no stdio, and
-   tree-sitter-cli refuses to build a scanner that imports them. CodeGraph's own change.
+   tree-sitter-cli refuses to build a scanner that imports them. ProjectMap's own change.
 
 2. Upstream's commit 0c5444e4f179f34efda0ed2b35958cfabdacfe3d, "Fix out-of-bounds read when a
    compiler directive ends the input" (2026-10-10, the first commit after the 0.7.4 tag, in no

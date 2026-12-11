@@ -1,4 +1,4 @@
--- codegraph telemetry — drop the per-machine index on `events`.
+-- projectmap telemetry — drop the per-machine index on `events`.
 --
 -- Its only query reader was the dashboard's old activation join, which now reads
 -- machine_first_seen.first_index_day. Dropping it saves a row write per stored event,

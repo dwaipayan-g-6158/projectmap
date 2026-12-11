@@ -14,11 +14,11 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 describe('an Objective-C receiver declared by its class', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.destroy();
@@ -34,7 +34,7 @@ describe('an Objective-C receiver declared by its class', () => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    const graph = (cg = await CodeGraph.init(root, { index: true }));
+    const graph = (cg = await ProjectMap.init(root, { index: true }));
     return (method: string, file?: string) => {
       const node = graph.getNodesByName(method).find((n) => n.kind === 'method' && (!file || n.filePath === file))!;
       expect(node, method).toBeDefined();

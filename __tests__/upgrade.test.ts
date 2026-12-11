@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { CODEGRAPH_INSTRUCTIONS_BLOCK, OPENCODE_INSTRUCTIONS_BLOCK } from '../src/installer/instructions-template';
+import { PROJECTMAP_INSTRUCTIONS_BLOCK, OPENCODE_INSTRUCTIONS_BLOCK } from '../src/installer/instructions-template';
 import {
   detectInstallMethod,
   deriveInstallDir,
@@ -25,7 +25,7 @@ import {
   type UpgradeDeps,
 } from '../src/upgrade';
 import { EXTRACTION_VERSION } from '../src/extraction/extraction-version';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 // ---------------------------------------------------------------------------
 // detectInstallMethod — structural detection from the running file's path
@@ -38,9 +38,9 @@ describe('detectInstallMethod', () => {
   }
 
   it('detects a unix bundle and derives the install dir from the versions/ layout', () => {
-    const root = '/home/u/.codegraph/versions/v0.9.9';
-    const filename = `${root}/lib/dist/bin/codegraph.js`;
-    const present = new Set([`${root}/node`, `${root}/bin/codegraph`, '/home/u/.codegraph']);
+    const root = '/home/u/.projectmap/versions/v0.9.9';
+    const filename = `${root}/lib/dist/bin/projectmap.js`;
+    const present = new Set([`${root}/node`, `${root}/bin/projectmap`, '/home/u/.projectmap']);
     const m = detectInstallMethod({
       filename,
       platform: 'linux',
@@ -51,14 +51,14 @@ describe('detectInstallMethod', () => {
       kind: 'bundle',
       os: 'unix',
       bundleRoot: root,
-      installDir: '/home/u/.codegraph',
+      installDir: '/home/u/.projectmap',
     });
   });
 
   it('detects a windows bundle and derives the install dir from current\\', () => {
-    const root = 'C:/Users/u/AppData/Local/codegraph/current';
-    const filename = `${root}/lib/dist/bin/codegraph.js`;
-    const present = new Set([`${root}/node.exe`, `${root}/bin/codegraph.cmd`]);
+    const root = 'C:/Users/u/AppData/Local/projectmap/current';
+    const filename = `${root}/lib/dist/bin/projectmap.js`;
+    const present = new Set([`${root}/node.exe`, `${root}/bin/projectmap.cmd`]);
     const m = detectInstallMethod({
       filename,
       platform: 'win32',
@@ -68,11 +68,11 @@ describe('detectInstallMethod', () => {
     expect(m.kind).toBe('bundle');
     expect(m.os).toBe('windows');
     // win32 path math emits backslashes; compare separator-independently.
-    expect(m.installDir?.replace(/\\/g, '/')).toBe('C:/Users/u/AppData/Local/codegraph');
+    expect(m.installDir?.replace(/\\/g, '/')).toBe('C:/Users/u/AppData/Local/projectmap');
   });
 
   it('detects a global npm install', () => {
-    const filename = '/usr/local/lib/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js';
+    const filename = '/usr/local/lib/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js';
     const m = detectInstallMethod({
       filename,
       platform: 'linux',
@@ -84,13 +84,13 @@ describe('detectInstallMethod', () => {
 
   it('detects a local (project) npm install as local', () => {
     const cwd = '/home/u/project';
-    const filename = `${cwd}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`;
+    const filename = `${cwd}/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js`;
     const m = detectInstallMethod({ filename, platform: 'linux', cwd, exists: bundleExists(new Set([`${cwd}/package.json`])) });
     expect(m).toEqual({ kind: 'npm', scope: 'local', root: cwd });
   });
 
   it('detects an npx run from the _npx cache', () => {
-    const filename = '/home/u/.npm/_npx/abc123/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js';
+    const filename = '/home/u/.npm/_npx/abc123/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js';
     const m = detectInstallMethod({ filename, platform: 'linux', cwd: '/home/u', exists: () => false });
     expect(m).toEqual({ kind: 'npx' });
   });
@@ -98,12 +98,12 @@ describe('detectInstallMethod', () => {
   // The npm thin-installer's per-platform package IS a complete bundle
   // (vendored node + bin/ launcher) sitting inside node_modules. The layout
   // sniff must not win over the node_modules path check, or `upgrade` curls
-  // install.sh into ~/.codegraph — a second install that loses the PATH race
-  // to npm's shim, so `codegraph -v` stays on the old version forever.
+  // install.sh into ~/.projectmap — a second install that loses the PATH race
+  // to npm's shim, so `projectmap -v` stays on the old version forever.
   it('detects the npm thin-installer platform package as npm, not bundle', () => {
     const root = '/usr/local/lib/node_modules/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-linux-x64';
-    const filename = `${root}/lib/dist/bin/codegraph.js`;
-    const present = new Set([`${root}/node`, `${root}/bin/codegraph`]);
+    const filename = `${root}/lib/dist/bin/projectmap.js`;
+    const present = new Set([`${root}/node`, `${root}/bin/projectmap`]);
     const m = detectInstallMethod({
       filename,
       platform: 'linux',
@@ -116,23 +116,23 @@ describe('detectInstallMethod', () => {
   it('detects a project-local thin-installer platform package as npm local', () => {
     const cwd = '/home/u/project';
     const root = `${cwd}/node_modules/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-darwin-arm64`;
-    const filename = `${root}/lib/dist/bin/codegraph.js`;
-    const present = new Set([`${root}/node`, `${root}/bin/codegraph`, `${cwd}/node_modules/.bin/codegraph`]);
+    const filename = `${root}/lib/dist/bin/projectmap.js`;
+    const present = new Set([`${root}/node`, `${root}/bin/projectmap`, `${cwd}/node_modules/.bin/projectmap`]);
     const m = detectInstallMethod({ filename, platform: 'darwin', cwd, exists: bundleExists(present) });
     expect(m).toEqual({ kind: 'npm', scope: 'local', root: cwd });
   });
 
   it('still detects an npx run when the cached platform package has the bundle layout', () => {
     const root = '/home/u/.npm/_npx/abc123/node_modules/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-linux-x64';
-    const filename = `${root}/lib/dist/bin/codegraph.js`;
-    const present = new Set([`${root}/node`, `${root}/bin/codegraph`]);
+    const filename = `${root}/lib/dist/bin/projectmap.js`;
+    const present = new Set([`${root}/node`, `${root}/bin/projectmap`]);
     const m = detectInstallMethod({ filename, platform: 'linux', cwd: '/home/u', exists: bundleExists(present) });
     expect(m).toEqual({ kind: 'npx' });
   });
 
   it('detects a source checkout via sibling package.json + .git', () => {
-    const repo = '/home/u/dev/codegraph';
-    const filename = `${repo}/dist/bin/codegraph.js`;
+    const repo = '/home/u/dev/projectmap';
+    const filename = `${repo}/dist/bin/projectmap.js`;
     const present = new Set([`${repo}/package.json`, `${repo}/.git`]);
     const m = detectInstallMethod({
       filename,
@@ -145,7 +145,7 @@ describe('detectInstallMethod', () => {
 
   it('returns unknown for an unrecognized layout', () => {
     const m = detectInstallMethod({
-      filename: '/opt/weird/place/codegraph.js',
+      filename: '/opt/weird/place/projectmap.js',
       platform: 'linux',
       cwd: '/tmp',
       exists: () => false,
@@ -162,37 +162,37 @@ describe('detectInstallMethod', () => {
     const slash = (p: string | undefined) => p?.replace(/\\/g, '/');
     const winHome = 'C:/Users/X';
     const winPrefix = `${winHome}/AppData/Roaming/npm`;
-    const winThin = `${winPrefix}/node_modules/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-win32-x64/lib/dist/bin/codegraph.js`;
+    const winThin = `${winPrefix}/node_modules/@colbymchenry/codegraph/node_modules/@colbymchenry/codegraph-win32-x64/lib/dist/bin/projectmap.js`;
 
     it.each([winHome, 'C:/Users', 'C:/', 'C:/Users/X/projects/app'])('a Windows global install under %%APPDATA%%\\npm is global with cwd %s', (cwd) => {
-      const present = new Set([`${winPrefix}/codegraph.cmd`, `${winHome}/package.json`]);
-      for (const filename of [winThin, `${winPrefix}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`]) {
+      const present = new Set([`${winPrefix}/projectmap.cmd`, `${winHome}/package.json`]);
+      for (const filename of [winThin, `${winPrefix}/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js`]) {
         expect(detectInstallMethod({ filename, platform: 'win32', cwd, exists: bundleExists(present) })).toEqual({ kind: 'npm', scope: 'global' });
       }
     });
 
     it.each(['/home/u', '/', '/home'])('a POSIX global install under nvm in the home folder is global with cwd %s', (cwd) => {
       const prefix = '/home/u/.nvm/versions/node/v22.11.0';
-      const filename = `${prefix}/lib/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`;
-      const present = new Set([`${prefix}/bin/codegraph`, '/home/u/package.json']);
+      const filename = `${prefix}/lib/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js`;
+      const present = new Set([`${prefix}/bin/projectmap`, '/home/u/package.json']);
       expect(detectInstallMethod({ filename, platform: 'linux', cwd, exists: bundleExists(present) })).toEqual({ kind: 'npm', scope: 'global' });
     });
 
     it('a global install under a custom prefix is global from home (~/.npm-global, D:\\tools\\npm)', () => {
       const posix = '/home/u/.npm-global';
       expect(detectInstallMethod({
-        filename: `${posix}/lib/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`,
-        platform: 'darwin', cwd: '/home/u', exists: bundleExists(new Set([`${posix}/bin/codegraph`])),
+        filename: `${posix}/lib/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js`,
+        platform: 'darwin', cwd: '/home/u', exists: bundleExists(new Set([`${posix}/bin/projectmap`])),
       })).toEqual({ kind: 'npm', scope: 'global' });
       expect(detectInstallMethod({
-        filename: 'D:/tools/npm/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js',
-        platform: 'win32', cwd: 'D:/', exists: bundleExists(new Set(['D:/tools/npm/codegraph.cmd'])),
+        filename: 'D:/tools/npm/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js',
+        platform: 'win32', cwd: 'D:/', exists: bundleExists(new Set(['D:/tools/npm/projectmap.cmd'])),
       })).toEqual({ kind: 'npm', scope: 'global' });
     });
 
     it('a local install whose project root is the home folder stays local and belongs to the home folder, from any cwd', () => {
-      const filename = `${winHome}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`;
-      const present = new Set([`${winHome}/package.json`, `${winHome}/node_modules/.bin/codegraph.cmd`, `${winHome}/projects/app/package.json`]);
+      const filename = `${winHome}/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js`;
+      const present = new Set([`${winHome}/package.json`, `${winHome}/node_modules/.bin/projectmap.cmd`, `${winHome}/projects/app/package.json`]);
       // ~/projects/app is a project of its own: npm run there would install into it.
       for (const cwd of [winHome, 'C:/', `${winHome}/projects/app`]) {
         const m = detectInstallMethod({ filename, platform: 'win32', cwd, exists: bundleExists(present) }) as Extract<InstallMethod, { kind: 'npm' }>;
@@ -202,8 +202,8 @@ describe('detectInstallMethod', () => {
 
     it('a local install in a project belongs to that project, from any cwd', () => {
       const project = '/home/u/projects/app';
-      const filename = `${project}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`;
-      const present = new Set([`${project}/package.json`, `${project}/node_modules/.bin/codegraph`]);
+      const filename = `${project}/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js`;
+      const present = new Set([`${project}/package.json`, `${project}/node_modules/.bin/projectmap`]);
       for (const cwd of [project, `${project}/src`, `${project}/packages/web`, '/home/u', '/', '/home/u/projects/application']) {
         expect(detectInstallMethod({ filename, platform: 'linux', cwd, exists: bundleExists(present) })).toEqual({ kind: 'npm', scope: 'local', root: project });
       }
@@ -211,36 +211,36 @@ describe('detectInstallMethod', () => {
 
     it('npx and bundled installs under the home folder are unaffected by a home cwd', () => {
       expect(detectInstallMethod({
-        filename: `${winHome}/AppData/Local/npm-cache/_npx/1a2b3c/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`,
+        filename: `${winHome}/AppData/Local/npm-cache/_npx/1a2b3c/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js`,
         platform: 'win32', cwd: winHome, exists: () => false,
       })).toEqual({ kind: 'npx' });
-      const winBundle = `${winHome}/AppData/Local/codegraph/current`;
+      const winBundle = `${winHome}/AppData/Local/projectmap/current`;
       const win = detectInstallMethod({
-        filename: `${winBundle}/lib/dist/bin/codegraph.js`, platform: 'win32', cwd: winHome,
-        exists: bundleExists(new Set([`${winBundle}/node.exe`, `${winBundle}/bin/codegraph.cmd`])),
+        filename: `${winBundle}/lib/dist/bin/projectmap.js`, platform: 'win32', cwd: winHome,
+        exists: bundleExists(new Set([`${winBundle}/node.exe`, `${winBundle}/bin/projectmap.cmd`])),
       });
       expect(win.kind).toBe('bundle');
-      const unixBundle = '/home/u/.codegraph/versions/v1.6.2';
+      const unixBundle = '/home/u/.projectmap/versions/v1.6.2';
       expect(detectInstallMethod({
-        filename: `${unixBundle}/lib/dist/bin/codegraph.js`, platform: 'linux', cwd: '/home/u',
-        exists: bundleExists(new Set([`${unixBundle}/node`, `${unixBundle}/bin/codegraph`, '/home/u/.codegraph'])),
-      })).toEqual({ kind: 'bundle', os: 'unix', bundleRoot: unixBundle, installDir: '/home/u/.codegraph' });
+        filename: `${unixBundle}/lib/dist/bin/projectmap.js`, platform: 'linux', cwd: '/home/u',
+        exists: bundleExists(new Set([`${unixBundle}/node`, `${unixBundle}/bin/projectmap`, '/home/u/.projectmap'])),
+      })).toEqual({ kind: 'bundle', os: 'unix', bundleRoot: unixBundle, installDir: '/home/u/.projectmap' });
     });
 
     it('a pnpm, yarn or bun install is named as such, so npm never runs in its folder', () => {
       const pnpm = '/home/u/.local/share/pnpm/global/5';
       expect(detectInstallMethod({
-        filename: `${pnpm}/node_modules/.pnpm/@colbymchenry+codegraph@1.6.2/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`,
+        filename: `${pnpm}/node_modules/.pnpm/@colbymchenry+projectmap@1.6.2/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js`,
         platform: 'linux', cwd: '/home/u', exists: bundleExists(new Set([`${pnpm}/package.json`])),
       })).toEqual({ kind: 'package-manager', manager: 'pnpm', global: true });
       const yarn = '/home/u/.config/yarn/global';
       expect(detectInstallMethod({
-        filename: `${yarn}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`,
+        filename: `${yarn}/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js`,
         platform: 'linux', cwd: '/home/u', exists: bundleExists(new Set([`${yarn}/package.json`, `${yarn}/yarn.lock`])),
       })).toEqual({ kind: 'package-manager', manager: 'yarn', global: true });
       const project = '/home/u/app';
       expect(detectInstallMethod({
-        filename: `${project}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`,
+        filename: `${project}/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js`,
         platform: 'linux', cwd: project, exists: bundleExists(new Set([`${project}/package.json`, `${project}/bun.lock`])),
       })).toEqual({ kind: 'package-manager', manager: 'bun', global: false });
     });
@@ -249,16 +249,16 @@ describe('detectInstallMethod', () => {
 
 describe('deriveInstallDir', () => {
   it('unix: returns the dir above versions/', () => {
-    expect(deriveInstallDir('/a/b/.codegraph/versions/v1.2.3', 'unix', () => true)).toBe('/a/b/.codegraph');
+    expect(deriveInstallDir('/a/b/.projectmap/versions/v1.2.3', 'unix', () => true)).toBe('/a/b/.projectmap');
   });
   it('unix: null when not under versions/', () => {
     expect(deriveInstallDir('/a/b/somewhere', 'unix', () => true)).toBeNull();
   });
   it('windows: returns the parent of current\\', () => {
-    expect(deriveInstallDir('C:/x/codegraph/current', 'windows', () => true)?.replace(/\\/g, '/')).toBe('C:/x/codegraph');
+    expect(deriveInstallDir('C:/x/projectmap/current', 'windows', () => true)?.replace(/\\/g, '/')).toBe('C:/x/projectmap');
   });
   it('windows: null when basename is not current', () => {
-    expect(deriveInstallDir('C:/x/codegraph/v1', 'windows', () => true)).toBeNull();
+    expect(deriveInstallDir('C:/x/projectmap/v1', 'windows', () => true)).toBeNull();
   });
 });
 
@@ -306,23 +306,23 @@ describe('version helpers', () => {
     // sync leaves unchanged files as the old engine read them, and index's -f
     // only allows a home or root folder.
     const a = reindexAdvisory();
-    expect(a).toContain('codegraph index');
-    expect(a).not.toContain('codegraph sync');
-    expect(a).not.toContain('codegraph index -f');
+    expect(a).toContain('projectmap index');
+    expect(a).not.toContain('projectmap sync');
+    expect(a).not.toContain('projectmap index -f');
   });
 
   it('buildWindowsUpgradeScript targets the right asset per arch', () => {
     const arm = buildWindowsUpgradeScript('C:\\cg\\current', 'v1.2.3', 'arm64');
-    expect(arm).toContain('releases/download/v1.2.3/codegraph-win32-arm64.zip');
+    expect(arm).toContain('releases/download/v1.2.3/projectmap-win32-arm64.zip');
     expect(arm).toContain("$dest='C:\\cg\\current'");
-    expect(arm).toContain("Join-Path $stage 'codegraph-win32-arm64'");
+    expect(arm).toContain("Join-Path $stage 'projectmap-win32-arm64'");
     const x64 = buildWindowsUpgradeScript('C:\\cg\\current', 'v1.2.3', 'x64');
-    expect(x64).toContain('codegraph-win32-x64.zip');
+    expect(x64).toContain('projectmap-win32-x64.zip');
   });
 });
 
 // ---------------------------------------------------------------------------
-// Windows file swap (#2185) — a running CodeGraph process (an agent session's
+// Windows file swap (#2185) — a running ProjectMap process (an agent session's
 // MCP server) keeps node.exe and the native kernel locked: they can be renamed
 // but not overwritten or deleted. The upgrade used to rename only node.exe and
 // then Copy-Item over the rest, so the locked kernel failed the copy halfway
@@ -334,13 +334,13 @@ describe('version helpers', () => {
 describe('windows bundle swap script (#2185)', () => {
   const INSTALL_PS1 = path.join(__dirname, '..', 'install.ps1');
   const installPs1 = () => fs.readFileSync(INSTALL_PS1, 'utf-8').replace(/\r\n/g, '\n');
-  const script = () => buildWindowsUpgradeScript('C:\\Users\\me\\AppData\\Local\\codegraph\\current', 'v1.6.2', 'x64');
+  const script = () => buildWindowsUpgradeScript('C:\\Users\\me\\AppData\\Local\\projectmap\\current', 'v1.6.2', 'x64');
   /** The swap function's own statements, comments dropped. */
   const swapCode = () => WINDOWS_SWAP_FUNCTION.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
 
   it('install.ps1 carries the same swap function, verbatim', () => {
-    const m = /# >>> Install-CodeGraphFiles[^\n]*\n([\s\S]*?)# <<< Install-CodeGraphFiles/.exec(installPs1());
-    expect(m, 'install.ps1 lost its Install-CodeGraphFiles markers').not.toBeNull();
+    const m = /# >>> Install-ProjectMapFiles[^\n]*\n([\s\S]*?)# <<< Install-ProjectMapFiles/.exec(installPs1());
+    expect(m, 'install.ps1 lost its Install-ProjectMapFiles markers').not.toBeNull();
     expect(m![1]).toBe(WINDOWS_SWAP_FUNCTION);
   });
 
@@ -356,10 +356,10 @@ describe('windows bundle swap script (#2185)', () => {
     const s = script();
     expect(s).toContain(`$stage=Join-Path (Split-Path -Parent $dest) ('.staging-'`);
     expect(s).toMatch(/Expand-Archive -Path \$zip -DestinationPath \$stage/);
-    expect(s.indexOf('Expand-Archive')).toBeLessThan(s.indexOf('Install-CodeGraphFiles $('));
+    expect(s.indexOf('Expand-Archive')).toBeLessThan(s.indexOf('Install-ProjectMapFiles $('));
     // install.ps1 stages next to current\ too.
     expect(installPs1()).toContain(`$stage = Join-Path $installDir ('.staging-'`);
-    expect(installPs1()).toMatch(/Install-CodeGraphFiles \$\(.*\) \$dest$/m);
+    expect(installPs1()).toMatch(/Install-ProjectMapFiles \$\(.*\) \$dest$/m);
   });
 
   it('renames every replaced file aside before moving the staged file in', () => {
@@ -383,15 +383,15 @@ describe('windows bundle swap script (#2185)', () => {
     expect(code).toContain('for ($n = $undo.Count - 1; $n -ge 0; $n--)');
     expect(code).toContain('[IO.File]::Move($u[1], $u[0])');
     expect(code).toContain('Nothing was changed: the existing install still works.');
-    expect(code).toContain("$e.Data['codegraphDamaged'] = [bool]$lost");
+    expect(code).toContain("$e.Data['projectmapDamaged'] = [bool]$lost");
     // The upgrade script maps that flag to the exit code runUpgrade reads.
-    expect(script()).toContain(`$code=if($_.Exception.Data['codegraphDamaged']){${WINDOWS_UPGRADE_DAMAGED}}else{1}`);
+    expect(script()).toContain(`$code=if($_.Exception.Data['projectmapDamaged']){${WINDOWS_UPGRADE_DAMAGED}}else{1}`);
     expect(script().trimEnd().endsWith('exit $code')).toBe(true);
   });
 
   it('refuses a download that is not a bundle before touching current\\', () => {
     const code = swapCode();
-    expect(code).toContain("foreach ($need in 'node.exe', 'bin\\codegraph.cmd')");
+    expect(code).toContain("foreach ($need in 'node.exe', 'bin\\projectmap.cmd')");
     expect(code.indexOf("foreach ($need in")).toBeLessThan(code.indexOf('try {'));
   });
 
@@ -401,8 +401,8 @@ describe('windows bundle swap script (#2185)', () => {
     const aside = new RegExp(m![1]!, 'i'); // PowerShell -match is case-insensitive
     // The pre-fix upgrade left node.exe.old-<32-hex guid>; this one uses 8 hex.
     expect(aside.test('node.exe.old-0123456789abcdef0123456789ABCDEF')).toBe(true);
-    expect(aside.test('codegraph-kernel.node.old-deadbeef')).toBe(true);
-    for (const shipped of ['node.exe', 'codegraph-kernel.node', 'old-deadbeef.js', 'x.old-1234567', 'a.old-deadbeef.js']) {
+    expect(aside.test('projectmap-kernel.node.old-deadbeef')).toBe(true);
+    for (const shipped of ['node.exe', 'projectmap-kernel.node', 'old-deadbeef.js', 'x.old-1234567', 'a.old-deadbeef.js']) {
       expect(aside.test(shipped), shipped).toBe(false);
     }
     // No file a bundle actually ships looks like a leftover.
@@ -417,12 +417,12 @@ describe('windows bundle swap script (#2185)', () => {
   });
 
   it('quotes the install path for PowerShell', () => {
-    const s = buildWindowsUpgradeScript("C:\\Users\\o'brien\\codegraph\\current", 'v1.6.2', 'x64');
-    expect(s).toContain("$dest='C:\\Users\\o''brien\\codegraph\\current'");
+    const s = buildWindowsUpgradeScript("C:\\Users\\o'brien\\projectmap\\current", 'v1.6.2', 'x64');
+    expect(s).toContain("$dest='C:\\Users\\o''brien\\projectmap\\current'");
   });
 
   it('fits a Windows command line even for a long install path', () => {
-    const root = `C:\\${'very-long-directory-name\\'.repeat(8)}codegraph\\current`;
+    const root = `C:\\${'very-long-directory-name\\'.repeat(8)}projectmap\\current`;
     const encoded = Buffer.from(buildWindowsUpgradeScript(root, 'v10.20.30', 'arm64'), 'utf16le').toString('base64');
     // CreateProcess caps the whole command line at 32,767 characters.
     expect(encoded.length).toBeLessThan(24_000);
@@ -505,7 +505,7 @@ describe('runUpgrade', () => {
 
   it('unix bundle: runs the installer via sh with the derived install dir', async () => {
     const { deps, calls } = makeDeps({
-      method: { kind: 'bundle', os: 'unix', bundleRoot: '/h/.codegraph/versions/v0.9.8', installDir: '/h/.codegraph' },
+      method: { kind: 'bundle', os: 'unix', bundleRoot: '/h/.projectmap/versions/v0.9.8', installDir: '/h/.projectmap' },
       currentVersion: '0.9.8',
     });
     const code = await runUpgrade({}, deps);
@@ -515,13 +515,13 @@ describe('runUpgrade', () => {
     expect(calls.runs[0].args[0]).toBe('-c');
     expect(calls.runs[0].args[1]).toContain('curl -fsSL');
     expect(calls.runs[0].args[1]).toContain('| sh');
-    expect(calls.runs[0].env?.CODEGRAPH_INSTALL_DIR).toBe('/h/.codegraph');
-    expect(calls.logs.join('\n')).toMatch(/codegraph index/); // re-index advisory printed
+    expect(calls.runs[0].env?.PROJECTMAP_INSTALL_DIR).toBe('/h/.projectmap');
+    expect(calls.logs.join('\n')).toMatch(/projectmap index/); // re-index advisory printed
   });
 
   it('unix bundle: falls back to wget, and errors when neither downloader exists', async () => {
     const { deps, calls } = makeDeps({
-      method: { kind: 'bundle', os: 'unix', bundleRoot: '/h/.codegraph/versions/v0.9.8', installDir: null },
+      method: { kind: 'bundle', os: 'unix', bundleRoot: '/h/.projectmap/versions/v0.9.8', installDir: null },
       currentVersion: '0.9.8',
       hasCommand: () => false,
     });
@@ -533,7 +533,7 @@ describe('runUpgrade', () => {
 
   it('windows bundle: runs a synchronous in-place (rename + extract) powershell upgrade', async () => {
     const { deps, calls } = makeDeps({
-      method: { kind: 'bundle', os: 'windows', bundleRoot: 'C:/x/codegraph/current', installDir: 'C:/x/codegraph' },
+      method: { kind: 'bundle', os: 'windows', bundleRoot: 'C:/x/projectmap/current', installDir: 'C:/x/projectmap' },
       currentVersion: '0.9.8',
       platform: 'win32',
     });
@@ -543,15 +543,15 @@ describe('runUpgrade', () => {
     expect(calls.runs[0].cmd).toBe('powershell.exe');
     const decoded = decodeEncodedCommand(calls.runs[0].args);
     // Downloads the right asset and swaps it in with the shared rename-aside function.
-    expect(decoded).toContain('releases/download/v0.9.9/codegraph-win32-');
+    expect(decoded).toContain('releases/download/v0.9.9/projectmap-win32-');
     expect(decoded).toContain(WINDOWS_SWAP_FUNCTION);
-    expect(decoded).toMatch(/^\s*Install-CodeGraphFiles .* \$dest$/m);
+    expect(decoded).toMatch(/^\s*Install-ProjectMapFiles .* \$dest$/m);
   });
 
   it('windows bundle: a non-zero installer exit is a failure', async () => {
     const { deps, calls } = makeDeps(
       {
-        method: { kind: 'bundle', os: 'windows', bundleRoot: 'C:/x/codegraph/current', installDir: 'C:/x/codegraph' },
+        method: { kind: 'bundle', os: 'windows', bundleRoot: 'C:/x/projectmap/current', installDir: 'C:/x/projectmap' },
         currentVersion: '0.9.8',
         platform: 'win32',
       },
@@ -566,7 +566,7 @@ describe('runUpgrade', () => {
   it('windows bundle: an incomplete rollback points at the reinstall command', async () => {
     const { deps, calls } = makeDeps(
       {
-        method: { kind: 'bundle', os: 'windows', bundleRoot: 'C:/x/codegraph/current', installDir: 'C:/x/codegraph' },
+        method: { kind: 'bundle', os: 'windows', bundleRoot: 'C:/x/projectmap/current', installDir: 'C:/x/projectmap' },
         currentVersion: '0.9.8',
         platform: 'win32',
       },
@@ -582,7 +582,7 @@ describe('runUpgrade', () => {
   it('windows bundle: any other exit code is reported as-is', async () => {
     const { deps, calls } = makeDeps(
       {
-        method: { kind: 'bundle', os: 'windows', bundleRoot: 'C:/x/codegraph/current', installDir: 'C:/x/codegraph' },
+        method: { kind: 'bundle', os: 'windows', bundleRoot: 'C:/x/projectmap/current', installDir: 'C:/x/projectmap' },
         currentVersion: '0.9.8',
         platform: 'win32',
       },
@@ -645,7 +645,7 @@ describe('runUpgrade', () => {
 
   it('source: tells the user to git pull, runs nothing', async () => {
     const { deps, calls } = makeDeps({
-      method: { kind: 'source', root: '/dev/codegraph' },
+      method: { kind: 'source', root: '/dev/projectmap' },
       currentVersion: '0.9.8',
     });
     const code = await runUpgrade({}, deps);
@@ -670,10 +670,10 @@ describe('runUpgrade picks npm\'s scope and folder from the install, not from cw
     const home = 'C:/Users/X';
     const prefix = `${home}/AppData/Roaming/npm`;
     const method = detectInstallMethod({
-      filename: `${prefix}/node_modules/@colbymchenry/codegraph/dist/bin/codegraph.js`,
+      filename: `${prefix}/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js`,
       platform: 'win32',
       cwd: home,
-      exists: (p) => p.replace(/\\/g, '/') === `${prefix}/codegraph.cmd`,
+      exists: (p) => p.replace(/\\/g, '/') === `${prefix}/projectmap.cmd`,
     });
     const { deps, calls } = makeDeps({ method, currentVersion: '0.9.8', platform: 'win32' });
     expect(await runUpgrade({}, deps)).toBe(0);
@@ -684,7 +684,7 @@ describe('runUpgrade picks npm\'s scope and folder from the install, not from cw
 
   it('a local install is upgraded in its own project, and the version npm left there is checked', async () => {
     const project = path.join(tmp, 'app');
-    const manifest = path.join(project, 'node_modules', '@colbymchenry', 'codegraph', 'package.json');
+    const manifest = path.join(project, 'node_modules', '@colbymchenry', 'projectmap', 'package.json');
     fs.mkdirSync(path.dirname(manifest), { recursive: true });
     fs.writeFileSync(path.join(project, 'package.json'), '{}\n');
 
@@ -695,12 +695,12 @@ describe('runUpgrade picks npm\'s scope and folder from the install, not from cw
     expect(await runUpgrade({}, stale.deps)).toBe(0);
     expect(npmRun(stale.calls)!).toMatchObject({ cmd: 'npm', args: ['install', `${NPM_PACKAGE}@latest`], cwd: project });
     expect(stale.calls.logs.join('\n')).toContain(`Running: npm install ${NPM_PACKAGE}@latest (in ${project})`);
-    expect(stale.calls.logs.join('\n')).toContain(`npm finished, but ${project} still has CodeGraph v0.9.8.`);
+    expect(stale.calls.logs.join('\n')).toContain(`npm finished, but ${project} still has ProjectMap v0.9.8.`);
 
     fs.writeFileSync(manifest, JSON.stringify({ version: '0.9.9' }));
     const done = makeDeps({ method, currentVersion: '0.9.8' });
     await runUpgrade({}, done.deps);
-    expect(done.calls.logs.join('\n')).toContain(`✓ ${project} now has CodeGraph v0.9.9.`);
+    expect(done.calls.logs.join('\n')).toContain(`✓ ${project} now has ProjectMap v0.9.9.`);
   });
 
   it('a local install in a home folder that is a project is upgraded there, even when run from another project inside it', async () => {
@@ -709,10 +709,10 @@ describe('runUpgrade picks npm\'s scope and folder from the install, not from cw
     fs.mkdirSync(path.join(home, 'node_modules', '.bin'), { recursive: true });
     fs.mkdirSync(other, { recursive: true });
     fs.writeFileSync(path.join(home, 'package.json'), '{}\n');
-    fs.writeFileSync(path.join(home, 'node_modules', '.bin', 'codegraph'), '');
+    fs.writeFileSync(path.join(home, 'node_modules', '.bin', 'projectmap'), '');
     fs.writeFileSync(path.join(other, 'package.json'), '{}\n');
     const method = detectInstallMethod({
-      filename: path.join(home, 'node_modules', '@colbymchenry', 'codegraph', 'dist', 'bin', 'codegraph.js'),
+      filename: path.join(home, 'node_modules', '@colbymchenry', 'projectmap', 'dist', 'bin', 'projectmap.js'),
       platform: process.platform,
       cwd: other,
     });
@@ -783,7 +783,7 @@ describe('runUpgrade beta signup offer', () => {
   it('does not offer on npx / source no-op paths', async () => {
     for (const method of [
       { kind: 'npx' } as const,
-      { kind: 'source', root: '/dev/codegraph' } as const,
+      { kind: 'source', root: '/dev/projectmap' } as const,
     ]) {
       const { deps } = makeDeps({ method, currentVersion: '0.9.8' });
       const { offered } = withSpy(deps);
@@ -809,21 +809,21 @@ describe('runUpgrade beta signup offer', () => {
 describe('post-upgrade prompt-hook self-heal', () => {
   // A configured global Claude profile the REAL writer would act on, so an
   // upgrade that bypasses deps shows up as a settings.json written here.
-  const KEYS = ['CLAUDE_CONFIG_DIR', 'CODEGRAPH_NO_PROMPT_HOOK', 'CODEGRAPH_PROMPT_HOOK'] as const;
+  const KEYS = ['CLAUDE_CONFIG_DIR', 'PROJECTMAP_NO_PROMPT_HOOK', 'PROJECTMAP_PROMPT_HOOK'] as const;
   const saved: Partial<Record<(typeof KEYS)[number], string | undefined>> = {};
   let profile: string;
 
   function configureProfile(): void {
     fs.writeFileSync(
       path.join(profile, '.claude.json'),
-      JSON.stringify({ mcpServers: { codegraph: { command: 'codegraph', args: ['serve', '--mcp'] } } }),
+      JSON.stringify({ mcpServers: { projectmap: { command: 'projectmap', args: ['serve', '--mcp'] } } }),
     );
   }
 
   beforeEach(() => {
     for (const k of KEYS) saved[k] = process.env[k];
-    delete process.env.CODEGRAPH_NO_PROMPT_HOOK;
-    delete process.env.CODEGRAPH_PROMPT_HOOK;
+    delete process.env.PROJECTMAP_NO_PROMPT_HOOK;
+    delete process.env.PROJECTMAP_PROMPT_HOOK;
     profile = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-upgrade-claude-'));
     process.env.CLAUDE_CONFIG_DIR = profile;
   });
@@ -854,11 +854,11 @@ describe('post-upgrade prompt-hook self-heal', () => {
       wirePromptHook: async () => true,
     });
     expect(await runUpgrade({}, wired.deps)).toBe(0);
-    expect(wired.calls.logs.join('\n')).toMatch(/Enabled the CodeGraph front-load hook/);
+    expect(wired.calls.logs.join('\n')).toMatch(/Enabled the ProjectMap front-load hook/);
   });
 
   it('the kill-switch skips the writer entirely', async () => {
-    process.env.CODEGRAPH_NO_PROMPT_HOOK = '1';
+    process.env.PROJECTMAP_NO_PROMPT_HOOK = '1';
     const { deps, calls } = makeDeps({ method: { kind: 'npm', scope: 'global' }, currentVersion: '0.9.8' });
     expect(await runUpgrade({}, deps)).toBe(0);
     expect(calls.promptHookWires).toBe(0);
@@ -902,18 +902,18 @@ describe('post-upgrade prompt-hook self-heal', () => {
 // ---------------------------------------------------------------------------
 
 describe('post-upgrade refresh of installed agent surfaces', () => {
-  it('runs `codegraph install --refresh` via the NEW binary after a successful npm upgrade', async () => {
+  it('runs `projectmap install --refresh` via the NEW binary after a successful npm upgrade', async () => {
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
-      hasCommand: (cmd) => cmd === 'codegraph',
+      hasCommand: (cmd) => cmd === 'projectmap',
     });
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
     // The refresh is spawned AFTER the binary swap, so the fresh install
     // (with the current templates) does the writing — not this process.
     const last = calls.runs[calls.runs.length - 1];
-    expect(last?.cmd).toBe('codegraph');
+    expect(last?.cmd).toBe('projectmap');
     expect(last?.args).toEqual(['install', '--refresh']);
   });
 
@@ -922,16 +922,16 @@ describe('post-upgrade refresh of installed agent surfaces', () => {
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
       platform: 'win32',
-      hasCommand: (cmd) => cmd === 'codegraph',
+      hasCommand: (cmd) => cmd === 'projectmap',
     });
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
     const last = calls.runs[calls.runs.length - 1];
     expect(last?.cmd).toBe('cmd.exe');
-    expect(last?.args).toEqual(['/d', '/s', '/c', 'codegraph install --refresh']);
+    expect(last?.args).toEqual(['/d', '/s', '/c', 'projectmap install --refresh']);
   });
 
-  it('skips the refresh when `codegraph` is not resolvable on PATH', async () => {
+  it('skips the refresh when `projectmap` is not resolvable on PATH', async () => {
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
@@ -939,18 +939,18 @@ describe('post-upgrade refresh of installed agent surfaces', () => {
     });
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
-    expect(calls.runs.filter((r) => r.cmd === 'codegraph')).toHaveLength(0);
+    expect(calls.runs.filter((r) => r.cmd === 'projectmap')).toHaveLength(0);
   });
 
   it('a failing refresh warns but does not fail the upgrade', async () => {
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
-      hasCommand: (cmd) => cmd === 'codegraph',
+      hasCommand: (cmd) => cmd === 'projectmap',
     });
     deps.run = (cmd, args, env) => {
       calls.runs.push({ cmd, args, env });
-      return cmd === 'codegraph' ? 1 : 0;
+      return cmd === 'projectmap' ? 1 : 0;
     };
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
@@ -962,28 +962,28 @@ describe('post-upgrade refresh of installed agent surfaces', () => {
       {
         method: { kind: 'npm', scope: 'global' },
         currentVersion: '0.9.8',
-        hasCommand: (cmd) => cmd === 'codegraph',
+        hasCommand: (cmd) => cmd === 'projectmap',
       },
       1
     );
     const code = await runUpgrade({}, deps);
     expect(code).toBe(1);
-    expect(calls.runs.filter((r) => r.cmd === 'codegraph')).toHaveLength(0);
+    expect(calls.runs.filter((r) => r.cmd === 'projectmap')).toHaveLength(0);
   });
 
-  it('respects the CODEGRAPH_NO_INSTALL_REFRESH kill-switch', async () => {
-    process.env.CODEGRAPH_NO_INSTALL_REFRESH = '1';
+  it('respects the PROJECTMAP_NO_INSTALL_REFRESH kill-switch', async () => {
+    process.env.PROJECTMAP_NO_INSTALL_REFRESH = '1';
     try {
       const { deps, calls } = makeDeps({
         method: { kind: 'npm', scope: 'global' },
         currentVersion: '0.9.8',
-        hasCommand: (cmd) => cmd === 'codegraph',
+        hasCommand: (cmd) => cmd === 'projectmap',
       });
       const code = await runUpgrade({}, deps);
       expect(code).toBe(0);
-      expect(calls.runs.filter((r) => r.cmd === 'codegraph')).toHaveLength(0);
+      expect(calls.runs.filter((r) => r.cmd === 'projectmap')).toHaveLength(0);
     } finally {
-      delete process.env.CODEGRAPH_NO_INSTALL_REFRESH;
+      delete process.env.PROJECTMAP_NO_INSTALL_REFRESH;
     }
   });
 
@@ -991,15 +991,15 @@ describe('post-upgrade refresh of installed agent surfaces', () => {
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
-      hasCommand: (cmd) => cmd === 'codegraph',
+      hasCommand: (cmd) => cmd === 'projectmap',
       capture: () => ({ code: 0, stdout: '0.9.8\n' }), // PATH still serves the OLD version
     });
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
-    // Spawning `codegraph install --refresh` would execute the shadowed stale
+    // Spawning `projectmap install --refresh` would execute the shadowed stale
     // binary — the exact staleness the refresh exists to heal.
-    expect(calls.runs.filter((r) => r.cmd === 'codegraph')).toHaveLength(0);
-    expect(calls.logs.join('\n')).toMatch(/run `codegraph install --refresh` once the PATH is fixed/);
+    expect(calls.runs.filter((r) => r.cmd === 'projectmap')).toHaveLength(0);
+    expect(calls.logs.join('\n')).toMatch(/run `projectmap install --refresh` once the PATH is fixed/);
   });
 });
 
@@ -1008,7 +1008,7 @@ describe('post-upgrade refresh of installed agent surfaces', () => {
 // ---------------------------------------------------------------------------
 
 describe('post-upgrade refresh keeps the user\'s instructions files (#2506)', () => {
-  const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+  const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
   let home: string;
 
   beforeEach(() => {
@@ -1020,18 +1020,18 @@ describe('post-upgrade refresh keeps the user\'s instructions files (#2506)', ()
   });
 
   it('an npm upgrade refreshes the block in the global opencode AGENTS.md and keeps every line around it', async () => {
-    // opencode configured globally, as a previous `codegraph install` left it.
+    // opencode configured globally, as a previous `projectmap install` left it.
     const dir = path.join(home, '.config', 'opencode');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'opencode.jsonc'), JSON.stringify({
       $schema: 'https://opencode.ai/config.json',
-      mcp: { servers: { codegraph: { type: 'local', command: ['codegraph', 'serve', '--mcp'], disabled: false, codemode: false } } },
+      mcp: { servers: { projectmap: { type: 'local', command: ['projectmap', 'serve', '--mcp'], disabled: false, codemode: false } } },
     }, null, 2) + '\n');
     // The user's maintained guidance, opening with what is left of an older
     // block whose end marker was deleted, and an old block at the end.
     const agentsMd = path.join(dir, 'AGENTS.md');
-    const notes = '<!-- CODEGRAPH_START -->\n## CodeGraph\n\n# Toolset\n\n- ripgrep, fd\n\n## Commit policy\n\n- conventional commits\n\n';
-    const oldBlock = '<!-- CODEGRAPH_START -->\n## CodeGraph\n\nPrefer `codegraph_search` over grep.\n<!-- CODEGRAPH_END -->\n';
+    const notes = '<!-- PROJECTMAP_START -->\n## ProjectMap\n\n# Toolset\n\n- ripgrep, fd\n\n## Commit policy\n\n- conventional commits\n\n';
+    const oldBlock = '<!-- PROJECTMAP_START -->\n## ProjectMap\n\nPrefer `projectmap_search` over grep.\n<!-- PROJECTMAP_END -->\n';
     fs.writeFileSync(agentsMd, notes + oldBlock);
 
     const work = path.join(home, 'work');
@@ -1043,30 +1043,30 @@ describe('post-upgrade refresh keeps the user\'s instructions files (#2506)', ()
       XDG_CONFIG_HOME: path.join(home, '.config'),
       APPDATA: path.join(home, 'AppData', 'Roaming'),
       LOCALAPPDATA: path.join(home, 'AppData', 'Local'),
-      CODEGRAPH_NO_DAEMON: '1',
-      CODEGRAPH_TELEMETRY: '0',
-      CODEGRAPH_NO_UPDATE_CHECK: '1',
+      PROJECTMAP_NO_DAEMON: '1',
+      PROJECTMAP_TELEMETRY: '0',
+      PROJECTMAP_NO_UPDATE_CHECK: '1',
       DO_NOT_TRACK: '1',
     };
-    for (const key of ['CODEX_HOME', 'COPILOT_HOME', 'HERMES_HOME', 'CLAUDE_CONFIG_DIR', 'CODEGRAPH_NO_INSTALL_REFRESH']) delete env[key];
+    for (const key of ['CODEX_HOME', 'COPILOT_HOME', 'HERMES_HOME', 'CLAUDE_CONFIG_DIR', 'PROJECTMAP_NO_INSTALL_REFRESH']) delete env[key];
 
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
-      hasCommand: (cmd) => cmd === 'codegraph',
+      hasCommand: (cmd) => cmd === 'projectmap',
     });
     // `npm install -g` succeeds without running; the refresh it is followed
     // by runs the real CLI against the private home.
     deps.run = (cmd, args, runEnv) => {
       calls.runs.push({ cmd, args, env: runEnv });
-      if (cmd !== 'codegraph') return 0;
+      if (cmd !== 'projectmap') return 0;
       const r = spawnSync(process.execPath, [BIN, ...args], { cwd: work, env, encoding: 'utf-8', timeout: 60_000 });
       return r.status ?? -1;
     };
 
     expect(await runUpgrade({}, deps)).toBe(0);
     const refresh = calls.runs[calls.runs.length - 1];
-    expect(refresh?.cmd).toBe('codegraph');
+    expect(refresh?.cmd).toBe('projectmap');
     expect(refresh?.args).toEqual(['install', '--refresh']);
     // OpenCode's own block, naming the tool as OpenCode lists it (#1267).
     expect(fs.readFileSync(agentsMd, 'utf-8')).toBe(notes + OPENCODE_INSTRUCTIONS_BLOCK + '\n');
@@ -1093,7 +1093,7 @@ function canCreateFileSymlink(): boolean {
 const FILE_SYMLINKS = canCreateFileSymlink();
 
 describe.skipIf(!FILE_SYMLINKS)(`post-upgrade refresh with a link it can't write through (#2721)${FILE_SYMLINKS ? '' : ' — skipped: creating a file symlink needs Developer Mode or admin rights on Windows'}`, () => {
-  const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+  const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
   let home: string;
 
   beforeEach(() => {
@@ -1108,14 +1108,14 @@ describe.skipIf(!FILE_SYMLINKS)(`post-upgrade refresh with a link it can't write
     // Codex and Gemini configured globally. Codex's AGENTS.md is a link into a
     // dotfiles folder that isn't there; Gemini's block is out of date.
     fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
-    fs.writeFileSync(path.join(home, '.codex', 'config.toml'), '[mcp_servers.codegraph]\ncommand = "codegraph"\nargs = ["serve", "--mcp"]\n');
+    fs.writeFileSync(path.join(home, '.codex', 'config.toml'), '[mcp_servers.projectmap]\ncommand = "projectmap"\nargs = ["serve", "--mcp"]\n');
     const agentsMd = path.join(home, '.codex', 'AGENTS.md');
     const missing = path.join(home, 'dotfiles', 'AGENTS.md');
     fs.symlinkSync(missing, agentsMd, 'file');
     fs.mkdirSync(path.join(home, '.gemini'), { recursive: true });
-    fs.writeFileSync(path.join(home, '.gemini', 'settings.json'), JSON.stringify({ mcpServers: { codegraph: { type: 'stdio', command: 'codegraph', args: ['serve', '--mcp'] } } }, null, 2) + '\n');
+    fs.writeFileSync(path.join(home, '.gemini', 'settings.json'), JSON.stringify({ mcpServers: { projectmap: { type: 'stdio', command: 'projectmap', args: ['serve', '--mcp'] } } }, null, 2) + '\n');
     const geminiMd = path.join(home, '.gemini', 'GEMINI.md');
-    fs.writeFileSync(geminiMd, '<!-- CODEGRAPH_START -->\n## CodeGraph\n\nPrefer `codegraph_search` over grep.\n<!-- CODEGRAPH_END -->\n');
+    fs.writeFileSync(geminiMd, '<!-- PROJECTMAP_START -->\n## ProjectMap\n\nPrefer `projectmap_search` over grep.\n<!-- PROJECTMAP_END -->\n');
 
     const work = path.join(home, 'work');
     fs.mkdirSync(work);
@@ -1126,23 +1126,23 @@ describe.skipIf(!FILE_SYMLINKS)(`post-upgrade refresh with a link it can't write
       XDG_CONFIG_HOME: path.join(home, '.config'),
       APPDATA: path.join(home, 'AppData', 'Roaming'),
       LOCALAPPDATA: path.join(home, 'AppData', 'Local'),
-      CODEGRAPH_NO_DAEMON: '1',
-      CODEGRAPH_TELEMETRY: '0',
-      CODEGRAPH_NO_UPDATE_CHECK: '1',
+      PROJECTMAP_NO_DAEMON: '1',
+      PROJECTMAP_TELEMETRY: '0',
+      PROJECTMAP_NO_UPDATE_CHECK: '1',
       DO_NOT_TRACK: '1',
       NO_COLOR: '1',
     };
-    for (const key of ['CODEX_HOME', 'COPILOT_HOME', 'HERMES_HOME', 'CLAUDE_CONFIG_DIR', 'CODEGRAPH_NO_INSTALL_REFRESH']) delete env[key];
+    for (const key of ['CODEX_HOME', 'COPILOT_HOME', 'HERMES_HOME', 'CLAUDE_CONFIG_DIR', 'PROJECTMAP_NO_INSTALL_REFRESH']) delete env[key];
 
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'global' },
       currentVersion: '0.9.8',
-      hasCommand: (cmd) => cmd === 'codegraph',
+      hasCommand: (cmd) => cmd === 'projectmap',
     });
     let refreshOutput = '';
     deps.run = (cmd, args, runEnv) => {
       calls.runs.push({ cmd, args, env: runEnv });
-      if (cmd !== 'codegraph') return 0;
+      if (cmd !== 'projectmap') return 0;
       const r = spawnSync(process.execPath, [BIN, ...args], { cwd: work, env, encoding: 'utf-8', timeout: 60_000 });
       refreshOutput = `${r.stdout}\n${r.stderr}`;
       return r.status ?? -1;
@@ -1153,12 +1153,12 @@ describe.skipIf(!FILE_SYMLINKS)(`post-upgrade refresh with a link it can't write
     expect(refreshOutput).toMatch(/Codex CLI: could not refresh — .*AGENTS\.md is a symbolic link to .*its folder does not exist/);
     expect(fs.lstatSync(agentsMd).isSymbolicLink()).toBe(true);
     expect(fs.existsSync(path.dirname(missing))).toBe(false);
-    expect(fs.readFileSync(geminiMd, 'utf-8')).toBe(CODEGRAPH_INSTRUCTIONS_BLOCK + '\n');
+    expect(fs.readFileSync(geminiMd, 'utf-8')).toBe(PROJECTMAP_INSTRUCTIONS_BLOCK + '\n');
   }, 90_000);
 });
 
 // ---------------------------------------------------------------------------
-// Post-upgrade version probe — does the PATH-resolved `codegraph` serve the
+// Post-upgrade version probe — does the PATH-resolved `projectmap` serve the
 // version we just installed, in THIS terminal?
 // ---------------------------------------------------------------------------
 
@@ -1168,12 +1168,12 @@ describe('post-upgrade version probe', () => {
   it('match: confirms the same terminal already serves the new version', async () => {
     const { deps, calls } = makeDeps({
       ...npmGlobal,
-      hasCommand: (c) => c === 'codegraph',
+      hasCommand: (c) => c === 'projectmap',
       capture: () => ({ code: 0, stdout: '0.9.9\n' }),
     });
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
-    expect(calls.captures).toEqual([{ cmd: 'codegraph', args: ['--version'] }]);
+    expect(calls.captures).toEqual([{ cmd: 'projectmap', args: ['--version'] }]);
     const out = calls.logs.join('\n');
     expect(out).toMatch(/now reports v0\.9\.9/);
     expect(out).not.toMatch(/Open a new terminal/);
@@ -1182,7 +1182,7 @@ describe('post-upgrade version probe', () => {
   it('mismatch: warns that a shadowing install is still serving the old version', async () => {
     const { deps, calls } = makeDeps({
       ...npmGlobal,
-      hasCommand: (c) => c === 'codegraph',
+      hasCommand: (c) => c === 'projectmap',
       capture: () => ({ code: 0, stdout: '0.9.8\n' }),
     });
     const code = await runUpgrade({}, deps);
@@ -1190,10 +1190,10 @@ describe('post-upgrade version probe', () => {
     const out = calls.logs.join('\n');
     expect(out).toMatch(/still reports an older version/);
     expect(out).toMatch(/shadowing/);
-    expect(out).toMatch(/which -a codegraph/);
+    expect(out).toMatch(/which -a projectmap/);
   });
 
-  it('inconclusive: falls back to the soft new-terminal hint when codegraph is not on PATH', async () => {
+  it('inconclusive: falls back to the soft new-terminal hint when projectmap is not on PATH', async () => {
     const { deps, calls } = makeDeps(npmGlobal); // hasCommand resolves only curl
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
@@ -1204,7 +1204,7 @@ describe('post-upgrade version probe', () => {
   it('inconclusive: a failing or unparsable probe never warns about shadowing', async () => {
     const { deps, calls } = makeDeps({
       ...npmGlobal,
-      hasCommand: (c) => c === 'codegraph',
+      hasCommand: (c) => c === 'projectmap',
       capture: () => ({ code: 0, stdout: 'something went wrong\n' }),
     });
     const code = await runUpgrade({}, deps);
@@ -1217,7 +1217,7 @@ describe('post-upgrade version probe', () => {
   it('parses the last non-empty line, so a runtime warning above the version is harmless', () => {
     const { deps } = makeDeps({
       ...npmGlobal,
-      hasCommand: (c) => c === 'codegraph',
+      hasCommand: (c) => c === 'projectmap',
       capture: () => ({ code: 0, stdout: '(node:1) ExperimentalWarning: blah\nv0.9.9\n\n' }),
     });
     expect(verifyResolvedVersion('v0.9.9', deps)).toBe('match');
@@ -1227,12 +1227,12 @@ describe('post-upgrade version probe', () => {
     const { deps, calls } = makeDeps({
       ...npmGlobal,
       platform: 'win32',
-      hasCommand: (c) => c === 'codegraph' || c === 'npm.cmd',
+      hasCommand: (c) => c === 'projectmap' || c === 'npm.cmd',
       capture: () => ({ code: 0, stdout: '0.9.9\r\n' }),
     });
     const code = await runUpgrade({}, deps);
     expect(code).toBe(0);
-    expect(calls.captures).toEqual([{ cmd: 'cmd.exe', args: ['/d', '/s', '/c', 'codegraph --version'] }]);
+    expect(calls.captures).toEqual([{ cmd: 'cmd.exe', args: ['/d', '/s', '/c', 'projectmap --version'] }]);
     expect(calls.logs.join('\n')).toMatch(/now reports v0\.9\.9/);
   });
 
@@ -1240,7 +1240,7 @@ describe('post-upgrade version probe', () => {
     const { deps, calls } = makeDeps({
       method: { kind: 'npm', scope: 'local' },
       currentVersion: '0.9.8',
-      hasCommand: (c) => c === 'codegraph',
+      hasCommand: (c) => c === 'projectmap',
       capture: () => ({ code: 0, stdout: '0.9.7\n' }),
     });
     const code = await runUpgrade({}, deps);
@@ -1251,7 +1251,7 @@ describe('post-upgrade version probe', () => {
 
   it('does not probe after a failed upgrade', async () => {
     const { deps, calls } = makeDeps(
-      { ...npmGlobal, hasCommand: (c) => c === 'codegraph', capture: () => ({ code: 0, stdout: '0.9.9\n' }) },
+      { ...npmGlobal, hasCommand: (c) => c === 'projectmap', capture: () => ({ code: 0, stdout: '0.9.9\n' }) },
       1
     );
     const code = await runUpgrade({}, deps);
@@ -1276,7 +1276,7 @@ describe('index extraction-version stamp / isIndexStale', () => {
 
   it('stamps the current extraction version on full index and is not stale', async () => {
     fs.writeFileSync(path.join(dir, 'a.ts'), 'export function hello() { return 1; }\n');
-    const cg = await CodeGraph.init(dir, { index: false });
+    const cg = await ProjectMap.init(dir, { index: false });
     // No index yet → not stale (nothing to refresh).
     expect(cg.isIndexStale()).toBe(false);
 
@@ -1290,7 +1290,7 @@ describe('index extraction-version stamp / isIndexStale', () => {
 
   it('flags an index stamped by an older extraction version as stale', async () => {
     fs.writeFileSync(path.join(dir, 'a.ts'), 'export function hello() { return 1; }\n');
-    const cg = await CodeGraph.init(dir, { index: false });
+    const cg = await ProjectMap.init(dir, { index: false });
     await cg.indexAll();
 
     // Simulate an index built by an older engine.

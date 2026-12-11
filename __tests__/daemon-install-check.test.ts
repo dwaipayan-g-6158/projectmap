@@ -20,7 +20,7 @@ describe('installChangedReason', () => {
   let pkg: string;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-install-check-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-install-check-'));
     pkg = path.join(dir, 'package.json');
     fs.writeFileSync(pkg, JSON.stringify({ name: '@colbymchenry/codegraph', version: '1.6.2' }));
   });
@@ -57,7 +57,7 @@ describe('Daemon.checkInstall', () => {
   // A Daemon is safe to construct (nothing binds until start()); stop() is
   // replaced so a positive check can't tear down the test process.
   const makeDaemon = () => {
-    const d = new Daemon('/tmp/codegraph-install-check-unit-test', { idleTimeoutMs: 0 }) as any;
+    const d = new Daemon('/tmp/projectmap-install-check-unit-test', { idleTimeoutMs: 0 }) as any;
     d.stop = vi.fn(async () => {});
     return d;
   };

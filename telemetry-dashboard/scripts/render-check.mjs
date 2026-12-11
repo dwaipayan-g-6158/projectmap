@@ -516,7 +516,7 @@ async function main() {
   // runs, and a day not counted yet draws as an empty one: the page has to say so.
   console.log('\nA run that left work for the next is called out');
   const d1 = (sql) =>
-    execFileSync('npx', ['wrangler', 'd1', 'execute', 'codegraph-telemetry', '--local', '--command', sql], { cwd: root, stdio: 'ignore' });
+    execFileSync('npx', ['wrangler', 'd1', 'execute', 'projectmap-telemetry', '--local', '--command', sql], { cwd: root, stdio: 'ignore' });
   d1(
     `INSERT INTO rollup_state (key, value, updated_at) VALUES
        ('last_run', '{"deferred":3,"short_left":23,"days_left":23,"failed":0,"windows_left":0,"cohorts_complete":true}', '2026-07-11T00:41:00.000Z'),

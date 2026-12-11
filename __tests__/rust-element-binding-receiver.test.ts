@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const TYPES = `
 pub struct Rpc { id: u32 }
@@ -34,7 +34,7 @@ impl Failure {
 `;
 
 let root: string;
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rust-element-')); });
 afterEach(() => { cg?.close(); cg = undefined; fs.rmSync(root, { recursive: true, force: true }); });
 
@@ -43,7 +43,7 @@ async function index(body: string) {
   fs.mkdirSync(path.join(root, 'src'));
   fs.writeFileSync(path.join(root, 'Cargo.toml'), '[package]\nname="elements"\nversion="0.1.0"\nedition="2021"\n');
   fs.writeFileSync(path.join(root, 'src', 'lib.rs'), TYPES + body);
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
   cg.resolveReferences();
 }
 /** The functions and methods that call `Owner::stop`, sorted. */

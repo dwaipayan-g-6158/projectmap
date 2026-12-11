@@ -22,7 +22,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { createGraphApi, startUiServer, type GraphApi, type UiServerHandle } from '../src/ui-server';
 import {
   encodeResolvedRun,
@@ -72,7 +72,7 @@ function callOn(port: number, requestPath: string, opts: CallOptions = {}): Prom
   const isWrite = method === 'POST' || method === 'DELETE';
   const payload = opts.body === undefined ? null : Buffer.from(JSON.stringify(opts.body), 'utf-8');
   const headers: Record<string, string> = { Host: `127.0.0.1:${port}` };
-  if (isWrite && (opts.marker ?? true)) headers['X-CodeGraph-UI'] = '1';
+  if (isWrite && (opts.marker ?? true)) headers['X-ProjectMap-UI'] = '1';
   if (opts.origin) headers['Origin'] = opts.origin;
   if (payload) {
     const type = opts.contentType === undefined ? 'application/json' : opts.contentType;
@@ -174,15 +174,15 @@ function canCreateLink(type: 'file' | 'dir' | 'junction'): boolean {
   }
 }
 
-/** A `.codegraph/ui` link can be a junction or a directory symlink on Windows. */
+/** A `.projectmap/ui` link can be a junction or a directory symlink on Windows. */
 const DIR_LINKS = (process.platform === 'win32' ? ['junction', 'dir'] : ['dir']) as Array<
   'junction' | 'dir'
 >;
 const NO_LINK = ' (skipped: this link needs Developer Mode or admin rights on Windows)';
 
-/** Re-index in place, the way a `codegraph sync` would after an edit. */
+/** Re-index in place, the way a `projectmap sync` would after an edit. */
 async function reindex(): Promise<void> {
-  const cg = CodeGraph.openSync(projectRoot);
+  const cg = ProjectMap.openSync(projectRoot);
   await cg.sync();
   cg.resolveReferences();
   cg.close();
@@ -191,7 +191,7 @@ async function reindex(): Promise<void> {
 const SRC = () => path.join(projectRoot, 'src');
 
 beforeAll(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-trails-'));
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-trails-'));
   projectRoot = path.join(tempDir, 'project');
   fs.mkdirSync(SRC(), { recursive: true });
 
@@ -225,7 +225,7 @@ export function retired(): string {
 `
   );
 
-  const cg = CodeGraph.initSync(projectRoot, {
+  const cg = ProjectMap.initSync(projectRoot, {
     config: { include: ['src/**/*.ts'], exclude: [] },
   });
   await cg.indexAll();
@@ -289,11 +289,11 @@ describe('trail write containment', () => {
     it.skipIf(!canLink)(
       `refuses a missing trail directory below a ${kind} that leaves the project${canLink ? '' : NO_LINK}`,
       () => {
-        const base = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-trail-symlink-'));
+        const base = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-trail-symlink-'));
         const project = path.join(base, 'project');
         const outside = path.join(base, 'outside');
-        const uiLink = path.join(project, '.codegraph', 'ui');
-        fs.mkdirSync(path.join(project, '.codegraph'), { recursive: true });
+        const uiLink = path.join(project, '.projectmap', 'ui');
+        fs.mkdirSync(path.join(project, '.projectmap'), { recursive: true });
         fs.mkdirSync(outside, { recursive: true });
         fs.symlinkSync(outside, uiLink, type);
 
@@ -312,10 +312,10 @@ describe('trail write containment', () => {
     it.skipIf(!canLink)(
       `allows a project root reached through a ${kind} when the real path stays inside it${canLink ? '' : NO_LINK}`,
       () => {
-        const base = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-trail-root-link-'));
+        const base = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-trail-root-link-'));
         const project = path.join(base, 'project');
         const alias = path.join(base, 'project-link');
-        fs.mkdirSync(path.join(project, '.codegraph'), { recursive: true });
+        fs.mkdirSync(path.join(project, '.projectmap'), { recursive: true });
         fs.symlinkSync(project, alias, type);
 
         try {
@@ -338,7 +338,7 @@ describe('trail read containment', () => {
   it.skipIf(!fileLinks)(
     `skips a trail file symlinked outside the project instead of reading it${fileLinks ? '' : NO_LINK}`,
     () => {
-      const base = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-trail-read-link-'));
+      const base = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-trail-read-link-'));
       const project = path.join(base, 'project');
       const outside = path.join(base, 'outside');
       const dir = path.join(project, TRAILS_RELATIVE_DIR);
@@ -363,7 +363,7 @@ describe('trail read containment', () => {
   it.runIf(process.platform !== 'win32')(
     'skips a FIFO in the trails directory without blocking on it',
     () => {
-      const base = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-trail-read-fifo-'));
+      const base = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-trail-read-fifo-'));
       const project = path.join(base, 'project');
       const dir = path.join(project, TRAILS_RELATIVE_DIR);
       fs.mkdirSync(dir, { recursive: true });
@@ -405,7 +405,7 @@ describe('trail read containment', () => {
 
 describe('trail author cache', () => {
   it('keeps git user names separate for projects served by one process', () => {
-    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-trail-authors-'));
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-trail-authors-'));
     const first = path.join(base, 'first');
     const second = path.join(base, 'second');
 
@@ -536,7 +536,7 @@ describe('POST /api/trails', () => {
     expect(trail.hops[1].savedFile).toBe('src/service.ts');
   });
 
-  it('writes one readable JSON file into .codegraph/ui/trails', () => {
+  it('writes one readable JSON file into .projectmap/ui/trails', () => {
     const file = path.join(trailsDir(), 'how-a-request-is-served.json');
     expect(fs.existsSync(file)).toBe(true);
     const raw = JSON.parse(fs.readFileSync(file, 'utf-8'));
@@ -625,7 +625,7 @@ describe('the write boundary', () => {
     });
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('refused');
-    expect(String(res.body.error)).toContain('x-codegraph-ui');
+    expect(String(res.body.error)).toContain('x-projectmap-ui');
   });
 
   it('refuses a POST whose body claims to be a form', async () => {

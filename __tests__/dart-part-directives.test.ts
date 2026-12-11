@@ -13,7 +13,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { buildFile } from '../src/ui-server/api/file';
 
 function writeTree(root: string, files: Record<string, string>): void {
@@ -24,7 +24,7 @@ function writeTree(root: string, files: Record<string, string>): void {
 }
 
 /** `<line> -> <target>` for every `imports` edge out of `file`: a file by its path, anything else by kind, file and name. */
-function importsFrom(cg: CodeGraph, file: string): string[] {
+function importsFrom(cg: ProjectMap, file: string): string[] {
   const ids = cg.getNodesInFile(file).map((n) => n.id);
   return cg.getOutgoingEdgesFrom(ids, ['imports'])
     .map((e) => {
@@ -35,7 +35,7 @@ function importsFrom(cg: CodeGraph, file: string): string[] {
 }
 
 /** The URIs of `file`'s imports left unresolved. */
-function unresolvedImportsOf(cg: CodeGraph, file: string): string[] {
+function unresolvedImportsOf(cg: ProjectMap, file: string): string[] {
   const fileNode = cg.getNodesInFile(file).find((n) => n.kind === 'file')!;
   return cg.getUnresolvedReferencesFrom(fileNode.id)
     .filter((r) => r.referenceKind === 'imports')
@@ -44,15 +44,15 @@ function unresolvedImportsOf(cg: CodeGraph, file: string): string[] {
 }
 
 /** `<name> | <signature>` of each `import` node in `file`. */
-function importNodesIn(cg: CodeGraph, file: string): string[] {
+function importNodesIn(cg: ProjectMap, file: string): string[] {
   return cg.getNodesInFile(file)
     .filter((n) => n.kind === 'import')
     .map((n) => `${n.name} | ${n.signature}`)
     .sort();
 }
 
-/** Every file a change to `file` reaches through its dependents, as `codegraph affected` walks them. */
-function reachedFrom(cg: CodeGraph, file: string): string[] {
+/** Every file a change to `file` reaches through its dependents, as `projectmap affected` walks them. */
+function reachedFrom(cg: ProjectMap, file: string): string[] {
   const seen = new Set([file]);
   const queue = [file];
   while (queue.length > 0) {
@@ -68,7 +68,7 @@ function reachedFrom(cg: CodeGraph, file: string): string[] {
 
 describe('Dart part directives', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-dart-parts-'));
@@ -135,7 +135,7 @@ void main() {}
       'examples/b/lib/main.g.dart': `part of 'main.dart';
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {

@@ -13,14 +13,14 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { DatabaseConnection, getDatabasePath } from '../src/db';
 import { CURRENT_SCHEMA_VERSION, getCurrentVersion, runMigrations } from '../src/db/migrations';
 import { QueryBuilder } from '../src/db/queries';
 import { referenceNameTail } from '../src/db/reference-tail';
 
 let root: string | undefined;
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 let db: DatabaseConnection | undefined;
 
 afterEach(() => {
@@ -68,7 +68,7 @@ describe('sync links a path reference whose file appears later', () => {
       'layout/theme.liquid': "{% render 'price' %}{{ content_for_layout }}\n",
       'templates/404.json': JSON.stringify({ sections: { main: { type: '404' } }, order: ['main'] }),
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     cg.close();
     cg = undefined;
 
@@ -80,7 +80,7 @@ describe('sync links a path reference whose file appears later', () => {
     db.close();
     db = undefined;
 
-    cg = await CodeGraph.open(root);
+    cg = await ProjectMap.open(root);
     write({ 'sections/404.liquid': '<h1>404</h1>\n', 'snippets/price.liquid': '{{ product.price }}\n' });
     expect((await cg.sync()).filesAdded).toBe(2);
     expect(cg.getFileDependencies('templates/404.json')).toEqual(['sections/404.liquid']);

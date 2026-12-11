@@ -12,12 +12,12 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 type Files = Record<string, string>;
 
 let dirs: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 afterEach(() => {
   for (const graph of graphs) graph.close();
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
@@ -33,17 +33,17 @@ const write = (dir: string, files: Files): void => {
 };
 
 /** A project of `files`, indexed from scratch in a folder of its own. */
-const indexed = async (files: Files): Promise<{ dir: string; graph: CodeGraph }> => {
+const indexed = async (files: Files): Promise<{ dir: string; graph: ProjectMap }> => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-named-reexport-'));
   dirs.push(dir);
   write(dir, files);
-  const graph = await CodeGraph.init(dir, { index: true });
+  const graph = await ProjectMap.init(dir, { index: true });
   graphs.push(graph);
   return { dir, graph };
 };
 
 /** What `file`'s `imports` edges to symbols reach, as `name@file`, by the name imported. */
-const reExportLinks = (graph: CodeGraph, file: string): Record<string, string[]> => {
+const reExportLinks = (graph: ProjectMap, file: string): Record<string, string[]> => {
   const fileNode = graph.getNodesInFile(file).find((n) => n.kind === 'file')!;
   const out: Record<string, string[]> = {};
   for (const edge of graph.getOutgoingEdges(fileNode.id)) {

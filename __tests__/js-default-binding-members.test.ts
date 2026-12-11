@@ -11,29 +11,29 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const roots: string[] = [];
-const graphs: CodeGraph[] = [];
+const graphs: ProjectMap[] = [];
 afterEach(() => {
   for (const cg of graphs.splice(0)) cg.close();
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
 });
 
-async function indexProject(files: Record<string, string>): Promise<CodeGraph> {
+async function indexProject(files: Record<string, string>): Promise<ProjectMap> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-default-member-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   graphs.push(cg);
   return cg;
 }
 
 /** What each line of `fn` calls: `<line> <file>:<qualified name>`, sorted. */
-function callsOf(cg: CodeGraph, fn: string): string[] {
+function callsOf(cg: ProjectMap, fn: string): string[] {
   const node = cg.getNodesByName(fn).find((n) => n.kind === 'function');
   expect(node, fn).toBeDefined();
   return cg.getOutgoingEdges(node!.id)

@@ -12,7 +12,7 @@
  *
  * The spies record the SQL every connection on THIS thread runs: a rebuild
  * here shows up as a CREATE INDEX. Everything runs against the built dist, as
- * the MCP engine tests do (the engine lazy-loads the CodeGraph chain).
+ * the MCP engine tests do (the engine lazy-loads the ProjectMap chain).
  */
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { spawn } from 'child_process';
@@ -21,7 +21,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 const DIST = path.resolve(__dirname, '../dist');
-const CodeGraph = (require(path.join(DIST, 'index.js')) as typeof import('../src/index')).default;
+const ProjectMap = (require(path.join(DIST, 'index.js')) as typeof import('../src/index')).default;
 const { DatabaseConnection, getDatabasePath } = require(path.join(DIST, 'db', 'index.js')) as typeof import('../src/db');
 const { createDatabase } = require(path.join(DIST, 'db', 'sqlite-adapter.js')) as typeof import('../src/db/sqlite-adapter');
 const { MCPEngine } = require(path.join(DIST, 'mcp', 'engine.js')) as typeof import('../src/mcp/engine');
@@ -65,7 +65,7 @@ afterEach(async () => {
 function interruptedProject(rows: { nodes: number; refs: number; edges: number }): { root: string; dbPath: string } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-recover-'));
   dirs.push(root);
-  CodeGraph.initSync(root).close();
+  ProjectMap.initSync(root).close();
   const dbPath = getDatabasePath(root);
   const conn = DatabaseConnection.open(dbPath);
   const db = conn.getDb();
@@ -139,7 +139,7 @@ describe('recovering an interrupted bulk load off the event loop (#1887)', () =>
   it('defers nothing on a healthy index', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-recover-'));
     dirs.push(root);
-    CodeGraph.initSync(root).close();
+    ProjectMap.initSync(root).close();
     const conn = DatabaseConnection.open(getDatabasePath(root), { deferIndexRecovery: true });
     try {
       expect(conn.hasDeferredIndexRecovery()).toBe(false);
@@ -148,10 +148,10 @@ describe('recovering an interrupted bulk load off the event loop (#1887)', () =>
     }
   });
 
-  it('opens with CodeGraph.open() only once the indexes are back, rebuilt off this thread', async () => {
+  it('opens with ProjectMap.open() only once the indexes are back, rebuilt off this thread', async () => {
     const { root, dbPath } = interruptedProject(SMALL);
     const seen = spyOnIndexDdl();
-    const cg = await CodeGraph.open(root);
+    const cg = await ProjectMap.open(root);
     try {
       expect(presentWindowIndexes(dbPath)).toEqual(WINDOW_INDEXES);
       expect(cg.hasPendingIndexRecovery()).toBe(false);
@@ -163,7 +163,7 @@ describe('recovering an interrupted bulk load off the event loop (#1887)', () =>
 
   it('still rebuilds in line for a synchronous open that asks for no deferral', () => {
     const { root, dbPath } = interruptedProject(SMALL);
-    const cg = CodeGraph.openSync(root);
+    const cg = ProjectMap.openSync(root);
     cg.close();
     expect(presentWindowIndexes(dbPath)).toEqual(WINDOW_INDEXES);
   }, 30_000);
@@ -173,7 +173,7 @@ describe('recovering an interrupted bulk load off the event loop (#1887)', () =>
     const engine = new MCPEngine({ watch: false });
     engines.push(engine);
     const seen = spyOnIndexDdl();
-    const result = await engine.getToolHandler().execute('codegraph_search', { query: 'fn_1', projectPath: root });
+    const result = await engine.getToolHandler().execute('projectmap_search', { query: 'fn_1', projectPath: root });
     expect(result.isError).toBeFalsy();
     expect(presentWindowIndexes(dbPath)).toEqual(WINDOW_INDEXES);
     expect(seen).toEqual([]);
@@ -187,17 +187,17 @@ describe('recovering an interrupted bulk load off the event loop (#1887)', () =>
     // The catch-up sync writes through the main connection; started during the
     // rebuild it would wait out the rebuild's write lock with this thread blocked.
     const events: string[] = [];
-    const recover = CodeGraph.prototype.recoverIndexes;
-    vi.spyOn(CodeGraph.prototype, 'recoverIndexes').mockImplementation(function (this: InstanceType<typeof CodeGraph>) {
+    const recover = ProjectMap.prototype.recoverIndexes;
+    vi.spyOn(ProjectMap.prototype, 'recoverIndexes').mockImplementation(function (this: InstanceType<typeof ProjectMap>) {
       const pending = this.hasPendingIndexRecovery();
       return recover.call(this).then(() => { if (pending) events.push('rebuilt'); });
     });
-    const sync = CodeGraph.prototype.sync;
-    vi.spyOn(CodeGraph.prototype, 'sync').mockImplementation(function (this: InstanceType<typeof CodeGraph>, ...args) {
+    const sync = ProjectMap.prototype.sync;
+    vi.spyOn(ProjectMap.prototype, 'sync').mockImplementation(function (this: InstanceType<typeof ProjectMap>, ...args) {
       events.push('sync');
       return sync.apply(this, args);
     });
-    const result = await engine.getToolHandler().execute('codegraph_search', { query: 'fn_1', projectPath: root });
+    const result = await engine.getToolHandler().execute('projectmap_search', { query: 'fn_1', projectPath: root });
     expect(result.isError).toBeFalsy();
     expect(presentWindowIndexes(dbPath)).toEqual(WINDOW_INDEXES);
     expect(seen).toEqual([]);
@@ -211,8 +211,8 @@ describe('recovering an interrupted bulk load off the event loop (#1887)', () =>
     engines.push(engine);
     const seen = spyOnIndexDdl();
     engine.retryInitializeSync(root);
-    expect(engine.hasDefaultCodeGraph()).toBe(true);
-    const result = await engine.getToolHandler().execute('codegraph_search', { query: 'fn_1' });
+    expect(engine.hasDefaultProjectMap()).toBe(true);
+    const result = await engine.getToolHandler().execute('projectmap_search', { query: 'fn_1' });
     expect(result.isError).toBeFalsy();
     expect(presentWindowIndexes(dbPath)).toEqual(WINDOW_INDEXES);
     expect(seen).toEqual([]);
@@ -224,7 +224,7 @@ describe('recovering an interrupted bulk load off the event loop (#1887)', () =>
     engines.push(engine);
     const seen = spyOnIndexDdl();
     await engine.ensureInitialized(root);
-    expect(engine.hasDefaultCodeGraph()).toBe(true);
+    expect(engine.hasDefaultProjectMap()).toBe(true);
     expect(presentWindowIndexes(dbPath)).toEqual(WINDOW_INDEXES);
     expect(seen).toEqual([]);
   }, 30_000);
@@ -235,21 +235,21 @@ describe('recovering an interrupted bulk load off the event loop (#1887)', () =>
    * of about a second on this index and gets the process killed; off the
    * thread, the heartbeat never stops.
    */
-  it('keeps a watched process alive while CodeGraph.open() rebuilds a large index', async () => {
+  it('keeps a watched process alive while ProjectMap.open() rebuilds a large index', async () => {
     const { root, dbPath } = interruptedProject({ nodes: 10000, refs: 300000, edges: 150000 });
     const watchdog = path.join(DIST, 'mcp', 'liveness-watchdog.js');
     const child = spawn(process.execPath, ['-e', `
       (async () => {
-        const { default: CodeGraph, initGrammars } = require(${JSON.stringify(path.join(DIST, 'index.js'))});
+        const { default: ProjectMap, initGrammars } = require(${JSON.stringify(path.join(DIST, 'index.js'))});
         await initGrammars(); // grammar loading is not what this measures
         require(${JSON.stringify(path.join(DIST, 'engine.js'))}); // nor is loading the engine, under load past this timeout
         require(${JSON.stringify(watchdog)}).installMainThreadWatchdog();
-        const cg = await CodeGraph.open(${JSON.stringify(root)});
+        const cg = await ProjectMap.open(${JSON.stringify(root)});
         cg.close();
         process.exit(0);
       })().catch((err) => { console.error(err); process.exit(23); });
     `], {
-      env: { ...process.env, CODEGRAPH_NO_WATCHDOG: '0', CODEGRAPH_WATCHDOG_TIMEOUT_MS: '500' },
+      env: { ...process.env, PROJECTMAP_NO_WATCHDOG: '0', PROJECTMAP_WATCHDOG_TIMEOUT_MS: '500' },
       stdio: ['ignore', 'ignore', 'pipe'],
     });
     let stderr = '';

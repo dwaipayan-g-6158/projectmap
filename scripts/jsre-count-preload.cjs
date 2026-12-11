@@ -2,11 +2,11 @@
  * Counts how often each regular expression runs, by source and flags, for
  * choosing the patterns `scripts/jsre-speed.mjs` measures
  * (docs/design/kernel-js-semantics.md). Loaded with `--require` into a
- * `codegraph index` run (one parse worker, no resolver pool, so every
+ * `projectmap index` run (one parse worker, no resolver pool, so every
  * resolution pass runs in this thread):
  *
- *   JSRE_COUNT_OUT=counts.json CODEGRAPH_PARSE_WORKERS=1 CODEGRAPH_RESOLVE_WORKERS=0 \
- *     node --require ./scripts/jsre-count-preload.cjs dist/bin/codegraph.js index <project>
+ *   JSRE_COUNT_OUT=counts.json PROJECTMAP_PARSE_WORKERS=1 PROJECTMAP_RESOLVE_WORKERS=0 \
+ *     node --require ./scripts/jsre-count-preload.cjs dist/bin/projectmap.js index <project>
  *
  * Every RegExp operation goes through `RegExp.prototype.exec` once it is
  * replaced (`test`, `match`, `matchAll`, `replace`, `split` and `search`

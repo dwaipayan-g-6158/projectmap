@@ -1,6 +1,6 @@
 /**
  * The CLI's read commands and the prompt hook while another process writes
- * the index (#2913). #2930 fixed `codegraph status`; these are the rest.
+ * the index (#2913). #2930 fixed `projectmap status`; these are the rest.
  *
  * Opened read-write, a command ran the writer's open-time repairs: during a
  * bulk load they recreated the secondary edge indexes the writer had dropped,
@@ -16,11 +16,11 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { DatabaseConnection } from '../src/db';
 import { QueryBuilder } from '../src/db/queries';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 function runCli(cwd: string, args: string[], stdin?: string): { status: number | null; stdout: string; stderr: string } {
   const result = spawnSync(process.execPath, [BIN, ...args], {
@@ -30,9 +30,9 @@ function runCli(cwd: string, args: string[], stdin?: string): { status: number |
     timeout: 60_000,
     env: {
       ...process.env,
-      CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1',
-      CODEGRAPH_NO_RELAUNCH: '1', CODEGRAPH_WASM_RELAUNCHED: '1',
-      CODEGRAPH_NO_PROMPT_HOOK: '0', CODEGRAPH_PROMPT_HOOK: '1',
+      PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1',
+      PROJECTMAP_NO_RELAUNCH: '1', PROJECTMAP_WASM_RELAUNCHED: '1',
+      PROJECTMAP_NO_PROMPT_HOOK: '0', PROJECTMAP_PROMPT_HOOK: '1',
       NO_COLOR: '1',
     },
   });
@@ -59,8 +59,8 @@ const READ_COMMANDS: ReadCommand[] = [
   { name: 'explore', args: ['explore', 'getUserProfile', 'loadOrderState'], answer: /src\/order\.ts/ },
   { name: 'affected', args: ['affected', 'src/order.ts'], answer: /src\/user\.test\.ts/ },
   { name: 'cycles', args: ['cycles'], answer: /No circular imports found/ },
-  { name: 'prompt-hook', args: ['prompt-hook'], prompt: 'how does getUserProfile reach loadOrderState?', answer: /<codegraph_context[\s\S]*loadOrderState/ },
-  { name: 'prompt-hook, segment tier', args: ['prompt-hook'], prompt: 'the order state machine keeps resetting', answer: /<codegraph_context[\s\S]*OrderStateMachine/ },
+  { name: 'prompt-hook', args: ['prompt-hook'], prompt: 'how does getUserProfile reach loadOrderState?', answer: /<projectmap_context[\s\S]*loadOrderState/ },
+  { name: 'prompt-hook, segment tier', args: ['prompt-hook'], prompt: 'the order state machine keeps resetting', answer: /<projectmap_context[\s\S]*OrderStateMachine/ },
 ];
 
 function run(dir: string, command: ReadCommand): { status: number | null; stdout: string; stderr: string } {
@@ -93,7 +93,7 @@ function writeProject(dir: string): void {
   ].join('\n'));
 }
 
-const dbOf = (dir: string): string => path.join(dir, '.codegraph', 'codegraph.db');
+const dbOf = (dir: string): string => path.join(dir, '.projectmap', 'projectmap.db');
 
 /** The secondary indexes on `edges`, the ones a bulk load drops. */
 function edgeIndexes(conn: DatabaseConnection): string[] {
@@ -149,9 +149,9 @@ describe('read commands while another process writes the index (#2913)', () => {
   let dir: string;
 
   beforeAll(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-read-rebuild-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-read-rebuild-'));
     writeProject(dir);
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     await cg.indexAll();
     cg.close();
   }, 60_000);
@@ -160,10 +160,10 @@ describe('read commands while another process writes the index (#2913)', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  /** The locks the writer holds: a rebuild's (`codegraph index`), or a sync's index lock. */
+  /** The locks the writer holds: a rebuild's (`projectmap index`), or a sync's index lock. */
   function holdLocks(kind: 'rebuild' | 'sync'): () => void {
-    const dataDir = path.join(dir, '.codegraph');
-    const files = kind === 'rebuild' ? ['rebuild.pid', 'writer.pid'] : ['codegraph.lock'];
+    const dataDir = path.join(dir, '.projectmap');
+    const files = kind === 'rebuild' ? ['rebuild.pid', 'writer.pid'] : ['projectmap.lock'];
     const content = kind === 'rebuild'
       ? JSON.stringify({ pid: process.pid, mode: 'rebuild', startedAt: Date.now(), ready: false })
       : String(process.pid);
@@ -229,14 +229,14 @@ describe('read commands while another process writes the index (#2913)', () => {
       expect(result?.status, result?.stderr).toBe(0);
       expect(result?.stdout).toMatch(command.answer);
       // Mid-rebuild, the answer comes from a graph still being built.
-      if (locks === 'rebuild') expect(result?.stderr).toContain('An index rebuild ("codegraph index") is running in another process');
+      if (locks === 'rebuild') expect(result?.stderr).toContain('An index rebuild ("projectmap index") is running in another process');
       // The command repaired nothing: the bulk load's indexes are still down.
       expect(afterInsert).toEqual(dropped);
     },
     60_000,
   );
 
-  it('the prompt hook leaves an index alone while `codegraph index` rebuilds it', async () => {
+  it('the prompt hook leaves an index alone while `projectmap index` rebuilds it', async () => {
     let result: ReturnType<typeof run> | undefined;
     const hook = READ_COMMANDS.find((c) => c.name === 'prompt-hook')!;
     await insideWritersEdgeTransaction('rebuild', 2000, () => {
@@ -255,9 +255,9 @@ describe('read commands on an index an older release built (#2913)', () => {
   const copies: string[] = [];
 
   beforeAll(async () => {
-    base = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-read-legacy-'));
+    base = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-read-legacy-'));
     writeProject(base);
-    const cg = CodeGraph.initSync(base);
+    const cg = ProjectMap.initSync(base);
     await cg.indexAll();
     cg.close();
   }, 60_000);
@@ -267,7 +267,7 @@ describe('read commands on an index an older release built (#2913)', () => {
   });
 
   function legacyCopy(version: 4 | 7, prepare?: (db: DatabaseConnection) => void): string {
-    const copy = fs.mkdtempSync(path.join(os.tmpdir(), `codegraph-read-v${version}-`));
+    const copy = fs.mkdtempSync(path.join(os.tmpdir(), `projectmap-read-v${version}-`));
     copies.push(copy);
     fs.cpSync(base, copy, { recursive: true });
     if (prepare) {
@@ -338,9 +338,9 @@ describe('the prompt hook fills an empty segment vocabulary under the index lock
   const segmentTier = READ_COMMANDS.find((c) => c.name === 'prompt-hook, segment tier')!;
 
   beforeAll(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-read-vocab-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-read-vocab-'));
     writeProject(dir);
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     await cg.indexAll();
     cg.close();
     const conn = DatabaseConnection.open(dbOf(dir));
@@ -365,7 +365,7 @@ describe('the prompt hook fills an empty segment vocabulary under the index lock
   }
 
   it('writes nothing while an index or sync holds the lock', () => {
-    const lock = path.join(dir, '.codegraph', 'codegraph.lock');
+    const lock = path.join(dir, '.projectmap', 'projectmap.lock');
     fs.writeFileSync(lock, String(process.pid));
     try {
       const result = run(dir, segmentTier);
@@ -382,6 +382,6 @@ describe('the prompt hook fills an empty segment vocabulary under the index lock
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toMatch(segmentTier.answer);
     expect(vocabRows()).toBeGreaterThan(0);
-    expect(fs.existsSync(path.join(dir, '.codegraph', 'codegraph.lock'))).toBe(false);
+    expect(fs.existsSync(path.join(dir, '.projectmap', 'projectmap.lock'))).toBe(false);
   }, 60_000);
 });

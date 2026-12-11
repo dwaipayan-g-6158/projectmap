@@ -19,7 +19,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 const FILES: Record<string, string> = {
   'Base.pas': `unit Base;
@@ -254,12 +254,12 @@ end.
 
 describe('a Pascal inherited call links the ancestor method it runs', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-pascal-inherited-'));
     for (const [rel, content] of Object.entries(FILES)) fs.writeFileSync(path.join(root, rel), content);
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {

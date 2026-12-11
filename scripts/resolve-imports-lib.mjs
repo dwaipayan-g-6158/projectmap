@@ -1,5 +1,5 @@
 // extractImportMappings and extractReExports (src/resolution/import-resolver.ts) held to their
-// port in the native kernel (codegraph-kernel/src/resolve/import_mappings.rs), list for list
+// port in the native kernel (projectmap-kernel/src/resolve/import_mappings.rs), list for list
 // (docs/design/kernel-resolution.md, "Import mappings and re-exports").
 //
 // Shared by scripts/resolve-imports-proof.mjs (real projects, every short text, the import

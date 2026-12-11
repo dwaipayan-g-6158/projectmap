@@ -1,5 +1,5 @@
 /**
- * CodeGraph Type Definitions
+ * ProjectMap Type Definitions
  *
  * Core types for the semantic knowledge graph system.
  */
@@ -49,7 +49,7 @@ export type NodeKind = (typeof NODE_KINDS)[number];
 
 /**
  * The docstring both engines give a Java record's implicit component accessor
- * (languages/java.ts, codegraph-kernel/src/java.rs). The resolver reaches one
+ * (languages/java.ts, projectmap-kernel/src/java.rs). The resolver reaches one
  * only through what types its receiver, never by a name-only guess.
  */
 export const IMPLICIT_RECORD_ACCESSOR_DOC = 'Implicit record component accessor';
@@ -569,7 +569,7 @@ export interface SearchResult {
 /**
  * A symbol whose name-segments match prose words from a prompt — the
  * graph-derived signal behind the front-load hook's medium tier
- * (CodeGraph.getSegmentMatches). Always verified to exist in `nodes` at the
+ * (ProjectMap.getSegmentMatches). Always verified to exist in `nodes` at the
  * time it is returned.
  */
 export interface SegmentMatch {
@@ -788,7 +788,7 @@ export interface FindRelevantContextOptions {
 
   /**
    * Extra symbol names to merge in as exact-name search candidates, at a
-   * dampened score. Fed by the segment-vocabulary supplement (CodeGraph.
+   * dampened score. Fed by the segment-vocabulary supplement (ProjectMap.
    * findRelevantContext): word-level query terms can't reach camelCase names
    * through FTS — `pinFeedIfNearBottom` is one FTS token — so names whose
    * SEGMENTS the query's words name are seeded here instead.

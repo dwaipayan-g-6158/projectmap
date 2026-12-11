@@ -2,7 +2,7 @@
  * VB.NET: a value read or written through a type or module name —
  * `AppSession.SessionId`, `AppSession.CurrentUser = "demo"`, `Logger.Level`,
  * `Mode.Fast` — is a use of the member and of the type (#2305). Before, only
- * calls linked, so `codegraph callers` on a Shared field or property, and on
+ * calls linked, so `projectmap callers` on a Shared field or property, and on
  * the class itself, came back empty.
  *
  * The name is looked up as VB.NET does, without regard to case: a local, a
@@ -20,10 +20,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 const files: Record<string, string> = {
   // The issue's three files.
@@ -151,7 +151,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 });
 
 afterAll(() => {

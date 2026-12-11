@@ -1,5 +1,5 @@
 /**
- * Long `codegraph_explore` queries on a large index (#2620).
+ * Long `projectmap_explore` queries on a large index (#2620).
  *
  * The prompt hook hands explore the whole prompt, so a pasted log, document
  * or source file reaches it as a query of hundreds of words, and every word
@@ -18,16 +18,16 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src';
+import ProjectMap from '../src';
 import { QueryBuilder } from '../src/db/queries';
 import { MAX_QUERY_SYMBOLS, MAX_QUERY_TERMS } from '../src/context';
 import { scorePathRelevance, extractSearchTerms, normalizeNameToken, isTestFile } from '../src/search/query-utils';
 import type { SqliteDatabase } from '../src/db/sqlite-adapter';
 
-function queriesOf(cg: CodeGraph): QueryBuilder {
+function queriesOf(cg: ProjectMap): QueryBuilder {
   return (cg as unknown as { queries: QueryBuilder }).queries;
 }
-function rawDb(cg: CodeGraph): SqliteDatabase {
+function rawDb(cg: ProjectMap): SqliteDatabase {
   return (cg as unknown as { db: { getDb(): SqliteDatabase } }).db.getDb();
 }
 
@@ -93,22 +93,22 @@ const PATTERNS = [
 
 describe('name-substring lookups give the rows a LIKE scan gives (#2620)', () => {
   let dir: string;
-  const open: CodeGraph[] = [];
+  const open: ProjectMap[] = [];
   afterEach(() => {
     for (const cg of open.splice(0)) cg.close();
     vi.restoreAllMocks();
     if (dir) fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  async function setup(): Promise<CodeGraph> {
+  async function setup(): Promise<ProjectMap> {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-substr-'));
     writeTieProject(dir);
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     open.push(cg);
     return cg;
   }
 
-  function expectSameRows(cg: CodeGraph, plan: 'rowid' | 'index'): void {
+  function expectSameRows(cg: ProjectMap, plan: 'rowid' | 'index'): void {
     const q = queriesOf(cg);
     const db = rawDb(cg);
     let compared = 0;
@@ -180,14 +180,14 @@ describe('name-substring lookups give the rows a LIKE scan gives (#2620)', () =>
 
 describe('per-word reads happen once per database state (#2620)', () => {
   let dir: string;
-  const open: CodeGraph[] = [];
+  const open: ProjectMap[] = [];
   afterEach(() => {
     for (const cg of open.splice(0)) cg.close();
     vi.restoreAllMocks();
     if (dir) fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  async function setup(): Promise<CodeGraph> {
+  async function setup(): Promise<ProjectMap> {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-perword-'));
     fs.mkdirSync(path.join(dir, 'src', 'zorbtown'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'src', 'zorbtown', 'orders.ts'), [
@@ -197,7 +197,7 @@ describe('per-word reads happen once per database state (#2620)', () => {
       '}',
       'export function linkSessions(ids: string[]): string[] { return ids; }',
     ].join('\n') + '\n');
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     open.push(cg);
     return cg;
   }
@@ -218,7 +218,7 @@ describe('per-word reads happen once per database state (#2620)', () => {
     await cg.sync();
     expect(cg.searchNodes('ordermachne').map((r) => r.node.name)).toContain('OrderMachine');
 
-    const reader = await CodeGraph.open(dir);
+    const reader = await ProjectMap.open(dir);
     open.push(reader);
     expect(reader.searchNodes('invoicemachne').map((r) => r.node.name)).not.toContain('InvoiceMachine');
     fs.writeFileSync(path.join(dir, 'src', 'zorbtown', 'invoice.ts'), 'export class InvoiceMachine {}\n');
@@ -259,14 +259,14 @@ describe('per-word reads happen once per database state (#2620)', () => {
 
 describe('a long query searches a bounded number of words (#2620)', () => {
   let dir: string;
-  const open: CodeGraph[] = [];
+  const open: ProjectMap[] = [];
   afterEach(() => {
     for (const cg of open.splice(0)) cg.close();
     vi.restoreAllMocks();
     if (dir) fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  async function setup(): Promise<CodeGraph> {
+  async function setup(): Promise<ProjectMap> {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-longquery-'));
     fs.writeFileSync(path.join(dir, 'orders.ts'), [
       'export class OrderStateMachine {',
@@ -276,7 +276,7 @@ describe('a long query searches a bounded number of words (#2620)', () => {
       'export function reconcileLedger(): void {}',
       'export function zebrafinchquota(): void {}',
     ].join('\n') + '\n');
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     open.push(cg);
     return cg;
   }

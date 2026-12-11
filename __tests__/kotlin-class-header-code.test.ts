@@ -18,7 +18,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { tryKernelExtract, resetKernelForTests } from '../src/extraction/kernel';
@@ -27,10 +27,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -129,7 +129,7 @@ function checkHeaders(result: ExtractionResult): void {
   expect(refsFrom(result, 'Bodiless')).toEqual(['calls initB 42:28', 'calls readCfg2 42:48', 'extends OpenBase 42:39']);
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 describe('Kotlin class headers: extraction', () => {
   let savedEnv: Record<string, string | undefined>;
@@ -153,13 +153,13 @@ describe('Kotlin class headers: extraction', () => {
   });
 
   it('the wasm extractor walks a bodied class header as the class', () => {
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     checkHeaders(extractFromSource('src/demo/Header.kt', SOURCE, 'kotlin'));
   });
 
   it.skipIf(!kernelBuilt)('the native kernel walks a bodied class header as the class', () => {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const result = tryKernelExtract('src/demo/Header.kt', SOURCE, 'kotlin');
     expect(result, 'kernel extraction deferred or failed').not.toBeNull();
     checkHeaders(result!);
@@ -168,7 +168,7 @@ describe('Kotlin class headers: extraction', () => {
 
 describe('Kotlin class headers: the calls link', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-kotlin-header-'));
@@ -227,7 +227,7 @@ object Registry : Loader(loadDefaults()) {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {

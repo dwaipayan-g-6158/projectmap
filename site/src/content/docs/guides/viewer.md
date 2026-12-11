@@ -1,27 +1,27 @@
 ---
 title: Reading Your Graph in the Browser
-description: codegraph ui opens a local viewer for an indexed project — callers, source, and callees on one screen.
+description: projectmap ui opens a local viewer for an indexed project — callers, source, and callees on one screen.
 ---
 
 :::note[Not released yet]
-The viewer isn't in a CodeGraph release yet: `codegraph ui` arrives in an upcoming release. This page describes it ahead of that.
+The viewer isn't in a ProjectMap release yet: `projectmap ui` arrives in an upcoming release. This page describes it ahead of that.
 :::
 
-`codegraph ui` opens a viewer for a project you have already indexed. It is the same graph your agent reads, on screen.
+`projectmap ui` opens a viewer for a project you have already indexed. It is the same graph your agent reads, on screen.
 
 ```bash
-codegraph init          # once per project, if you haven't already
-codegraph ui            # opens http://127.0.0.1:4747 in your browser
+projectmap init          # once per project, if you haven't already
+projectmap ui            # opens http://127.0.0.1:4747 in your browser
 ```
 
-![The CodeGraph viewer: callers on the left, the symbol's source in the middle with a marker on every calling line, and the symbols it calls on the right, each level with its call site](https://raw.githubusercontent.com/colbymchenry/codegraph/main/assets/codegraph-ui-symbol-view.png?v=1)
+![The ProjectMap viewer: callers on the left, the symbol's source in the middle with a marker on every calling line, and the symbols it calls on the right, each level with its call site](https://raw.githubusercontent.com/colbymchenry/codegraph/main/assets/codegraph-ui-symbol-view.png?v=1)
 
 ## The symbol screen
 
 Pick a symbol and you get three columns that all describe the same thing:
 
 - **Called by**, on the left, grouped by file, each caller carrying the exact line it calls from. Click a line number to open that caller scrolled to the call. Test callers fold into a single line so real callers stay in view.
-- **The source**, in the middle, verbatim from disk and syntax-highlighted, with a marker in the gutter on every line that calls something and a link on every call CodeGraph resolved. A long body shows its opening plus a window around every call site, with the skipped runs counted rather than hidden.
+- **The source**, in the middle, verbatim from disk and syntax-highlighted, with a marker in the gutter on every line that calls something and a link on every call ProjectMap resolved. A long body shows its opening plus a window around every call site, with the skipped runs counted rather than hidden.
 - **Calls**, on the right, one row per symbol this one calls, drawn level with the line that calls it and joined to that line by a hairline. Hover either end and the line, the gutter marker and the connector all light up. A symbol called from several lines says so; `creates` marks a constructor.
 
 A class, interface, struct or enum shows its members in source order instead of a body, each with how many things call it and how many things it calls.
@@ -32,7 +32,7 @@ Under the source, a **blast radius** strip counts what a change here would reach
 
 The viewer never presents a guess as a fact:
 
-- Edges CodeGraph resolved by name alone, below its confidence threshold, fold into an "uncertain" line rather than sitting among the resolved ones. Nothing is silently dropped — the count is always there.
+- Edges ProjectMap resolved by name alone, below its confidence threshold, fold into an "uncertain" line rather than sitting among the resolved ones. Nothing is silently dropped — the count is always there.
 - A symbol that no test reaches within three caller hops wears a badge saying exactly that.
 - Calls into symbols that aren't in the index are counted and marked, not omitted.
 - A file that changed on disk since it was indexed wears a banner and switches to the file's **current** source, with everything the graph anchors to a line number — the gutter markers, the call arcs, the right-hand list — switched off. The bytes on disk are right by construction; the line numbers the index recorded are the part that stopped being true.
@@ -42,7 +42,7 @@ The viewer never presents a guess as a fact:
 The viewer follows the project while it is open, and it does it by watching, never by asking on a timer.
 
 - **Save a file and the banner appears** — about a third of a second later, before any sync has run. That is the honest state: the file on disk and the index have parted company, and the screen says so rather than showing you a body sliced at the wrong lines.
-- **When something re-indexes** — your agent's background sync, `codegraph sync`, a git hook — whatever is on screen refetches itself and a small "Index updated · reloaded" note appears at the bottom. The symbol, the file, the map and the flow are all answers about the graph as a whole, so all of them re-read it.
+- **When something re-indexes** — your agent's background sync, `projectmap sync`, a git hook — whatever is on screen refetches itself and a small "Index updated · reloaded" note appears at the bottom. The symbol, the file, the map and the flow are all answers about the graph as a whole, so all of them re-read it.
 - **A symbol that moved is followed, not lost.** Adding two lines above a function changes its identity in the graph; the viewer finds it again in its file and carries your trail across, rather than telling you the thing you were reading no longer exists.
 
 If the viewer ever loses touch with the server, it retries a handful of times with a growing delay and then stops and says **"Not live"** in the top bar — it never falls back to polling. Focus the tab to reconnect.
@@ -69,15 +69,15 @@ A trail you want to come back to is worth a name. Press **Save trail** on the tr
 
 A gap is never stitched over. The trail is a *path*, so a row opens the longest run of consecutive steps that still resolve — joining step 2 to step 4 would draw a call that does not exist.
 
-**Where they live.** One JSON file per trail under `.codegraph/ui/trails/`, which git already ignores, so trails are yours by default. **Export** on any row hands you the same file if you would rather commit one for the team; drop it back into that directory in another checkout and it re-resolves against *that* index.
+**Where they live.** One JSON file per trail under `.projectmap/ui/trails/`, which git already ignores, so trails are yours by default. **Export** on any row hands you the same file if you would rather commit one for the team; drop it back into that directory in another checkout and it re-resolves against *that* index.
 
-This is the only thing the viewer writes. Start it with `codegraph ui --read-only` and it will not write even this — saved trails can still be opened, just not saved or deleted.
+This is the only thing the viewer writes. Start it with `projectmap ui --read-only` and it will not write even this — saved trails can still be opened, just not saved or deleted.
 
 ## Entry points
 
 The first screen worth opening on a codebase you have never seen. Four lists, all read out of the graph rather than guessed from filenames:
 
-- **Routes** — every URL with the symbol that serves it and the `file:line` you will find it at, grouped by the file the route is *registered* in (your router, not your handlers) and headed with the framework CodeGraph detected. A project with fewer than three routes is not a routed app, so this section is simply absent rather than empty.
+- **Routes** — every URL with the symbol that serves it and the `file:line` you will find it at, grouped by the file the route is *registered* in (your router, not your handlers) and headed with the framework ProjectMap detected. A project with fewer than three routes is not a routed app, so this section is simply absent rather than empty.
 - **Top-level files with calls** — the files that *do* something when they load: a CLI, a worker entry, a build script. That is a fact about the graph (a statement outside every definition is recorded as a call from the file itself), not a guess about a filename, which is why a library module correctly shows nothing.
 - **Tests** — the other direction: what already exercises this code, widest reach first.
 - **Most depended on** — not where the project starts, but where a change radiates furthest.
@@ -111,9 +111,9 @@ A path that does not reach what you asked about ends in a dashed block headed **
 - **The key, when the source writes one down.** `handlers['save']` gives `save`, and the block shortlists the symbols that could be on the other side of it — `onSave`, `handleSave`, `SaveHandler` — marking any you already named. When the key is a runtime value it says so instead of shortlisting anything.
 - **What was not followed.** Name-only matches under 0.6 confidence are listed with their confidence, and the other calls the symbol makes are counted. A refused guess left invisible would read as "there is nothing here", which is the one thing it does not mean.
 
-Nothing on the block is invented: no edge is guessed, and none is written to your graph. A flow that reaches what it was asked for never shows one. It is the same finding `codegraph_explore` announces to an agent when a flow breaks, drawn from the same detector, so the screen and the agent's answer cannot disagree.
+Nothing on the block is invented: no edge is guessed, and none is written to your graph. A flow that reaches what it was asked for never shows one. It is the same finding `projectmap_explore` announces to an agent when a flow breaks, drawn from the same detector, so the screen and the agent's answer cannot disagree.
 
-The **"Read as flow"** button on the trail turns a walk you did by hand into the same strip. It is the same path finder `codegraph_explore` leads its answers with, so the picture and what your agent tells you cannot disagree.
+The **"Read as flow"** button on the trail turns a walk you did by hand into the same strip. It is the same path finder `projectmap_explore` leads its answers with, so the picture and what your agent tells you cannot disagree.
 
 ## The map
 
@@ -123,7 +123,7 @@ The **Map** tab (`m`) draws the project at module granularity — one box per di
 - **Click a module** to isolate its links and see its dependencies and dependents with counts, plus its files — click one to open the file view.
 - **Cycles are listed, not straightened away**: mutual dependencies between two modules, loops of three or more, and circular imports between individual files.
 
-It is honest about what it leaves out. Links carrying only a handful of references stay hidden until you select a module they touch, and references CodeGraph isn't confident about are excluded from every count on the screen — the panel prints how many. The vertical order rests on the dependencies your code writes down (imports, qualified names, inheritance, typed receivers), because a method name shared by two unrelated folders should not be able to move a box; when a project has too few of those to go on, the panel says the order came from raw reference counts instead.
+It is honest about what it leaves out. Links carrying only a handful of references stay hidden until you select a module they touch, and references ProjectMap isn't confident about are excluded from every count on the screen — the panel prints how many. The vertical order rests on the dependencies your code writes down (imports, qualified names, inheritance, typed receivers), because a method name shared by two unrelated folders should not be able to move a box; when a project has too few of those to go on, the panel says the order came from raw reference counts instead.
 
 The map opens on your project's source directory. The picker switches to any other top-level folder or the whole repository, the checkbox brings test modules in, and `?depth=2` in the address splits a large folder into its sub-folders — the useful setting on a monorepo. What you are looking at lives in the URL, so the view is shareable.
 
@@ -133,7 +133,7 @@ The flow strip and the map both carry **Copy image** and **Download SVG**.
 
 Copy image puts a PNG on the clipboard, ready to paste into a pull-request comment or a chat — the fastest way to say "this is what your change touches" without asking anyone to install something. Download SVG saves a file for a README: it is real text rather than a bitmap, so it stays sharp at any size and the symbol names in it are selectable and searchable.
 
-Both render the **light** theme whatever you are reading in, because the image is going to be read on somebody else's screen. Both carry a caption saying what the picture is — the path, or the root and how many modules — and a small CodeGraph mark in the corner. What you export is exactly what is on screen: the same hops, the same dashed dynamic-dispatch links, the same modules dimmed or brought forward by your selection, the same links hidden for being thin.
+Both render the **light** theme whatever you are reading in, because the image is going to be read on somebody else's screen. Both carry a caption saying what the picture is — the path, or the root and how many modules — and a small ProjectMap mark in the corner. What you export is exactly what is on screen: the same hops, the same dashed dynamic-dispatch links, the same modules dimmed or brought forward by your selection, the same links hidden for being thin.
 
 An eight-hop strip comes out around half a megabyte, well inside what GitHub accepts inline.
 
@@ -141,20 +141,20 @@ An eight-hop strip comes out around half a megabyte, well inside what GitHub acc
 
 | | |
 |---|---|
-| `codegraph ui [path]` | Read a specific indexed project instead of the current directory |
+| `projectmap ui [path]` | Read a specific indexed project instead of the current directory |
 | `--port <n>` | Pin a port. Without it the viewer takes 4747, or the next free one |
 | `--no-open` | Print the URL instead of opening a browser (headless boxes, SSH) |
 | `--read-only` | Refuse every write — saved trails can be opened, but not saved or deleted |
-| `CODEGRAPH_BROWSER=<command>` | Choose which browser opens. `CODEGRAPH_BROWSER=none` never opens one |
+| `PROJECTMAP_BROWSER=<command>` | Choose which browser opens. `PROJECTMAP_BROWSER=none` never opens one |
 
-`codegraph web` is an alias for the same command.
+`projectmap web` is an alias for the same command.
 
 ## Privacy
 
 The viewer listens on `127.0.0.1` only, so nothing on your network can reach it, and requests claiming to come from any other host are refused. It opens an index that already exists, never creates one, and never changes your graph or a line of your code.
 
-The one thing it writes is a trail you asked it to save, as JSON under `.codegraph/ui/trails/`. Nothing else it serves has a side effect, no other endpoint accepts a write, and `codegraph ui --read-only` refuses that one too.
+The one thing it writes is a trail you asked it to save, as JSON under `.projectmap/ui/trails/`. Nothing else it serves has a side effect, no other endpoint accepts a write, and `projectmap ui --read-only` refuses that one too.
 
 It sends nothing anywhere — no code, no paths, no analytics. The page in your browser talks only to the server on your own machine, and that server makes no outbound connections at all. See [Telemetry](https://github.com/colbymchenry/codegraph/blob/main/TELEMETRY.md) for the complete picture.
 
-The viewer reads an index that already exists, so run [`codegraph init`](/codegraph/guides/indexing/) in the project first.
+The viewer reads an index that already exists, so run [`projectmap init`](/projectmap/guides/indexing/) in the project first.

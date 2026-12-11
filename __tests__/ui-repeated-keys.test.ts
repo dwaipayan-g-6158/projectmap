@@ -14,12 +14,12 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { buildRoutes } from '../src/ui-server/api/routes';
 import { buildNode } from '../src/ui-server/api/node';
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-ui-repeated-'));
@@ -71,7 +71,7 @@ const title = format('card');
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 });
 
 afterAll(() => {
@@ -95,7 +95,7 @@ describe('the routes list', () => {
 function first() {} function second() {} function third() {}
 app.get('/one', () => { first(); second(); third(); });
 `);
-    const single = await CodeGraph.init(singleRoot, { index: true });
+    const single = await ProjectMap.init(singleRoot, { index: true });
     try {
       const payload = buildRoutes(single, new URLSearchParams('limit=3'));
       expect(payload.routed).toBe(true);
@@ -125,7 +125,7 @@ app.get('/a', a);
 app.get('/b', b);
 app.get('/c', c);
 `);
-    const project = await CodeGraph.init(testsFirst, { index: true });
+    const project = await ProjectMap.init(testsFirst, { index: true });
     try {
       const payload = buildRoutes(project, new URLSearchParams('limit=3'));
       expect(payload.routed).toBe(true);

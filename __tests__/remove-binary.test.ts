@@ -1,10 +1,10 @@
 /**
- * `codegraph uninstall` — CLI binary removal (the #1071 shadow, uninstall
+ * `projectmap uninstall` — CLI binary removal (the #1071 shadow, uninstall
  * edition).
  *
- * Before this feature, `codegraph uninstall` removed agent configs only:
+ * Before this feature, `projectmap uninstall` removed agent configs only:
  * a user with both a bundle install and an npm global install (the shadow
- * scenario) still had a working `codegraph` on PATH afterward. The planner
+ * scenario) still had a working `projectmap` on PATH afterward. The planner
  * must find EVERY install present on the machine — not just the one the
  * running binary belongs to — and the executor must remove them all, with
  * the Windows locked-exe rename dance instead of a hard failure.
@@ -21,13 +21,13 @@ import {
 import { NPM_PACKAGE, npmInvocation } from '../src/upgrade';
 
 const HOME = '/home/u';
-const STATE = `${HOME}/.codegraph`;
+const STATE = `${HOME}/.projectmap`;
 
 function probes(over: Partial<RemoveBinaryProbes> & { present?: Set<string>; links?: Map<string, string> }): RemoveBinaryProbes {
   const present = over.present ?? new Set<string>();
   const links = over.links ?? new Map<string, string>();
   return {
-    filename: `${STATE}/versions/v1.4.0/lib/dist/bin/codegraph.js`,
+    filename: `${STATE}/versions/v1.4.0/lib/dist/bin/projectmap.js`,
     platform: 'linux',
     cwd: `${HOME}/project`,
     env: {},
@@ -39,39 +39,39 @@ function probes(over: Partial<RemoveBinaryProbes> & { present?: Set<string>; lin
   };
 }
 
-/** A standard unix bundle install under ~/.codegraph, running from it. */
+/** A standard unix bundle install under ~/.projectmap, running from it. */
 function bundlePresent(): Set<string> {
   const root = `${STATE}/versions/v1.4.0`;
   return new Set([
     STATE,
     `${STATE}/versions`,
     `${root}/node`,
-    `${root}/bin/codegraph`,
+    `${root}/bin/projectmap`,
   ]);
 }
 
 describe('planBinaryRemoval', () => {
-  it('unix bundle at ~/.codegraph: removes artifacts only, never the state dir itself', () => {
+  it('unix bundle at ~/.projectmap: removes artifacts only, never the state dir itself', () => {
     const links = new Map([
       [`${STATE}/current`, `${STATE}/versions/v1.4.0`],
-      [`${HOME}/.local/bin/codegraph`, `${STATE}/versions/v1.4.0/bin/codegraph`],
+      [`${HOME}/.local/bin/projectmap`, `${STATE}/versions/v1.4.0/bin/projectmap`],
     ]);
     const plan = planBinaryRemoval(probes({ present: bundlePresent(), links }));
     expect(plan.paths).toContain(`${STATE}/versions`);
     expect(plan.paths).toContain(`${STATE}/current`);
-    expect(plan.paths).toContain(`${HOME}/.local/bin/codegraph`);
+    expect(plan.paths).toContain(`${HOME}/.local/bin/projectmap`);
     // The state dir (telemetry choice, daemon records) must survive.
     expect(plan.paths).not.toContain(STATE);
     expect(plan.npmGlobal).toBe(false);
     expect(plan.sourceRoot).toBeNull();
   });
 
-  it('a custom CODEGRAPH_INSTALL_DIR is removed wholesale (it is not the state dir)', () => {
+  it('a custom PROJECTMAP_INSTALL_DIR is removed wholesale (it is not the state dir)', () => {
     const dir = '/opt/cg';
-    const present = new Set([dir, `${dir}/versions`, `${dir}/versions/v1.4.0/node`, `${dir}/versions/v1.4.0/bin/codegraph`]);
+    const present = new Set([dir, `${dir}/versions`, `${dir}/versions/v1.4.0/node`, `${dir}/versions/v1.4.0/bin/projectmap`]);
     const plan = planBinaryRemoval(probes({
-      filename: `${dir}/versions/v1.4.0/lib/dist/bin/codegraph.js`,
-      env: { CODEGRAPH_INSTALL_DIR: dir },
+      filename: `${dir}/versions/v1.4.0/lib/dist/bin/projectmap.js`,
+      env: { PROJECTMAP_INSTALL_DIR: dir },
       present,
     }));
     expect(plan.paths).toContain(dir);
@@ -102,10 +102,10 @@ describe('planBinaryRemoval', () => {
   });
 
   it('a source checkout is reported and never listed for deletion', () => {
-    const repo = `${HOME}/dev/codegraph`;
+    const repo = `${HOME}/dev/projectmap`;
     const present = new Set([`${repo}/package.json`, `${repo}/.git`]);
     const plan = planBinaryRemoval(probes({
-      filename: `${repo}/dist/bin/codegraph.js`,
+      filename: `${repo}/dist/bin/projectmap.js`,
       present,
     }));
     expect(plan.sourceRoot).toBe(repo);
@@ -115,27 +115,27 @@ describe('planBinaryRemoval', () => {
   it('a bin-dir shim pointing somewhere ELSE is left alone', () => {
     const links = new Map([
       [`${STATE}/current`, `${STATE}/versions/v1.4.0`],
-      [`${HOME}/.local/bin/codegraph`, '/usr/local/other-tool/bin/codegraph'],
+      [`${HOME}/.local/bin/projectmap`, '/usr/local/other-tool/bin/projectmap'],
     ]);
     const plan = planBinaryRemoval(probes({ present: bundlePresent(), links }));
-    expect(plan.paths).not.toContain(`${HOME}/.local/bin/codegraph`);
+    expect(plan.paths).not.toContain(`${HOME}/.local/bin/projectmap`);
   });
 
-  it('CODEGRAPH_BIN_DIR override is honored for the shim', () => {
+  it('PROJECTMAP_BIN_DIR override is honored for the shim', () => {
     const links = new Map([
       [`${STATE}/current`, `${STATE}/versions/v1.4.0`],
-      ['/opt/bin/codegraph', `${STATE}/versions/v1.4.0/bin/codegraph`],
+      ['/opt/bin/projectmap', `${STATE}/versions/v1.4.0/bin/projectmap`],
     ]);
     const plan = planBinaryRemoval(probes({
-      env: { CODEGRAPH_BIN_DIR: '/opt/bin' },
+      env: { PROJECTMAP_BIN_DIR: '/opt/bin' },
       present: bundlePresent(),
       links,
     }));
-    expect(plan.paths).toContain('/opt/bin/codegraph');
+    expect(plan.paths).toContain('/opt/bin/projectmap');
   });
 
   it('nothing installed → empty plan', () => {
-    const plan = planBinaryRemoval(probes({ filename: '/somewhere/odd/codegraph.js' }));
+    const plan = planBinaryRemoval(probes({ filename: '/somewhere/odd/projectmap.js' }));
     expect(plan.paths).toHaveLength(0);
     expect(plan.npmGlobal).toBe(false);
     expect(plan.summary).toHaveLength(0);
@@ -188,14 +188,14 @@ describe('executeBinaryRemoval', () => {
   });
 
   it('windows: a locked exe inside the tree is renamed aside, then the tree deletes', () => {
-    const dir = 'C:\\Users\\u\\AppData\\Local\\codegraph';
+    const dir = 'C:\\Users\\u\\AppData\\Local\\projectmap';
     const exe = path.join(dir, 'current', 'node.exe');
     const d = deps({ platform: 'win32', execPath: exe, rmFails: new Set([dir]) });
     const result = executeBinaryRemoval(plan({ paths: [dir] }), d);
     expect(result.removed).toEqual([dir]);
     // The renamed exe is surfaced as a leftover for the user to delete.
     expect(result.leftovers).toHaveLength(1);
-    expect(result.leftovers[0]).toContain('codegraph-old-node-');
+    expect(result.leftovers[0]).toContain('projectmap-old-node-');
     expect(d.calls.some((c) => c.startsWith(`mv ${exe} `))).toBe(true);
   });
 

@@ -31,7 +31,7 @@ export function renderLoginPage({ next, error, nonce }: LoginPageOptions): strin
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sign in — codegraph telemetry</title>
+    <title>Sign in — projectmap telemetry</title>
     <style nonce="${nonce}">
       :root {
         --paper: #f7f6f2;
@@ -96,7 +96,7 @@ export function renderLoginPage({ next, error, nonce }: LoginPageOptions): strin
   </head>
   <body>
     <main>
-      <h1>codegraph telemetry</h1>
+      <h1>projectmap telemetry</h1>
       <p class="subtitle">This dashboard is private. Enter the shared password to continue.</p>
       <hr />${errorBlock}
       <form method="post" action="/login">

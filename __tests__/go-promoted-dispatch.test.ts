@@ -19,7 +19,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 import type { Edge, Node } from '../src/types';
 
@@ -217,7 +217,7 @@ func (full) Name() string { return "" }
 };
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-go-promoted-'));
@@ -225,7 +225,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 }, 120_000);
 
 afterAll(() => {
@@ -250,7 +250,7 @@ function one(name: string, file: string): Node {
 }
 
 /** An interface's method. */
-function methodOf(graph: CodeGraph, iface: Node, name: string): Node {
+function methodOf(graph: ProjectMap, iface: Node, name: string): Node {
   const m = graph
     .getOutgoingEdgesFrom([iface.id], ['contains'])
     .map((e) => graph.getNode(e.target))
@@ -260,7 +260,7 @@ function methodOf(graph: CodeGraph, iface: Node, name: string): Node {
 }
 
 /** Where a call through the method dispatches, as `Target::m` or `Target::m <- promotedInto @registeredAt`. */
-function dispatch(graph: CodeGraph, method: Node): string[] {
+function dispatch(graph: ProjectMap, method: Node): string[] {
   return graph
     .getOutgoingEdgesFrom([method.id], ['calls'])
     .filter((e) => meta(e).synthesizedBy === 'interface-impl')
@@ -330,8 +330,8 @@ describe('a call through a Go interface reaches the method embedding promotes', 
     for (const t of promoted) expect(t).toMatch(new RegExp(`^bigBase::M\\d\\d <- bigOne @${embedding}$`));
   });
 
-  it('shows the hop in codegraph_explore as a promoted method with its embedding', async () => {
-    const result = await new ToolHandler(cg).execute('codegraph_explore', {
+  it('shows the hop in projectmap_explore as a promoted method with its embedding', async () => {
+    const result = await new ToolHandler(cg).execute('projectmap_explore', {
       query: 'expandSeriesSet SeriesSet.Next blockBaseSeriesSet.Next',
     });
     const text = result.content?.[0]?.text ?? '';
@@ -343,7 +343,7 @@ describe('a call through a Go interface reaches the method embedding promotes', 
 
 describe('a sync that changes what the struct declares', () => {
   let dir = '';
-  let graph: CodeGraph | undefined;
+  let graph: ProjectMap | undefined;
 
   afterEach(() => {
     graph?.destroy();
@@ -363,7 +363,7 @@ describe('a sync that changes what the struct declares', () => {
     write('api/api.go', 'package api\n\ntype NamedCloser interface {\n\tClose() error\n\tName() string\n}\n');
     write('base/base.go', 'package base\n\ntype Base struct{}\n\nfunc (Base) Close() error { return nil }\n');
     write('wrap/wrap.go', wrap);
-    graph = await CodeGraph.init(dir, { index: true });
+    graph = await ProjectMap.init(dir, { index: true });
     const g = graph;
     const close = () => dispatch(g, methodOf(g, g.getNodesByName('NamedCloser')[0]!, 'Close'));
 

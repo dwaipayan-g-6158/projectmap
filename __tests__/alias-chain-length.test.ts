@@ -9,10 +9,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.destroy();
@@ -21,20 +21,20 @@ afterEach(() => {
   roots = [];
 });
 
-async function indexed(files: Record<string, string>): Promise<CodeGraph> {
+async function indexed(files: Record<string, string>): Promise<ProjectMap> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-chain-'));
   roots.push(root);
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
   }
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   graphs.push(cg);
   return cg;
 }
 
 /** What the calls written in `from` (a function, or a file's own top level) reach, by qualified name. */
-function calls(cg: CodeGraph, from: { file: string; name?: string }): string[] {
+function calls(cg: ProjectMap, from: { file: string; name?: string }): string[] {
   const sources = cg.getNodesInFile(from.file).filter((n) => (from.name ? n.name === from.name : n.kind === 'file'));
   return sources
     .flatMap((n) => cg.getOutgoingEdges(n.id))

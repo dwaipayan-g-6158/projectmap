@@ -3,9 +3,9 @@
   "private": true,
   "version": "1.6.7",
   "type": "module",
-  "description": "The CodeGraph reader as Svelte components: Symbol view, Flow strip and architecture Map behind one data adapter.",
+  "description": "The ProjectMap reader as Svelte components: Symbol view, Flow strip and architecture Map behind one data adapter.",
   "keywords": [
-    "codegraph",
+    "projectmap",
     "svelte",
     "code-intelligence",
     "knowledge-graph"

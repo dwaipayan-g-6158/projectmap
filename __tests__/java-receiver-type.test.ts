@@ -14,11 +14,11 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 describe('Java receivers resolve on the declared type', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-java-recv-'));
@@ -199,7 +199,7 @@ class Holder<T extends Hook> {
     void go() { hook.fire(); }
 }
 `);
-    cg = await CodeGraph.init(dir, { silent: true });
+    cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
   });
 
@@ -281,7 +281,7 @@ class Holder<T extends Hook> {
 
 describe('Java receivers keep the type their declaration names', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-java-field-written-'));
@@ -472,7 +472,7 @@ public class Other {
     public java.util.List<String> getNames() { return null; }
 }
 `);
-    cg = await CodeGraph.init(dir, { silent: true });
+    cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
   });
 

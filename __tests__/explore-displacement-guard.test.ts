@@ -33,7 +33,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 import { attributeSourceBytes } from '../src/mcp/explore-diagnostics';
 import type { ExploreDiagnosticReport, ExploreDiagnosticFile } from '../src/mcp/explore-diagnostics';
@@ -67,7 +67,7 @@ interface Probe {
 
 describe('CG-31 — the cluster path holds back what is still owed below it', () => {
   let testDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let spread: Probe;
   let precise: Probe;
 
@@ -81,9 +81,9 @@ describe('CG-31 — the cluster path holds back what is still owed below it', ()
     probe.report.files.filter((f) => (f.allowance ?? 0) > 0);
 
   beforeAll(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cg31-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cg31-'));
     fs.cpSync(FIXTURE_SRC, testDir, { recursive: true });
-    fs.rmSync(path.join(testDir, '.codegraph'), { recursive: true, force: true });
+    fs.rmSync(path.join(testDir, '.projectmap'), { recursive: true, force: true });
 
     const filler = path.join(testDir, 'src', 'generated');
     fs.mkdirSync(filler, { recursive: true });
@@ -97,15 +97,15 @@ describe('CG-31 — the cluster path holds back what is still owed below it', ()
       );
     }
 
-    cg = CodeGraph.initSync(testDir);
+    cg = ProjectMap.initSync(testDir);
     await cg.indexAll();
 
     // The per-file bounds are only observable through the diagnostic sidecar.
     const sidecar = path.join(testDir, 'explore-diag.jsonl');
-    const previous = process.env.CODEGRAPH_EXPLORE_DEBUG;
-    process.env.CODEGRAPH_EXPLORE_DEBUG = sidecar;
+    const previous = process.env.PROJECTMAP_EXPLORE_DEBUG;
+    process.env.PROJECTMAP_EXPLORE_DEBUG = sidecar;
     const run = async (handler: ToolHandler, query: string): Promise<Probe> => {
-      const result = await handler.execute('codegraph_explore', { query });
+      const result = await handler.execute('projectmap_explore', { query });
       const response = result.content?.[0]?.text ?? '';
       const written = fs.readFileSync(sidecar, 'utf-8').trim().split('\n').filter(Boolean);
       return {
@@ -121,21 +121,21 @@ describe('CG-31 — the cluster path holds back what is still owed below it', ()
     // QUERY is a list of exact names, which explore now sizes to the code they
     // name (explore-named-sizing.test.ts). What is guarded here happens at the
     // tier's ceiling, so both runs keep the tier's budget.
-    const oneSymbol = process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL;
-    const sizing = process.env.CODEGRAPH_EXPLORE_NAMED_SIZING;
-    process.env.CODEGRAPH_EXPLORE_NAMED_SIZING = '0';
+    const oneSymbol = process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL;
+    const sizing = process.env.PROJECTMAP_EXPLORE_NAMED_SIZING;
+    process.env.PROJECTMAP_EXPLORE_NAMED_SIZING = '0';
     try {
       const handler = new ToolHandler(cg);
       spread = await run(handler, QUERY);
-      process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL = '0';
+      process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL = '0';
       precise = await run(handler, PRECISE_QUERY);
     } finally {
-      if (previous === undefined) delete process.env.CODEGRAPH_EXPLORE_DEBUG;
-      else process.env.CODEGRAPH_EXPLORE_DEBUG = previous;
-      if (oneSymbol === undefined) delete process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL;
-      else process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL = oneSymbol;
-      if (sizing === undefined) delete process.env.CODEGRAPH_EXPLORE_NAMED_SIZING;
-      else process.env.CODEGRAPH_EXPLORE_NAMED_SIZING = sizing;
+      if (previous === undefined) delete process.env.PROJECTMAP_EXPLORE_DEBUG;
+      else process.env.PROJECTMAP_EXPLORE_DEBUG = previous;
+      if (oneSymbol === undefined) delete process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL;
+      else process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL = oneSymbol;
+      if (sizing === undefined) delete process.env.PROJECTMAP_EXPLORE_NAMED_SIZING;
+      else process.env.PROJECTMAP_EXPLORE_NAMED_SIZING = sizing;
     }
   }, 180_000);
 

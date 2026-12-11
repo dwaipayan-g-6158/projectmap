@@ -1,5 +1,5 @@
 /**
- * `codegraph implementations <name>` and the type hierarchy's descendants (#2833).
+ * `projectmap implementations <name>` and the type hierarchy's descendants (#2833).
  *
  * The issue's Cargo workspace: a trait in one crate, a real implementor in a
  * second, a mock in that crate's `#[cfg(test)]` module, and a third crate that
@@ -10,12 +10,12 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { inCfgTestModule } from '../src/graph/test-code';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 let projectRoot: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 function write(file: string, source: string) {
   const absolute = path.join(projectRoot, file);
@@ -26,7 +26,7 @@ function write(file: string, source: string) {
 function run(args: string[]) {
   return spawnSync(process.execPath, [BIN, 'implementations', '-p', projectRoot, ...args], {
     encoding: 'utf-8',
-    env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_WASM_RELAUNCHED: '1', NO_COLOR: '1' },
+    env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_WASM_RELAUNCHED: '1', NO_COLOR: '1' },
     timeout: 30_000,
   });
 }
@@ -77,7 +77,7 @@ beforeAll(async () => {
     'export class MockShape implements Shape { area() { return 0; } }',
     '',
   ].join('\n'));
-  cg = CodeGraph.initSync(projectRoot);
+  cg = ProjectMap.initSync(projectRoot);
   await cg.indexAll();
 }, 60_000);
 
@@ -106,7 +106,7 @@ describe('getTypeHierarchy()', () => {
   });
 });
 
-describe('codegraph implementations', () => {
+describe('projectmap implementations', () => {
   it('lists a trait\'s implementors with the edge kind, and marks the #[cfg(test)] mock as test code', () => {
     const out = json(['Store']);
     expect(out.ambiguous).toBe(false);

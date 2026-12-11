@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm C/C++ extraction parity (R7a of the kernel migration).
  *
- * Asserts the native walker (codegraph-kernel/src/ccpp/) produces the SAME
+ * Asserts the native walker (projectmap-kernel/src/ccpp/) produces the SAME
  * ExtractionResult as the wasm TreeSitterExtractor — nodes, edges, and
  * unresolved refs compared as canonicalized multisets — over:
  *   - the checked-in torture fixtures (torture.c / torture.cpp / torture.hpp:
@@ -20,7 +20,7 @@
  * defers, `defer:`), asserted below. The full-repo sweep lives in scripts/kernel-parity.mjs
  * (redis/git/fmt et al., run for the §5 gate); this suite keeps the invariant
  * alive in `npm test`. Skips when no kernel binary is staged;
- * CODEGRAPH_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
+ * PROJECTMAP_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
@@ -34,10 +34,10 @@ import type { ExtractionResult, Language } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -55,7 +55,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel C/C++ extraction parity', () => {
@@ -78,14 +78,14 @@ describe.skipIf(!kernelBuilt)('kernel C/C++ extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, language: Language, minNodes = 3): void {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, language);
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, language);
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -195,9 +195,9 @@ describe.skipIf(!kernelBuilt)('kernel C/C++ extraction parity', () => {
     const source = fs.readFileSync(file, 'utf8');
     assertParity('fixtures/torture-macros-ctors.cpp', source, 'cpp');
     // Pin the shapes the resolver relies on, so parity is never empty-vs-empty.
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const result = extractFromSource('fixtures/torture-macros-ctors.cpp', source, 'cpp');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(result.nodes.filter((n) => n.kind === 'constant').map((n) => n.qualifiedName).sort()).toEqual([
       'TRACE_POINT',
       'app::APP_LOG',
@@ -235,9 +235,9 @@ describe.skipIf(!kernelBuilt)('kernel C/C++ extraction parity', () => {
     const file = path.join(FIXTURE_DIR, 'torture-macros.c');
     const source = fs.readFileSync(file, 'utf8');
     assertParity('fixtures/torture-macros.c', source, 'c');
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const result = extractFromSource('fixtures/torture-macros.c', source, 'c');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(result.nodes.filter((n) => n.kind === 'constant').map((n) => n.name).sort()).toEqual([
       'LOCAL_TRACE',
       'MAX',
@@ -305,7 +305,7 @@ describe.skipIf(!kernelBuilt)('kernel C/C++ extraction parity', () => {
       '',
     ].join(eol);
     assertParity('fixtures/any.pb.h', source, 'cpp', 6);
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const result = tryKernelExtract('fixtures/any.pb.h', source, 'cpp')!;
     const methods = result.nodes.filter((n) => n.kind === 'method').map((n) => n.qualifiedName);
     expect(methods).toEqual(expect.arrayContaining([
@@ -339,13 +339,13 @@ describe.skipIf(!kernelBuilt)('kernel C/C++ extraction parity', () => {
       'int read_it(const It &it) { return it.operator *(); }',
       '',
     ].join('\n');
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/op.cpp', source, 'cpp');
     expect(viaKernel, 'an all-ASCII C++ file with an error: no deferral').not.toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/op.cpp', source, 'cpp');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(canon(viaKernel!)).toEqual(canon(viaWasm));
     expect(viaKernel!.errors).toEqual(viaWasm.errors);
     // The operator-call recovery emits the `it.operator*` ref.
@@ -359,13 +359,13 @@ describe.skipIf(!kernelBuilt)('kernel C/C++ extraction parity', () => {
 
   it('files with parse errors: the kernel reads them as the wasm extractor does', () => {
     const broken = 'void f( {\n  return }} 12 (\n';
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/broken.c', broken, 'c');
     expect(viaKernel, 'a C file with an error: no deferral').not.toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/broken.c', broken, 'c');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
     expect(canon(viaKernel!)).toEqual(canon(viaWasm));
     expect(viaKernel!.errors).toEqual(viaWasm.errors);

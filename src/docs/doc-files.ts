@@ -14,7 +14,7 @@ export type DocKind = 'markdown' | 'rst' | 'adoc' | 'text' | 'config' | 'other';
 /** The config formats read as key names only. */
 export type ConfigFormat = 'json' | 'yaml' | 'toml' | 'ini' | 'env';
 
-/** Files larger than this are not indexed (counted in `codegraph status`). */
+/** Files larger than this are not indexed (counted in `projectmap status`). */
 export const DOC_MAX_BYTES = 2 * 1024 * 1024;
 
 const KIND_BY_EXT: Record<string, DocKind> = {
@@ -117,7 +117,7 @@ export function isSecretPath(relPath: string): boolean {
 export function classifyDocFile(relPath: string, overrides?: Record<string, Language>, rootDir?: string): DocKind | null {
   const posix = relPath.replace(/\\/g, '/');
   // The index's own folder and git's are never project files.
-  if (/(?:^|\/)\.(?:codegraph|git)(?:\/|$)/.test(posix)) return null;
+  if (/(?:^|\/)\.(?:projectmap|git)(?:\/|$)/.test(posix)) return null;
   const { base, ext, stem: s } = stem(relPath);
   const env = ENV_EXAMPLE.test(base);
   if (isSecretPath(relPath)) return null;

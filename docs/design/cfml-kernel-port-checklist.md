@@ -1,6 +1,6 @@
 # CFML (cfscript + cfquery) kernel port — the bug-for-bug checklist
 
-Rust-port milestone 1 (2026-12-01). One walker, `codegraph-kernel/src/cfscript.rs`,
+Rust-port milestone 1 (2026-12-01). One walker, `projectmap-kernel/src/cfscript.rs`,
 serves the two languages `CfmlExtractor` (src/extraction/cfml-extractor.ts) asks
 `TreeSitterExtractor` for: `cfscript` and `cfquery` (a dialect flag). The
 tag-based walk itself (the `cfml` grammar and `CfmlExtractor`'s own code) is
@@ -71,7 +71,7 @@ Plumbing facts checked:
 of 2026-12-01). The three wasm files and the vendored C are built from that tag; the patch is
 the cfquery scanner's guard only (the cfscript hunk went: upstream fixed the hang itself). The
 provenance, the rebuild and every hash are in `docs/grammars/tree-sitter-cfml.md`. Vendored
-under `codegraph-kernel/grammars/cfml/`, byte-identical (LF) to the tag or the patched scanner:
+under `projectmap-kernel/grammars/cfml/`, byte-identical (LF) to the tag or the patched scanner:
 
 | file | sha256 | from |
 |---|---|---|
@@ -151,7 +151,7 @@ fixed in the sources (colbymchenry/codegraph#3576,
 `tree-sitter-cfscript.wasm` (`7f1201dd…`) and `tree-sitter-cfquery.wasm`
 (`e1877795…`) are now built from tag v0.26.29 plus that patch. A crate cannot
 be patched, so the kernel compiles the same sources itself:
-`codegraph-kernel/grammars/cfml/`, upstream's layout (`cfscript/src`,
+`projectmap-kernel/grammars/cfml/`, upstream's layout (`cfscript/src`,
 `cfquery/src`, `common/`, so `#include "../../common/scanner.h"` resolves as
 upstream's does), compiled in `build.rs`; the crate is gone from
 `Cargo.toml` and `Cargo.lock`. Every file byte-identical (LF, as git stores
@@ -494,7 +494,7 @@ fixture, and is a candidate for a fix made on both sides together.
     `test/tickets/LDEV5143.cfc` (2.9 KB) never finished parsing on either arm:
     after `queryExecute(` and a single quote the cfscript scanner read to the
     next `"` with no end-of-input test, so no parse budget could cancel it
-    (on the kernel arm `codegraph init` printed Done and never exited: a
+    (on the kernel arm `projectmap init` printed Done and never exited: a
     native thread cannot be terminated). (b) The tag scanner the cfquery
     grammar shares named tokens that grammar lacks for nine tags in a query
     body; wasm read past a table, the native runtime failed its assertion and
@@ -549,8 +549,8 @@ The v0.26.29 incidence, as the port measured it:
 is the default, not the TypeScript one. A routing change only: no walker, grammar, wasm or
 extraction-version change. Base for every comparison: a build of main `9a536020` (CFML not routed).
 
-**The default route** (no `CODEGRAPH_KERNEL_LANGS`): every CFML file through `extractFromSource`
-by default and with `CODEGRAPH_KERNEL=0`, compared in emission order, full objects, the kernel's
+**The default route** (no `PROJECTMAP_KERNEL_LANGS`): every CFML file through `extractFromSource`
+by default and with `PROJECTMAP_KERNEL=0`, compared in emission order, full objects, the kernel's
 calls counted: 0 differences, 0 kernel failures, 0 timeouts. Parts the kernel read / deferred:
 fw1 283/3, coldbox-platform 708/2, Lucee 4,814/39, ContentBox 723/2, farcrycore 1,628/7 (cfquery
 769/3), commandbox 479/1, Preside-CMS 2,496/1, cfwheels 2,444/13, TestBox 211/0, qb 156/0,
@@ -575,8 +575,8 @@ answer from the wasm runtime's tables, the precondition of the `All` policy ther
 
 **Tests:** kernel-cfml-parity.test.ts pins the default route (a tag file with `<cfscript>` and
 `<cfquery>` bodies, a bare-script `.cfs` and `.cfc`, the tag-based component: the parts reach
-the kernel with no variable set and the result is the reference's), `CODEGRAPH_KERNEL=0` (with
-and without `CODEGRAPH_KERNEL_LANGS=all`: no kernel call, the reference's result), and an
+the kernel with no variable set and the result is the reference's), `PROJECTMAP_KERNEL=0` (with
+and without `PROJECTMAP_KERNEL_LANGS=all`: no kernel call, the reference's result), and an
 indexed project on the default route; kernel-deep-nesting.test.ts treats both as default-routed.
 
 ### tree-sitter-cfml v0.26.46 (2026-12-01, macOS, Apple silicon)
@@ -656,7 +656,7 @@ rest change in a few files each, and every lost key was looked at:
   `TablePrinter.cfc` and `Bootstrap.cfm`'s `getBanner`, Lucee's admin and test files, MasaCMS's
   `pluginManager.cfc`), `new java:…` instantiations, 9 class and 23 function or method nodes in Lucee.
 
-**The kernel, opted in** (`CODEGRAPH_KERNEL_LANGS=cfscript,cfquery`): no change to
+**The kernel, opted in** (`PROJECTMAP_KERNEL_LANGS=cfscript,cfquery`): no change to
 `cfscript.rs` was needed (the reference's TypeScript paths for cfscript / cfquery did not change;
 the two fixes are in the tag walk both arms share). In emission order on the engine's own path, 0
 differences on the review's inputs (111 files, 283 kernel calls, 1 deferred), the JavaScript
@@ -685,7 +685,7 @@ v0.26.46: wasm 21 / 31 / 54 ms, native 21 / 26 / 44 ms (a whole console process)
 
 Windows 11 x64. Fix round (2026-12-01): rebased onto main `7c838508` (the grammar fix,
 #3576), vendored grammars, not routed by default. Every kernel-arm gate below sets
-`CODEGRAPH_KERNEL_LANGS` (`kernel-parity.mjs` and the review's emission-order comparison
+`PROJECTMAP_KERNEL_LANGS` (`kernel-parity.mjs` and the review's emission-order comparison
 route `all` themselves); the base arm for `compare-graphs` is a build of `7c838508` with its
 kernel. The port's own first results were taken on base `10ac57e0` with the crate; where a
 number did not change it is the same here.
@@ -702,7 +702,7 @@ number did not change it is the same here.
 | Lucee | `79375dc4ff4428802c4827ba6ba7b48b33b18c62` | 4,643 | test tickets: the most parse errors |
 
 **Parity sweeps** (`scripts/kernel-parity.mjs <repo> --lang cfml`, every CFML file on
-the engine path, kernel arm against `CODEGRAPH_KERNEL=0`, full objects in order):
+the engine path, kernel arm against `PROJECTMAP_KERNEL=0`, full objects in order):
 
 | repo | files | diffs | files whose every part deferred | cfscript parts deferred | cfquery parts deferred |
 |---|---|---|---|---|---|
@@ -722,7 +722,7 @@ repository equalled the wasm `hasError` count exactly.
 **Native trees against wasm trees, node for node** (every part the engine hands the kernel,
 collected with the kernel's native call replaced by a recorder; the wasm tree from
 web-tree-sitter, the native one from a console program compiled from
-`codegraph-kernel/grammars/cfml` as `build.rs` compiles it; every node in preorder with its
+`projectmap-kernel/grammars/cfml` as `build.rs` compiles it; every node in preorder with its
 field, kind, named and missing flags, start and end in UTF-16 units): the six gate
 repositories, the review's eight (ContentBox, DocBox, MasaCMS, Taffy, TestBox, cfdocs,
 commandbox, quick), the review's 111 inputs and 6,380 JavaScript-family files and the grammar
@@ -742,18 +742,18 @@ files, 0 (412 calls, 44 deferred) and `fault2` 74 files, 0 (146 calls, 26 deferr
 query body holding a tag defers, and returns); commandbox 416, 0 (480 calls, 62 deferred);
 MasaCMS 915, 0 (3,023 calls, 18 deferred); ContentBox 727, 0 (725 calls, 19 deferred).
 
-**Full-index dumps** (`codegraph init -y` per arm, the kernel arm with
-`CODEGRAPH_KERNEL_LANGS=cfscript,cfquery`, private HOME, own `CODEGRAPH_DIR`,
+**Full-index dumps** (`projectmap init -y` per arm, the kernel arm with
+`PROJECTMAP_KERNEL_LANGS=cfscript,cfquery`, private HOME, own `PROJECTMAP_DIR`,
 `dump-graph.mjs`, streamed sha256): byte-identical on fw1 (19,667 lines), coldbox-platform
 (44,521), farcrycore (162,047) and Preside-CMS (196,594), the same hashes as the port's. Every
 `init` and dump exited 0.
 
 **Against the base** (`compare-graphs.mjs <main 7c838508>/dist dist fw1 coldbox-platform
 farcrycore Preside-CMS __tests__/fixtures`): 5 the same, 0 differ, by default (nothing of
-CFML routed), with `CODEGRAPH_KERNEL_LANGS=cfscript,cfquery`, and with `CODEGRAPH_KERNEL=0`.
+CFML routed), with `PROJECTMAP_KERNEL_LANGS=cfscript,cfquery`, and with `PROJECTMAP_KERNEL=0`.
 
 **Large files** (`other-languages.mjs dist <size> cfml/script|cfml/tags`, the whole index,
-median of 6 runs, kernel arm opted in / `CODEGRAPH_KERNEL=0`):
+median of 6 runs, kernel arm opted in / `PROJECTMAP_KERNEL=0`):
 
 | size | cfml/script | cfml/tags |
 |---|---|---|
@@ -777,7 +777,7 @@ files); 197 ms of native parsing goes to parts that then defer, about what those
 while files with no deferral gain 134 ms. MasaCMS: 18 of 3,023 calls defer, one of them
 `theme.zip.cfm`, a 1.5 MB zip archive with a `.cfm` name, whose native parse takes 3.0 s
 before it defers to 4.4 s of wasm. By the routing rule (2026-12-01) cfscript and cfquery are
-therefore **not** in `DEFAULT_ROUTED`: reachable with `CODEGRAPH_KERNEL_LANGS=cfscript,cfquery`
+therefore **not** in `DEFAULT_ROUTED`: reachable with `PROJECTMAP_KERNEL_LANGS=cfscript,cfquery`
 (or `all`), pinned by kernel-cfml-parity.test.ts (not routed by default, the same result when
 opted in), in `OPT_IN` of kernel-deep-nesting.test.ts, and with no changelog entry. Nothing
 was tuned for it here. (Superseded on 2026-12-02: routed by default, "Routed by default" above.)

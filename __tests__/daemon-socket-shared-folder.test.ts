@@ -3,8 +3,8 @@
  *
  * The hook refuses a socket in a folder other users can write to, unless a
  * sticky bit keeps each file for its owner: someone who can write there could
- * move the socket aside and listen in its place. `codegraph init` creates
- * `.codegraph/` with the mode the umask gives it, and under a umask of 0002,
+ * move the socket aside and listen in its place. `projectmap init` creates
+ * `.projectmap/` with the mode the umask gives it, and under a umask of 0002,
  * the default wherever each user has a group of their own (Ubuntu), that is
  * `drwxrwxr-x`. The daemon bound its socket in that folder all the same, so
  * the hook never asked it: every prompt ran a cold explore of its own, and
@@ -23,7 +23,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawn, type ChildProcess } from 'node:child_process';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 import {
   decodeLockInfo,
@@ -36,7 +36,7 @@ import {
 import { exploreViaDaemon, type DaemonExplore } from '../src/mcp/hook-client';
 
 const POSIX = process.platform !== 'win32';
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 const cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
@@ -46,13 +46,13 @@ afterEach(async () => {
   }
 });
 
-/** A project folder, with a `.codegraph/` of `mode` when one is given. */
+/** A project folder, with a `.projectmap/` of `mode` when one is given. */
 function project(mode?: number): string {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cg-shared-')));
   cleanups.push(() => fs.rmSync(root, { recursive: true, force: true }));
   if (mode !== undefined) {
-    fs.mkdirSync(path.join(root, '.codegraph'));
-    fs.chmodSync(path.join(root, '.codegraph'), mode);
+    fs.mkdirSync(path.join(root, '.projectmap'));
+    fs.chmodSync(path.join(root, '.projectmap'), mode);
   }
   return root;
 }
@@ -64,10 +64,10 @@ const SHARED: Array<[string, number]> = [
   ['777', 0o777],
 ];
 
-describe.runIf(POSIX)('where the daemon binds, by who can write to .codegraph/ (#3417)', () => {
+describe.runIf(POSIX)('where the daemon binds, by who can write to .projectmap/ (#3417)', () => {
   it.each(PRIVATE)('binds in the project when only this user can write to the folder (mode %s)', (_mode, mode) => {
     const root = project(mode);
-    const inProject = path.join(root, '.codegraph', 'daemon.sock');
+    const inProject = path.join(root, '.projectmap', 'daemon.sock');
 
     expect(isDaemonSocketFolderPrivate(path.dirname(inProject))).toBe(true);
     expect(getDaemonBindCandidates(root)).toEqual(getDaemonSocketCandidates(root));
@@ -79,7 +79,7 @@ describe.runIf(POSIX)('where the daemon binds, by who can write to .codegraph/ (
     const root = project(mode);
     const [inProject, inTemp] = getDaemonSocketCandidates(root);
 
-    expect(inProject).toBe(path.join(root, '.codegraph', 'daemon.sock'));
+    expect(inProject).toBe(path.join(root, '.projectmap', 'daemon.sock'));
     expect(isDaemonSocketFolderPrivate(path.dirname(inProject!))).toBe(false);
     expect(getDaemonBindCandidates(root)).toEqual([inTemp]);
     expect(getDaemonSocketPath(root)).toBe(inTemp);
@@ -91,7 +91,7 @@ describe.runIf(POSIX)('where the daemon binds, by who can write to .codegraph/ (
     const root = project(mode);
 
     expect(getDaemonSocketCandidates(root)).toHaveLength(2);
-    expect(getDaemonSocketCandidates(root)[0]).toBe(path.join(root, '.codegraph', 'daemon.sock'));
+    expect(getDaemonSocketCandidates(root)[0]).toBe(path.join(root, '.projectmap', 'daemon.sock'));
   });
 
   it('binds in the project when the shared folder has the sticky bit, like /tmp', () => {
@@ -121,20 +121,20 @@ describe.runIf(!POSIX)('where the daemon binds on Windows (#3417)', () => {
 
     expect(getDaemonBindCandidates(root)).toEqual(getDaemonSocketCandidates(root));
     expect(getDaemonBindCandidates(root)).toHaveLength(1);
-    expect(isDaemonSocketFolderPrivate(path.join(root, '.codegraph'))).toBe(true);
+    expect(isDaemonSocketFolderPrivate(path.join(root, '.projectmap'))).toBe(true);
   });
 });
 
-/** An indexed project whose `.codegraph/` has `mode`, whatever the umask made it. */
+/** An indexed project whose `.projectmap/` has `mode`, whatever the umask made it. */
 async function indexedProject(mode: number): Promise<string> {
   const root = project();
   fs.writeFileSync(
     path.join(root, 'orders.ts'),
     'export function placeOrder() { return chargeCard(); }\nexport function chargeCard() { return 1; }\n',
   );
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   cg.close();
-  fs.chmodSync(path.join(root, '.codegraph'), mode);
+  fs.chmodSync(path.join(root, '.projectmap'), mode);
   return root;
 }
 
@@ -148,7 +148,7 @@ async function startDaemon(root: string): Promise<{ socketPath: string; stderr: 
   const child: ChildProcess = spawn(process.execPath, [...WASM_RUNTIME_FLAGS, BIN, 'serve', '--mcp', '--path', root], {
     cwd: root,
     stdio: ['ignore', 'ignore', 'pipe'],
-    env: { ...process.env, CODEGRAPH_DAEMON_INTERNAL: '1', CODEGRAPH_NO_DAEMON: '' },
+    env: { ...process.env, PROJECTMAP_DAEMON_INTERNAL: '1', PROJECTMAP_NO_DAEMON: '' },
   });
   child.stderr!.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
   const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
@@ -179,7 +179,7 @@ async function askAsTheHook(root: string): Promise<DaemonExplore> {
 }
 
 describe.runIf(POSIX)('the prompt hook reaches the daemon of a project whose folder others can write to (#3417)', () => {
-  it('reaches it on the temp-directory socket when .codegraph/ is group-writable', async () => {
+  it('reaches it on the temp-directory socket when .projectmap/ is group-writable', async () => {
     const root = await indexedProject(0o775);
     const [inProject, inTemp] = getDaemonSocketCandidates(root);
     // What a daemon from before this fix, killed outright, leaves behind.
@@ -196,7 +196,7 @@ describe.runIf(POSIX)('the prompt hook reaches the daemon of a project whose fol
     expect(decodeLockInfo(fs.readFileSync(getDaemonPidPath(root), 'utf8'))?.socketPath).toBe(inTemp);
   }, 90_000);
 
-  it('still reaches it in the project when only this user can write to .codegraph/', async () => {
+  it('still reaches it in the project when only this user can write to .projectmap/', async () => {
     const root = await indexedProject(0o755);
     const [inProject] = getDaemonSocketCandidates(root);
 

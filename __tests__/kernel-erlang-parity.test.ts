@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm Erlang extraction parity (milestone 1 of the Rust port).
  *
- * Asserts the native walker (codegraph-kernel/src/erlang.rs) produces the SAME
+ * Asserts the native walker (projectmap-kernel/src/erlang.rs) produces the SAME
  * ExtractionResult as the wasm TreeSitterExtractor — nodes, edges and
  * unresolved refs compared as full objects, IN EMISSION ORDER (rowids feed
  * resolution order) — over the checked-in fixtures:
@@ -37,7 +37,7 @@
  *
  * The full-repo sweeps live in scripts/kernel-parity.mjs (cowboy / ejabberd /
  * emqx for the gate); this suite keeps the invariant alive in `npm test`.
- * Skips when no kernel binary is staged; CODEGRAPH_KERNEL_EXPECT=1 turns that
+ * Skips when no kernel binary is staged; PROJECTMAP_KERNEL_EXPECT=1 turns that
  * into a failure (kernel-scaffold.test.ts).
  */
 
@@ -52,10 +52,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -71,7 +71,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel Erlang extraction parity', () => {
@@ -94,14 +94,14 @@ describe.skipIf(!kernelBuilt)('kernel Erlang extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 1): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'erlang');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'erlang');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -165,13 +165,13 @@ describe.skipIf(!kernelBuilt)('kernel Erlang extraction parity', () => {
   it.runIf(process.platform !== 'win32')('gen_server own module comes from a path holding backslashes split on / only (POSIX: the reference names the file node by the whole path)', () => {
     const src = '-module(w).\nf() -> gen_server:call(?MODULE, x).\n';
     const filePath = 'apps\\a\\src\\w_win.erl';
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, src, 'erlang');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, src, 'erlang');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     for (const result of [viaKernel!, viaWasm]) {
       expect(result.unresolvedReferences.map((r) => r.referenceName)).toContain('apps\\a\\src\\w_win::handle_call/3');
@@ -240,13 +240,13 @@ describe.skipIf(!kernelBuilt)('kernel Erlang extraction parity', () => {
 
   it('a signature cut inside a surrogate pair stores what the reference stores (checklist Q9)', () => {
     const text = read('torture_surrogate.erl');
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/torture_surrogate.erl', text, 'erlang');
     expect(viaKernel).not.toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/torture_surrogate.erl', text, 'erlang');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     // The reference's .slice(0, n) keeps a lone high surrogate, which the
     // kernel's UTF-8 wire cannot carry. node:sqlite stores it as U+FFFD, and
@@ -322,8 +322,8 @@ describe.skipIf(!kernelBuilt)('kernel Erlang extraction parity', () => {
     // `^\s*\*\s?` is tried after every terminator, and each try's `\s*` runs
     // to the same run end: scanned again from each, 400,000 lone CRs took
     // minutes. Remembering the run end makes it one pass.
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     for (const body of ['\r'.repeat(400_000), '\r '.repeat(200_000), String.fromCharCode(0x2028).repeat(400_000)]) {
       const src = `-module(c).\n%${body}* x\nf() -> ok.\n`;
       const t0 = performance.now();

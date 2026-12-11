@@ -51,7 +51,7 @@ describe('Telemetry', () => {
     });
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-telemetry-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-telemetry-'));
     calls = [];
     stderrLines = [];
     nowValue = new Date('2026-06-12T08:00:00.000Z');
@@ -68,19 +68,19 @@ describe('Telemetry', () => {
     });
 
     it('DO_NOT_TRACK beats everything, including a forced-on env and config', () => {
-      const t = make({ env: { DO_NOT_TRACK: '1', CODEGRAPH_TELEMETRY: '1' } });
+      const t = make({ env: { DO_NOT_TRACK: '1', PROJECTMAP_TELEMETRY: '1' } });
       t.setEnabled(true, 'cli');
       expect(t.getStatus()).toMatchObject({ enabled: false, decidedBy: 'DO_NOT_TRACK' });
     });
 
-    it('CODEGRAPH_TELEMETRY env beats the stored config in both directions', () => {
-      const t = make({ env: { CODEGRAPH_TELEMETRY: '0' } });
+    it('PROJECTMAP_TELEMETRY env beats the stored config in both directions', () => {
+      const t = make({ env: { PROJECTMAP_TELEMETRY: '0' } });
       t.setEnabled(true, 'cli');
-      expect(t.getStatus()).toMatchObject({ enabled: false, decidedBy: 'CODEGRAPH_TELEMETRY' });
+      expect(t.getStatus()).toMatchObject({ enabled: false, decidedBy: 'PROJECTMAP_TELEMETRY' });
 
-      const t2 = make({ env: { CODEGRAPH_TELEMETRY: '1' } });
+      const t2 = make({ env: { PROJECTMAP_TELEMETRY: '1' } });
       t2.setEnabled(false, 'cli');
-      expect(t2.getStatus()).toMatchObject({ enabled: true, decidedBy: 'CODEGRAPH_TELEMETRY' });
+      expect(t2.getStatus()).toMatchObject({ enabled: true, decidedBy: 'PROJECTMAP_TELEMETRY' });
     });
 
     it('stored config decides when no env is set', () => {
@@ -103,7 +103,7 @@ describe('Telemetry', () => {
     it('records nothing, sends nothing, and mints no machine id', async () => {
       const fetchSpy = mockFetch(calls);
       const t = make({ devBuild: true, fetchImpl: fetchSpy });
-      t.recordUsage('mcp_tool', 'codegraph_explore', true);
+      t.recordUsage('mcp_tool', 'projectmap_explore', true);
       t.recordLifecycle('index', { languages: ['typescript'] });
       t.persistSync();
       nowValue = new Date('2026-06-13T08:00:00.000Z');
@@ -132,11 +132,11 @@ describe('Telemetry', () => {
     });
 
     it('can be switched on for a test of telemetry itself, and DO_NOT_TRACK still wins', () => {
-      expect(make({ devBuild: true, env: { CODEGRAPH_TELEMETRY: '1' } }).getStatus()).toMatchObject({
+      expect(make({ devBuild: true, env: { PROJECTMAP_TELEMETRY: '1' } }).getStatus()).toMatchObject({
         enabled: true,
-        decidedBy: 'CODEGRAPH_TELEMETRY',
+        decidedBy: 'PROJECTMAP_TELEMETRY',
       });
-      expect(make({ devBuild: true, env: { CODEGRAPH_TELEMETRY: '1', DO_NOT_TRACK: '1' } }).getStatus()).toMatchObject({
+      expect(make({ devBuild: true, env: { PROJECTMAP_TELEMETRY: '1', DO_NOT_TRACK: '1' } }).getStatus()).toMatchObject({
         enabled: false,
         decidedBy: 'DO_NOT_TRACK',
       });
@@ -149,7 +149,7 @@ describe('Telemetry', () => {
 
     describe('is told from a release by what sits beside dist/', () => {
       const layout = (entries: string[]): string => {
-        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-layout-'));
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-layout-'));
         for (const entry of entries) {
           if (entry.endsWith('/')) fs.mkdirSync(path.join(root, entry), { recursive: true });
           else fs.writeFileSync(path.join(root, entry), '');
@@ -184,7 +184,7 @@ describe('Telemetry', () => {
         expect(is(['dist/', 'node_modules/', 'kernel/', 'package.json', 'package-lock.json'])).toBe(false);
         // A project that happens to have a tsconfig beside an installed copy, but no src.
         expect(is(['dist/', 'tsconfig.json', 'package.json'])).toBe(false);
-        expect(isSourceCheckout(path.join(os.tmpdir(), 'codegraph-no-such-folder'))).toBe(false);
+        expect(isSourceCheckout(path.join(os.tmpdir(), 'projectmap-no-such-folder'))).toBe(false);
       });
     });
   });
@@ -192,8 +192,8 @@ describe('Telemetry', () => {
   describe('off is off', () => {
     it('disabled: records nothing, sends nothing, creates no files', async () => {
       const fetchSpy = mockFetch(calls);
-      const t = make({ env: { CODEGRAPH_TELEMETRY: '0' }, fetchImpl: fetchSpy });
-      t.recordUsage('mcp_tool', 'codegraph_explore', true);
+      const t = make({ env: { PROJECTMAP_TELEMETRY: '0' }, fetchImpl: fetchSpy });
+      t.recordUsage('mcp_tool', 'projectmap_explore', true);
       t.recordLifecycle('install', { scope: 'local', kind: 'fresh' });
       t.persistSync();
       await t.flushNow();
@@ -216,8 +216,8 @@ describe('Telemetry', () => {
   describe('first-run notice & machine id', () => {
     it('recording only buffers — no notice, no config until something is sent', async () => {
       const t = make();
-      t.recordUsage('mcp_tool', 'codegraph_explore', true);
-      t.recordUsage('mcp_tool', 'codegraph_node', true);
+      t.recordUsage('mcp_tool', 'projectmap_explore', true);
+      t.recordUsage('mcp_tool', 'projectmap_node', true);
       expect(stderrLines).toEqual([]); // local buffering is silent
       expect(fs.existsSync(t.configPath)).toBe(false);
       // Same-day rollups aren't sendable yet — even a flush stays silent.
@@ -234,8 +234,8 @@ describe('Telemetry', () => {
       await t.flushNow();
       expect(calls).toHaveLength(2);
       expect(stderrLines).toHaveLength(1);
-      expect(stderrLines[0]).toContain('codegraph telemetry off');
-      expect(stderrLines[0]).toContain('CODEGRAPH_TELEMETRY=0');
+      expect(stderrLines[0]).toContain('projectmap telemetry off');
+      expect(stderrLines[0]).toContain('PROJECTMAP_TELEMETRY=0');
       const config = JSON.parse(fs.readFileSync(t.configPath, 'utf8'));
       expect(config.machine_id).toMatch(/^[0-9a-f-]{36}$/);
       expect(config.consent_source).toBe('default-notice');
@@ -266,9 +266,9 @@ describe('Telemetry', () => {
     it('aggregates per (day, kind, name, client) and sends only completed days', async () => {
       const t = make();
       const client = { name: 'Claude Code', version: '2.1' };
-      t.recordUsage('mcp_tool', 'codegraph_explore', true, client);
-      t.recordUsage('mcp_tool', 'codegraph_explore', false, client);
-      t.recordUsage('mcp_tool', 'codegraph_explore', true, client);
+      t.recordUsage('mcp_tool', 'projectmap_explore', true, client);
+      t.recordUsage('mcp_tool', 'projectmap_explore', false, client);
+      t.recordUsage('mcp_tool', 'projectmap_explore', true, client);
       t.recordUsage('cli_command', 'query', true);
 
       // Same day: nothing is sendable yet.
@@ -285,7 +285,7 @@ describe('Telemetry', () => {
       expect(body.schema_version).toBe(3);
       const events = body.events as Array<{ event: string; ts: string; props: Record<string, unknown> }>;
       expect(events).toHaveLength(2);
-      const explore = events.find((e) => e.props.name === 'codegraph_explore')!;
+      const explore = events.find((e) => e.props.name === 'projectmap_explore')!;
       expect(explore).toMatchObject({
         event: 'usage_rollup',
         ts: '2026-06-12T12:00:00.000Z',
@@ -295,20 +295,20 @@ describe('Telemetry', () => {
       expect(fs.readFileSync(t.queuePath, 'utf8')).toContain('"status"');
     });
 
-    // Each codegraph process aggregates in memory and appends on exit. The server
+    // Each projectmap process aggregates in memory and appends on exit. The server
     // wants ONE counter per machine × day × tool, so lines for the same counter from
     // different processes must merge — not pile up one `count: 1` line per process.
     it('merges the same counter across processes into one queued line', async () => {
       const client = { name: 'Claude Code', version: '2.1' };
       for (let process = 0; process < 3; process++) {
         const t = make();
-        t.recordUsage('mcp_tool', 'codegraph_explore', process !== 1, client);
+        t.recordUsage('mcp_tool', 'projectmap_explore', process !== 1, client);
         t.recordUsage('cli_command', 'serve', true);
         t.persistSync();
       }
       const queued = fs.readFileSync(make().queuePath, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
       expect(queued).toHaveLength(2);
-      expect(queued.find((l) => l.n === 'codegraph_explore')).toMatchObject({ c: 3, e: 1, cn: 'Claude Code' });
+      expect(queued.find((l) => l.n === 'projectmap_explore')).toMatchObject({ c: 3, e: 1, cn: 'Claude Code' });
       expect(queued.find((l) => l.n === 'serve')).toMatchObject({ c: 3, e: 0 });
 
       nowValue = new Date('2026-06-13T08:00:00.000Z');
@@ -344,7 +344,7 @@ describe('Telemetry', () => {
       await t.flushNow();
       expect(calls[0]!.url).toBe(TELEMETRY_ENDPOINT);
 
-      const t2 = make({ env: { CODEGRAPH_TELEMETRY_ENDPOINT: 'http://localhost:9999/v1/events' } });
+      const t2 = make({ env: { PROJECTMAP_TELEMETRY_ENDPOINT: 'http://localhost:9999/v1/events' } });
       t2.recordLifecycle('uninstall', {});
       await t2.flushNow();
       expect(calls[1]!.url).toBe('http://localhost:9999/v1/events');
@@ -470,7 +470,7 @@ describe('Telemetry', () => {
       const found = await send({});
       expect(typeof found.container).toBe('boolean');
       expect(Object.keys(found).sort()).toEqual(
-        ['arch', 'ci', 'codegraph_version', 'container', 'events', 'machine_id', 'node_major', 'os', 'schema_version'].sort(),
+        ['arch', 'ci', 'projectmap_version', 'container', 'events', 'machine_id', 'node_major', 'os', 'schema_version'].sort(),
       );
     });
 
@@ -543,8 +543,8 @@ describe('Telemetry', () => {
   describe('protocol safety', () => {
     it('never writes to stdout', async () => {
       const stdoutSpy = vi.spyOn(process.stdout, 'write');
-      const t = make({ env: { CODEGRAPH_TELEMETRY_DEBUG: '1' } });
-      t.recordUsage('mcp_tool', 'codegraph_explore', true);
+      const t = make({ env: { PROJECTMAP_TELEMETRY_DEBUG: '1' } });
+      t.recordUsage('mcp_tool', 'projectmap_explore', true);
       t.recordLifecycle('install', { scope: 'local', kind: 'fresh' });
       await t.flushNow();
       expect(stdoutSpy).not.toHaveBeenCalled();

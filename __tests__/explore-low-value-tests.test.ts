@@ -1,5 +1,5 @@
 /**
- * codegraph_explore drops test files from its answer, and the dominant-file
+ * projectmap_explore drops test files from its answer, and the dominant-file
  * and route-file detectors skip them — but each kept a list of test names of
  * its own, so they missed every convention the engine's `isTestFile` learned
  * later: LLVM's `unittests/` trees (a helper there has no test-like name),
@@ -11,7 +11,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ToolHandler } from '../src/mcp/tools';
 
 const write = (root: string, files: Record<string, string>) => {
@@ -23,9 +23,9 @@ const write = (root: string, files: Record<string, string>) => {
 
 const renderedFiles = (text: string): string[] => [...text.matchAll(/^\*\*`([^`]+)`\*\* —/gm)].map((m) => m[1]!);
 
-describe('codegraph_explore leaves out unit tests the engine knows', () => {
+describe('projectmap_explore leaves out unit tests the engine knows', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-explore-low-value-'));
@@ -92,7 +92,7 @@ int ParsesStatements() {
 }
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {
@@ -102,7 +102,7 @@ int ParsesStatements() {
 
   it('answers from the production files, not the unit tests that call them', async () => {
     const handler = new ToolHandler(cg);
-    const result = await handler.execute('codegraph_explore', { query: 'Parser parseExpression parseStatement Lexer nextToken' });
+    const result = await handler.execute('projectmap_explore', { query: 'Parser parseExpression parseStatement Lexer nextToken' });
     const files = renderedFiles(result.content?.[0]?.text ?? '');
     expect(files).toContain('src/parser.cc');
     expect(files.filter((f) => /unittests\/|_unittest\.cc$|Test\.cpp$/.test(f))).toEqual([]);
@@ -111,7 +111,7 @@ int ParsesStatements() {
 
 describe('the route-file detector skips an e2e mock server', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-route-low-value-'));
@@ -145,7 +145,7 @@ app.get('/v1/balance', ok);
 module.exports = app;
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {

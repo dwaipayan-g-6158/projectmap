@@ -1,6 +1,6 @@
 # tree-sitter-ruby — provenance & the scanner patch
 
-The kernel's vendored C (`codegraph-kernel/grammars/ruby/`) is the `src/` of the
+The kernel's vendored C (`projectmap-kernel/grammars/ruby/`) is the `src/` of the
 [tree-sitter/tree-sitter-ruby](https://github.com/tree-sitter/tree-sitter-ruby) (MIT) **0.23.1
 crates.io tarball** (tag `v0.23.1`, commit `71bd32fb7607035768799732addba884a37a6210`), with
 `src/scanner.c` replaced by upstream's at commit
@@ -69,7 +69,7 @@ its newest commit, `ad907a69`, is the vendored one byte for byte.
 
 ## Building it
 
-The kernel compiles `parser.c` and `scanner.c` in `codegraph-kernel/build.rs` (`std c11` and
+The kernel compiles `parser.c` and `scanner.c` in `projectmap-kernel/build.rs` (`std c11` and
 `-Wno-unused-value` as the tarball's own `bindings/rust/build.rs` does, the other vendored
 grammars' flags, `-fsigned-char`, `-utf-8` for MSVC).
 
@@ -79,12 +79,12 @@ The wasm: tree-sitter-cli 0.25.10 and emsdk 4.0.4 (what the CLI's Docker fallbac
 ```bash
 curl -sL https://crates.io/api/v1/crates/tree-sitter-ruby/0.23.1/download -o ts-ruby-0.23.1.crate
 tar xzf ts-ruby-0.23.1.crate && cd tree-sitter-ruby-0.23.1
-git apply path/to/codegraph/docs/grammars/tree-sitter-ruby.patch   # src/scanner.c becomes ad907a69's
+git apply path/to/projectmap/docs/grammars/tree-sitter-ruby.patch   # src/scanner.c becomes ad907a69's
 # with emsdk 4.0.4 active (emsdk_env), from the tarball's root (grammar.js, tree-sitter.json, src/):
 npx --package tree-sitter-cli@0.25.10 tree-sitter build --wasm -o tree-sitter-ruby.wasm .
-cp tree-sitter-ruby.wasm path/to/codegraph/src/extraction/wasm/
-cp src/parser.c src/scanner.c path/to/codegraph/codegraph-kernel/grammars/ruby/
-cp src/tree_sitter/*.h path/to/codegraph/codegraph-kernel/grammars/ruby/tree_sitter/
+cp tree-sitter-ruby.wasm path/to/projectmap/src/extraction/wasm/
+cp src/parser.c src/scanner.c path/to/projectmap/projectmap-kernel/grammars/ruby/
+cp src/tree_sitter/*.h path/to/projectmap/projectmap-kernel/grammars/ruby/tree_sitter/
 ```
 
 Two builds give the same bytes: sha256
@@ -123,7 +123,7 @@ toolchain, not across them; prove a rebuild elsewhere by tables and trees, not b
 
 When upstream releases a version that holds `ad907a69` (a tag after v0.23.1, and the crate of the
 same version), the vendored copy and the patch can go: the kernel takes the crate again (`=` the
-new version in `codegraph-kernel/Cargo.toml`, `tree_sitter_ruby::LANGUAGE` in `src/langs.rs`, the
+new version in `projectmap-kernel/Cargo.toml`, `tree_sitter_ruby::LANGUAGE` in `src/langs.rs`, the
 `ruby` block out of `build.rs`), and the wasm is rebuilt from that release's tarball in the same
 change, crate and wasm moving together as `kernel-grammar-parity.test.ts` demands. A release that
 also regenerates `parser.c` (ABI 15, other tables) is a grammar bump with its own gates, not this

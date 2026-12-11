@@ -1,6 +1,6 @@
 /**
- * How a caller's call sites read, wherever callers are listed: `codegraph
- * callers`, codegraph_callers and the trail of codegraph_node (#2909). Each
+ * How a caller's call sites read, wherever callers are listed: `projectmap
+ * callers`, projectmap_callers and the trail of projectmap_node (#2909). Each
  * site is a line to edit when the symbol changes, so the list says them all,
  * up to a cap that keeps one busy caller from crowding out the rest.
  */

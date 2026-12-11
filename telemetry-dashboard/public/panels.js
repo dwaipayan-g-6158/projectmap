@@ -255,7 +255,7 @@ export const PANELS = [
   {
     id: 'production-users',
     title: 'Users',
-    note: 'Machines with CodeGraph installed for an AI agent, outside CI. A machine that only ever indexed, as a sandbox does, is not a user. Counted to four days back, once those days have arrived.',
+    note: 'Machines with ProjectMap installed for an AI agent, outside CI. A machine that only ever indexed, as a sandbox does, is not a user. Counted to four days back, once those days have arrived.',
     span: 3,
     kind: 'stat',
     source: summary,
@@ -448,7 +448,7 @@ export const PANELS = [
   {
     id: 'new-installs',
     title: 'New users over time',
-    note: 'Machines that had CodeGraph installed for an AI agent for the first time, by day. The first 30 days of the records are a gap: users already there cannot be told from new ones.',
+    note: 'Machines that had ProjectMap installed for an AI agent for the first time, by day. The first 30 days of the records are a gap: users already there cannot be told from new ones.',
     span: 6,
     kind: 'chart',
     source: series('new_installs'),
@@ -540,7 +540,7 @@ export const PANELS = [
     note: 'Machine-days per version, newest first.',
     span: 6,
     kind: 'chart',
-    source: breakdown('codegraph_version'),
+    source: breakdown('projectmap_version'),
     empty: noRows,
     chart: (d) => barChart(d),
     table: breakdownTable,

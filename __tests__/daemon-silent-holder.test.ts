@@ -17,16 +17,16 @@ import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { connectAnyDaemonCandidate, pollForDaemon } from '../src/mcp/index';
 import { connectWithHello, DAEMON_HELLO_TIMEOUT_MS } from '../src/mcp/proxy';
 import { getDaemonPidPath, getDaemonSocketCandidates } from '../src/mcp/daemon-paths';
 import { getWriterPidPath } from '../src/mcp/writer-lock';
-import { CodeGraphPackageVersion } from '../src/mcp/version';
+import { ProjectMapPackageVersion } from '../src/mcp/version';
 import { WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 import { recordSpawns, removeSpawnLog, settleLosingCandidates } from './daemon-candidates';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 /** A clock the poll runs on, moved only by its sleeps and by the probes. */
 function fakeClock(): { now(): number; sleep(ms: number): Promise<void>; advance(ms: number): void } {
@@ -128,7 +128,7 @@ describe('a probe of a pipe holder that never says hello', () => {
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(where, resolve));
     const started = Date.now();
-    expect(await connectWithHello(where, CodeGraphPackageVersion, 300)).toBeNull();
+    expect(await connectWithHello(where, ProjectMapPackageVersion, 300)).toBeNull();
     const took = Date.now() - started;
     expect(took).toBeGreaterThanOrEqual(250);
     expect(took).toBeLessThan(DAEMON_HELLO_TIMEOUT_MS);
@@ -156,7 +156,7 @@ describe('a session whose daemon never says hello', () => {
   async function project(): Promise<void> {
     root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cg-silent-holder-')));
     fs.writeFileSync(path.join(root, 'a.ts'), 'export function alpha(): number { return 1; }\n');
-    (await CodeGraph.init(root, { index: true })).close();
+    (await ProjectMap.init(root, { index: true })).close();
   }
 
   async function holdPipe(): Promise<void> {
@@ -164,7 +164,7 @@ describe('a session whose daemon never says hello', () => {
     holder = net.createServer((socket) => { held.push(socket); });
     await new Promise<void>((resolve) => holder!.listen(pipe, resolve));
     fs.writeFileSync(getDaemonPidPath(root), JSON.stringify({
-      pid: process.pid, version: CodeGraphPackageVersion, socketPath: pipe, startedAt: Date.now() - 60_000,
+      pid: process.pid, version: ProjectMapPackageVersion, socketPath: pipe, startedAt: Date.now() - 60_000,
     }));
     fs.writeFileSync(getWriterPidPath(root), JSON.stringify({
       pid: process.pid, mode: 'daemon', startedAt: Date.now() - 60_000, ready: true,
@@ -179,7 +179,7 @@ describe('a session whose daemon never says hello', () => {
     const dead = spawnSync(process.execPath, ['-e', '']).pid!;
     const pipe = getDaemonSocketCandidates(root)[0]!;
     fs.writeFileSync(getDaemonPidPath(root), JSON.stringify({
-      pid: dead, version: CodeGraphPackageVersion, socketPath: pipe, startedAt: Date.now() - 120_000,
+      pid: dead, version: ProjectMapPackageVersion, socketPath: pipe, startedAt: Date.now() - 120_000,
     }));
     fs.writeFileSync(getWriterPidPath(root), JSON.stringify({
       pid: dead, mode: 'daemon', startedAt: Date.now() - 120_000, ready: true,
@@ -192,7 +192,7 @@ describe('a session whose daemon never says hello', () => {
       cwd: os.tmpdir(),
       env: {
         ...process.env, ...recorder.env, ...env,
-        CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_UPDATE_CHECK: '1',
+        PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_UPDATE_CHECK: '1',
       },
       stdio: ['pipe', 'pipe', 'pipe'],
     }) as ChildProcessWithoutNullStreams;
@@ -221,7 +221,7 @@ describe('a session whose daemon never says hello', () => {
   }
 
   const initialize = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 't', version: '0' } } };
-  const status = (id: number) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'codegraph_status', arguments: {} } });
+  const status = (id: number) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'projectmap_status', arguments: {} } });
   const reply = (out: string, id: number) => out.split('\n').map((l) => { try { return JSON.parse(l); } catch { return null; } }).find((m) => m?.id === id);
 
   afterEach(async () => {
@@ -263,7 +263,7 @@ describe('a session whose daemon never says hello', () => {
     await project();
     await holdPipe();
     // One connect attempt: this is about how long the first one may take.
-    const session = launch({ CODEGRAPH_DAEMON_RETRY_MS: '0' });
+    const session = launch({ PROJECTMAP_DAEMON_RETRY_MS: '0' });
     session.send(initialize);
     session.send(status(2));
     const took = await session.replyTo(2);
@@ -272,13 +272,13 @@ describe('a session whose daemon never says hello', () => {
     expect(took, session.err()).not.toBeNull();
     expect(took!).toBeLessThan(30_000);
     expect(session.err()).toContain('Shared daemon unavailable; serving this session in-process');
-    expect(reply(session.out(), 2).result.content[0].text).toContain('CodeGraph Status');
+    expect(reply(session.out(), 2).result.content[0].text).toContain('ProjectMap Status');
   }, 90_000);
 
   it('hands the session to the daemon that replaces the silent one', async () => {
     await project();
     await holdPipe();
-    const session = launch({ CODEGRAPH_DAEMON_RETRY_MS: '1000', CODEGRAPH_DAEMON_IDLE_TIMEOUT_MS: '1000' });
+    const session = launch({ PROJECTMAP_DAEMON_RETRY_MS: '1000', PROJECTMAP_DAEMON_IDLE_TIMEOUT_MS: '1000' });
     session.send(initialize);
     session.send(status(2));
     expect(await session.replyTo(2), session.err()).not.toBeNull();

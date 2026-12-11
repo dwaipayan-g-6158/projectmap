@@ -5,13 +5,13 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { selectSummaryInputs, looksSecret, MAX_OUTLINE_CHARS } from '../src/summaries/select';
 import { loadSummariesExcludePatterns, clearProjectConfigCache } from '../src/project-config';
 import { isSecretPath } from '../src/docs/doc-files';
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 let result: ReturnType<typeof selectSummaryInputs>;
 
 function put(rel: string, text: string) {
@@ -22,7 +22,7 @@ const reasonOf = (p: string) => result.skipped.find((s) => s.path === p)?.reason
 const inputOf = (p: string) => result.inputs.find((i) => i.path === p);
 
 beforeAll(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summary-select-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-summary-select-'));
   put('.env', 'TOKEN=abc\n');
   put('id_rsa', '-----BEGIN OPENSSH PRIVATE KEY-----\n');
   put('secrets.json', '{"k": "v"}\n');
@@ -38,7 +38,7 @@ beforeAll(async () => {
     Array.from({ length: 9000 }, (_, i) => 'export const w' + i + ' = ' + i + ';').join('\n'));
   put('docs/huge.md', '# Huge\n' + 'word '.repeat(50_000));
   put('fixtures/x.ts', 'export function x() { return 3; }\n');
-  cg = CodeGraph.initSync(dir);
+  cg = ProjectMap.initSync(dir);
   await cg.indexAll();
   result = selectSummaryInputs(cg, cg.getDocStore(), dir);
 }, 180_000);
@@ -141,20 +141,20 @@ describe('isSecretPath', () => {
   });
 });
 
-describe('summaries.exclude in codegraph.json', () => {
+describe('summaries.exclude in projectmap.json', () => {
   it('reads the patterns and skips bad entries', () => {
-    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summary-exclude-'));
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-summary-exclude-'));
     try {
-      fs.writeFileSync(path.join(d, 'codegraph.json'), JSON.stringify({ summaries: { exclude: ['__tests__/fixtures/**', '', 3] } }));
+      fs.writeFileSync(path.join(d, 'projectmap.json'), JSON.stringify({ summaries: { exclude: ['__tests__/fixtures/**', '', 3] } }));
       clearProjectConfigCache();
       expect(loadSummariesExcludePatterns(d)).toEqual(['__tests__/fixtures/**']);
     } finally { fs.rmSync(d, { recursive: true, force: true }); }
   });
 
   it('is empty without the key', () => {
-    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summary-exclude-'));
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-summary-exclude-'));
     try {
-      fs.writeFileSync(path.join(d, 'codegraph.json'), JSON.stringify({ exclude: ['vendor/'] }));
+      fs.writeFileSync(path.join(d, 'projectmap.json'), JSON.stringify({ exclude: ['vendor/'] }));
       clearProjectConfigCache();
       expect(loadSummariesExcludePatterns(d)).toEqual([]);
     } finally { fs.rmSync(d, { recursive: true, force: true }); }

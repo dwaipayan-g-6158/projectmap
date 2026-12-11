@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { Node, UnresolvedReference } from '../src/types';
 import { ReferenceResolver, createResolver, ResolutionContext } from '../src/resolution';
 import { matchReference, resolveMethodOnType, matchByQualifiedName, matchByExactName, preferCallSiteFile, matchMethodCall } from '../src/resolution/name-matcher';
@@ -20,11 +20,11 @@ import { DatabaseConnection } from '../src/db';
 
 describe('Resolution Module', () => {
   let tempDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeEach(() => {
     // Create temp directory
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-resolution-test-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-resolution-test-'));
   });
 
   afterEach(() => {
@@ -34,7 +34,7 @@ describe('Resolution Module', () => {
     // Windows releasing the SQLite handles slightly after close() returns.
     if (cg) {
       cg.destroy();
-      cg = undefined as unknown as CodeGraph;
+      cg = undefined as unknown as ProjectMap;
     }
     fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5 });
   });
@@ -49,7 +49,7 @@ describe('Resolution Module', () => {
       'int plain_func(void) { return 42; }',
       '',
     ].join('\n'));
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     const functions = cg.getNodesByKind('function');
     const recovered = functions.find((n) => n.name === 'get_version');
     expect(recovered).toBeDefined();
@@ -59,7 +59,7 @@ describe('Resolution Module', () => {
     expect(cg.getCallees(caller.id).map((c) => c.node.id)).toContain(recovered!.id);
     expect(functions.map((n) => n.name)).toContain('plain_func');
     const { ToolHandler } = await import('../src/mcp/tools');
-    const result = await new ToolHandler(cg).execute('codegraph_explore', { query: 'use_it get_version helper' });
+    const result = await new ToolHandler(cg).execute('projectmap_explore', { query: 'use_it get_version helper' });
     expect(result.isError).toBeUndefined();
     const text = result.content[0]!.text!;
     expect(text).toContain('Flow');
@@ -71,7 +71,7 @@ describe('Resolution Module', () => {
     fs.writeFileSync(path.join(tempDir, 'foreign.py'), 'class ForeignThing:\n    pass\ndef mystery():\n    pass\n');
     fs.writeFileSync(path.join(tempDir, 'caller.ts'), 'export function build() { return new ForeignThing(); }');
     fs.writeFileSync(path.join(tempDir, 'Caller.swift'), 'func consumer() { mystery() }');
-    cg = await CodeGraph.init(tempDir, { silent: true });
+    cg = await ProjectMap.init(tempDir, { silent: true });
     await cg.indexAll();
     for (const name of ['build', 'consumer']) {
       const caller = cg.getNodesByName(name).find((n) => n.kind === 'function')!;
@@ -974,7 +974,7 @@ from store.rows import (Row, Col)
   });
 
   describe('Integration Tests', () => {
-    it('should create resolver from CodeGraph instance', async () => {
+    it('should create resolver from ProjectMap instance', async () => {
       // Create a simple TypeScript project
       fs.writeFileSync(
         path.join(tempDir, 'package.json'),
@@ -1008,7 +1008,7 @@ function processDate(input: string): string {
       );
 
       // Initialize and index
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       // Check that resolver detected React framework
       const frameworks = cg.getDetectedFrameworks();
@@ -1041,7 +1041,7 @@ function main(): void {
 }`
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       // Run reference resolution
       const result = cg.resolveReferences();
@@ -1070,7 +1070,7 @@ def bootstrap():
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const bootstrap = cg
@@ -1101,7 +1101,7 @@ void initialize() { Packet(); }
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const packet = cg.getNodesByKind('union').find((n) => n.name === 'Packet');
@@ -1130,7 +1130,7 @@ int invoke() { return Ops::run(); }
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const invoke = cg.getNodesByKind('function').find((n) => n.name === 'invoke');
@@ -1162,7 +1162,7 @@ impl Describe for Ctl { fn describe(&self) -> String { "ctl".into() } }
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const methods = cg.getNodesByKind('method');
       const traitMethod = methods.find((n) => n.qualifiedName === 'Describe::describe');
@@ -1213,7 +1213,7 @@ impl<T> Source for BufSource<T> {
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const methods = cg.getNodesByKind('method');
       const traitDecls = methods.filter((n) => n.qualifiedName === 'Source::read');
@@ -1276,7 +1276,7 @@ impl<T> Source for BufSource<T> {
         'inner.rs': 'pub struct Inner {\n    pub n: usize,\n}\n\nimpl Inner {\n    pub fn run(&mut self) {\n        self.n += 1;\n    }\n}\n',
         'outer.rs': 'use crate::inner::Inner;\n\npub struct Outer {\n    pub inner: Inner,\n}\n\nimpl Outer {\n    pub fn run(&mut self) {\n        self.inner.run();\n    }\n}\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('Outer::run')).toEqual([
         { target: 'Inner::run', resolvedBy: 'instance-method', provenance: undefined },
       ]);
@@ -1291,7 +1291,7 @@ impl<T> Source for BufSource<T> {
           'pub struct Scanner {\n    its: std::vec::IntoIter<u8>,\n}\n\nimpl Scanner {\n    pub fn next(&mut self) -> Option<u8> {\n        self.its.next()\n    }\n}\n\n' +
           'pub struct Other { pub n: u8 }\nimpl Other {\n    pub fn next(&mut self) -> Option<u8> {\n        None\n    }\n}\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('Scanner::next')).toEqual([]);
     });
 
@@ -1307,7 +1307,7 @@ impl<T> Source for BufSource<T> {
           "pub struct Borrowed<'a> { inner: &'a mut Inner }\nimpl<'a> Borrowed<'a> {\n    pub fn go(&mut self) { self.inner.run(); }\n}\n\n" +
           'pub struct Optional { inner: Option<Inner> }\nimpl Optional {\n    pub fn go(&mut self) { self.inner.take(); }\n}\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('Boxed::go').map((c) => c.target)).toEqual(['Inner::run']);
       expect(callsFrom('Borrowed::go').map((c) => c.target)).toEqual(['Inner::run']);
       expect(callsFrom('Optional::go')).toEqual([]);
@@ -1320,7 +1320,7 @@ impl<T> Source for BufSource<T> {
           'pub struct Holder<T> { item: T }\nimpl<T> Holder<T> {\n    pub fn go(&mut self) { self.item.run(); }\n}\n\n' +
           'pub struct Countdown { pub n: usize }\nimpl Countdown {\n    pub fn run(&mut self) {\n        if self.n > 0 {\n            self.n -= 1;\n            self.run();\n        }\n    }\n}\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // `T` names no project type: no edge, and in particular not `Inner::run`.
       expect(callsFrom('Holder::go')).toEqual([]);
       // A bare `self` receiver is untouched — real recursion stays a self-edge.
@@ -1338,7 +1338,7 @@ impl<T> Source for BufSource<T> {
           'pub struct Decoy { pub n: i32 }\n\nimpl Decoy {\n    pub fn reset(&mut self) { self.n = 0; }\n}\n\n' +
           'impl Target {\n    pub fn run(&mut self) { self.reset(); }\n}\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(callsFrom('Target::run')).toEqual([
         { target: 'Target::reset', resolvedBy: 'qualified-name', provenance: undefined },
@@ -1355,7 +1355,7 @@ impl<T> Source for BufSource<T> {
           'pub struct Target { pub n: i32 }\nimpl Target {\n    pub fn reset(&mut self) { self.n = -1; }\n}\n' +
           'impl Target {\n    pub fn run(&mut self) { self.reset(); }\n}\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(callsFrom('Target::run').map((c) => c.target)).toEqual(['Target::reset']);
     });
@@ -1375,7 +1375,7 @@ impl<T> Source for BufSource<T> {
           '    pub fn free(&mut self) { reset(); }\n' +
           '    pub fn absent(&mut self) { self.missing(); }\n}\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(callsFrom('Target::free').map((c) => c.target)).toEqual(['reset']);
       // Nothing on the owner is named `missing`, so no edge at all.
@@ -1390,7 +1390,7 @@ impl<T> Source for BufSource<T> {
           'pub struct Doer { pub n: i32 }\nimpl Doer {\n    pub fn step(&mut self) { self.n = 1; }\n}\n' +
           'impl Run for Doer {\n    fn go(&mut self) { self.step(); }\n}\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       expect(callsFrom('Doer::go').map((c) => c.target)).toEqual(['Doer::step']);
     });
@@ -1409,7 +1409,7 @@ impl<T> Source for BufSource<T> {
           'pub struct UsesBuf { pub src: BufSource<u8> }\nimpl UsesBuf {\n    pub fn go(&mut self) -> usize { self.src.read() }\n}\n\n' +
           'pub struct UsesDyn { pub src: Box<dyn Source> }\nimpl UsesDyn {\n    pub fn go(&mut self) -> usize { self.src.read() }\n}\n',
       });
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('UsesFile::go').map((c) => c.target)).toEqual(['FileSource::read']);
       expect(callsFrom('UsesBuf::go').map((c) => c.target)).toEqual(['BufSource::read']);
       expect(callsFrom('UsesDyn::go').map((c) => c.target)).toEqual(['Source::read']);
@@ -1434,7 +1434,7 @@ int runHeap(int a, int b) { Calculator* c = new Calculator(0); return c->add(a, 
 void noise() { int x(5); int y{6}; Calculator deferred; }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const fn = (name: string) => cg.getNodesByKind('function').find((n) => n.name === name)!;
       const instTargets = (name: string) =>
@@ -1470,7 +1470,7 @@ void noise() { int x(5); int y{6}; Calculator deferred; }
         `import { Foo } from './helpers';\nexport function run() { return Foo.bar(41); }\n`
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const bar = cg.getNodesByKind('method').find((n) => n.name === 'bar');
@@ -1534,7 +1534,7 @@ func UsePkga() {
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const usePkga = cg.getNodesByKind('function').filter((n) => n.name ==='UsePkga')[0];
       expect(usePkga).toBeDefined();
@@ -1579,7 +1579,7 @@ func UseAliased() {
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const useAliased = cg.getNodesByKind('function').filter((n) => n.name ==='UseAliased')[0];
       expect(useAliased).toBeDefined();
@@ -1621,7 +1621,7 @@ def external_caller():
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const caller = cg.getNodesByKind('function').filter((n) => n.name === 'caller')[0];
       expect(caller).toBeDefined();
@@ -1674,7 +1674,7 @@ def add_outcome(row):
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const ledgerAppend = cg
         .getNodesByKind('function')
@@ -1728,7 +1728,7 @@ def plain_import_caller():
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const fromImportCaller = cg.getNodesByKind('function').filter((n) => n.name === 'from_import_caller')[0];
       expect(fromImportCaller).toBeDefined();
@@ -1788,7 +1788,7 @@ def plain_import_caller():
         'package other\n\ntype Box struct{ w int }\n'
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const methodsOf = (typeName: string, file: string): string[] => {
         const node = cg
@@ -1820,7 +1820,7 @@ def plain_import_caller():
       // so the camelCase receiver↔type word overlap pulls the call to
       // `RecorderHandle::stop` instead of the look-alike class.
       fs.mkdirSync(path.join(tempDir, 'voice'));
-      fs.mkdirSync(path.join(tempDir, 'codegraph'));
+      fs.mkdirSync(path.join(tempDir, 'projectmap'));
 
       fs.writeFileSync(
         path.join(tempDir, 'voice', 'recorder.ts'),
@@ -1839,7 +1839,7 @@ export async function finaliseRecording(recorder: RecorderHandle) {
 `
       );
       fs.writeFileSync(
-        path.join(tempDir, 'codegraph', 'stdio-client.ts'),
+        path.join(tempDir, 'projectmap', 'stdio-client.ts'),
         `export class StdioMcpClient {
   private stopped = false;
   async stop(): Promise<void> { this.stopped = true; }
@@ -1847,7 +1847,7 @@ export async function finaliseRecording(recorder: RecorderHandle) {
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const handleStop = cg
         .getNodesByKind('method')
@@ -1914,7 +1914,7 @@ public class Handler {
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const use = cg
         .getNodesByKind('method')
@@ -1970,7 +1970,7 @@ class Handler {
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const use = cg
         .getNodesByKind('method')
@@ -2013,7 +2013,7 @@ public class DataExporter
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const sessionDto = cg
         .getNodesByKind('class')
@@ -2061,7 +2061,7 @@ public sealed class OrderService(IRepo repo, [FromKeyedServices("primary")] ICac
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const svc = cg.getNodesByKind('class').find((n) => n.name === 'OrderService');
       expect(svc).toBeDefined();
@@ -2089,7 +2089,7 @@ func main() {
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
 
       const mainFn = cg.getNodesByKind('function').filter((n) => n.name ==='main')[0];
       const calls = cg.getOutgoingEdges(mainFn!.id).filter((e) => e.kind === 'calls');
@@ -2178,7 +2178,7 @@ func main() {
         `class Logger { public: void log() { int b = 2; } };\nvoid useB() { Logger lg; lg.log(); }\n`,
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const logInDir = (dir: string) =>
@@ -2250,7 +2250,7 @@ func main() {
         `class Logger { static log() { return 2; } }\nexport function useB() { return Logger.log(); }\n`,
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const logInDir = (dir: string) =>
@@ -2284,7 +2284,7 @@ func main() {
         `class Logger { public: static void log() { int b = 2; } };\nvoid useB() { Logger::log(); }\n`,
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const logInDir = (dir: string) =>
@@ -2316,7 +2316,7 @@ func main() {
         `local M = {}\nfunction M.namedFn() return util.helper() end\nM.assignedFn = function() return util.helper() end\nM.callbacks = { onStart = function() return util.helper() end }\nreturn M\n`
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const helper = cg
@@ -2389,7 +2389,7 @@ func main() {
         path.join(tempDir, 'svc.ts'),
         `class Logger { log() { return 1; } }\nexport function use() { const lg = new Logger(); return lg.log(); }\n`,
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const resolver = (cg as unknown as { resolver: ReferenceResolver }).resolver;
       const ctx = (resolver as unknown as { context: ResolutionContext }).context;
 
@@ -2414,7 +2414,7 @@ func main() {
         path.join(tempDir, 'b.ts'),
         `import { fnA } from './a';\nexport function fnD() { return fnA(); }\n`,
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const resolver = (cg as unknown as { resolver: ReferenceResolver }).resolver;
 
       // `init({ index: true })` already ran resolution, so feed the batch
@@ -2523,7 +2523,7 @@ ${receivers.map((receiver, i) => `export function nested${i}(holder, höldér) {
       // A dotted chain stays in the index, unresolved, as the call's evidence
       // (#1790 dropped these calls outright).
       const kept: Record<number, string> = { 0: 'holder.values.get', 6: 'imported.values.get', 7: 'data.holder.values.get' };
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       for (let i = 0; i < receivers.length; i++) {
         const caller = cg.getNodesByName(`nested${i}`).find(n => n.kind === 'function')!;
         const callees = cg.getCallees(caller.id).filter(({ edge }) => edge.kind === 'calls');
@@ -2562,7 +2562,7 @@ export function useProjectCache() {
   return cache.has('answer');
 }
 `);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       for (const name of ['useLocalMap', 'useNestedMap', 'useProjectCache']) {
@@ -2593,7 +2593,7 @@ export class PaneManager {
   split(): string { return "new pane"; }
 }
 `);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const caller = cg.getNodesByName('snapshot').find((n) => n.kind === 'function');
@@ -2620,7 +2620,7 @@ export async function drive(): Promise<string> {
   return handle.run();
 }
 `);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const caller = cg.getNodesByName('drive').find((n) => n.kind === 'function');
@@ -2642,7 +2642,7 @@ export function useShadow() {
   return values.get();
 }
 `);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const caller = cg.getNodesByName('useShadow').find((n) => n.kind === 'function');
       expect(caller).toBeDefined();
       expect(cg.getCallees(caller!.id).filter(({ edge }) => edge.kind === 'calls').map(({ node }) => node.qualifiedName))
@@ -2662,7 +2662,7 @@ export function annotated(values: ${type}<string>) {
   return values.${method}();
 }
 `);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
       expect(cg.getNodesByKind('method').some((n) => n.name === method)).toBe(true);
       for (const name of ['constructed', 'annotated']) {
@@ -2717,7 +2717,7 @@ export function annotated(values: ${type}<string>) {
     for (const c of cases) {
       it(`resolves a local-variable method call — ${c.lang}`, async () => {
         fs.writeFileSync(path.join(tempDir, c.file), c.src);
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         cg.resolveReferences();
 
         const logMethod = cg
@@ -2742,7 +2742,7 @@ export function annotated(values: ${type}<string>) {
         path.join(tempDir, 'svc.rb'),
         `class Logger\n  def log\n    1\n  end\nend\ndef run\n  lg = Logger.new\n  lg.log\nend\n`,
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const run = cg.getNodesByKind('function').find((n) => n.name === 'run')!;
@@ -2770,7 +2770,7 @@ export function annotated(values: ${type}<string>) {
           `export function use(lg: Logger) { return lg.log(); }\n` +
           `export function useOther(o: Other) { return o.log(); }\n`,
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const classes = cg.getNodesByKind('class');
@@ -2821,7 +2821,7 @@ export function annotated(values: ${type}<string>) {
     for (const c of typedParamCases) {
       it(`infers a typed-parameter receiver, disambiguating same-named methods — ${c.lang} (#1125)`, async () => {
         fs.writeFileSync(path.join(tempDir, c.file), c.src);
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         cg.resolveReferences();
 
         const methods = cg.getNodesByKind('method').filter((n) => n.name === c.method);
@@ -2862,7 +2862,7 @@ export function annotated(values: ${type}<string>) {
     for (const c of pascalMethodCases) {
       it(`resolves a PascalCase method call without self-matching the annotation pattern — ${c.lang} (#1124)`, async () => {
         fs.writeFileSync(path.join(tempDir, c.file), c.src);
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         cg.resolveReferences();
 
         const methods = cg.getNodesByKind('method').filter((n) => n.name === 'Log');
@@ -3000,7 +3000,7 @@ export function annotated(values: ${type}<string>) {
         })
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       // The two pickMe nodes live in different files. The aliased
@@ -3032,7 +3032,7 @@ export function annotated(values: ${type}<string>) {
         `import { aFn } from './a';\nexport function bFn(): void { aFn(); }\n`
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // No tsconfig present — index should still complete and the
       // relative-import-based call edge should be created.
       const aFn = cg.getNodesByKind('function').find((n) => n.name === 'aFn');
@@ -3065,7 +3065,7 @@ export function annotated(values: ${type}<string>) {
         `import { signIn } from './all';\nexport function go(): void { signIn(); }\n`
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const signInNode = cg
@@ -3094,7 +3094,7 @@ export function annotated(values: ${type}<string>) {
         `import { login } from './index';\nexport function go(): void { login(); }\n`
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const signInNode = cg
@@ -3129,7 +3129,7 @@ export function annotated(values: ${type}<string>) {
         `<script lang="ts">\n  import { Foo } from './lib';\n</script>\n\n<Foo />\n`
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const fooNode = cg
@@ -3161,7 +3161,7 @@ export function annotated(values: ${type}<string>) {
         `---\nimport PostCard from '../components/PostCard.astro';\n---\n<PostCard date={new Date()} />\n`
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       // Hop 1: page → component (template tag through the frontmatter import)
@@ -3205,7 +3205,7 @@ export function annotated(values: ${type}<string>) {
         `import { helper } from './';\nexport function go2(): void { helper(); }\n`
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const helperNode = cg
@@ -3245,7 +3245,7 @@ export function annotated(values: ${type}<string>) {
         `<script lang="ts">\n  import { Thing } from '@scope/ui/widgets';\n</script>\n\n<Thing />\n`
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const buttonNode = cg
@@ -3276,7 +3276,7 @@ export function annotated(values: ${type}<string>) {
         `<script lang="ts">\nimport { run } from './';\nexport default { mounted() { run(); } };\n</script>\n<template><div/></template>\n`
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const runNode = cg
@@ -3307,7 +3307,7 @@ export function annotated(values: ${type}<string>) {
         `<script setup lang="ts">\nimport { Thing } from './lib';\n</script>\n<template>\n  <Thing />\n</template>\n`
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const widgetNode = cg
@@ -3326,7 +3326,7 @@ export function annotated(values: ${type}<string>) {
     // unreachable. Literal receivers now emit no call ref at all, and
     // exact-match refuses candidates nested in a function the ref isn't in.
     it("str-literal builtin calls don't bind to project symbols; nested locals only resolve from inside their container", async () => {
-      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-1230-'));
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-1230-'));
       try {
         fs.writeFileSync(
           path.join(tmpDir, 'repro.py'),
@@ -3343,7 +3343,7 @@ def report_missing(unresolved):
 `
         );
 
-        const cg = CodeGraph.initSync(tmpDir);
+        const cg = ProjectMap.initSync(tmpDir);
         await cg.indexAll();
 
         const join = (await cg.searchNodes('join', { limit: 5 })).find(
@@ -3378,7 +3378,7 @@ def report_missing(unresolved):
     // external field types produce NO edge; in-project ones produce the
     // correct edge (new recall).
     it('external receiver types produce no edge; in-project field chains resolve correctly', async () => {
-      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-1276-'));
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-1276-'));
       try {
         fs.writeFileSync(path.join(tmpDir, 'go.mod'), 'module example.com/app\n\ngo 1.22\n');
         fs.mkdirSync(path.join(tmpDir, 'flow'));
@@ -3416,7 +3416,7 @@ func (r *Repo) Save() {
 `
         );
 
-        const cg = CodeGraph.initSync(tmpDir);
+        const cg = ProjectMap.initSync(tmpDir);
         await cg.indexAll();
 
         // The unrelated local interface's methods have NO callers — the
@@ -3451,7 +3451,7 @@ func (r *Repo) Save() {
     }, 30000);
 
     it('unexported field types resolve; stdlib-qualified types never bind a same-named local decoy', async () => {
-      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-1276b-'));
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-1276b-'));
       try {
         fs.writeFileSync(path.join(tmpDir, 'go.mod'), 'module example.com/b\n\ngo 1.22\n');
         fs.writeFileSync(
@@ -3487,7 +3487,7 @@ func (mx *Mux) dispatch() {
 `
         );
 
-        const cg = CodeGraph.initSync(tmpDir);
+        const cg = ProjectMap.initSync(tmpDir);
         await cg.indexAll();
 
         // Unexported in-package field type: chain resolves (chi's mx.tree shape),
@@ -3522,7 +3522,7 @@ func (mx *Mux) dispatch() {
     // of the method missed every cross-file use. The import path now infers
     // the value's type from its own declaration and resolves the member on it.
     it('cross-file call through an imported singleton resolves to the class method', async () => {
-      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-1292-'));
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-1292-'));
       try {
         fs.mkdirSync(path.join(tmpDir, 'src'));
         fs.writeFileSync(
@@ -3550,7 +3550,7 @@ export function callFromImportedFile(): void {
 `
         );
 
-        const cg = CodeGraph.initSync(tmpDir);
+        const cg = ProjectMap.initSync(tmpDir);
         await cg.indexAll();
 
         const method = (await cg.searchNodes('notifyJoinGuildStatus', { limit: 5 })).find(
@@ -3576,14 +3576,14 @@ export function callFromImportedFile(): void {
     // constant's extent, so `api.call()` resolved to nothing in the defining
     // file and to the CONSTANT through an import — zero callers everywhere.
     const setup = (files: Record<string, string>) => {
-      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-1573-'));
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-1573-'));
       for (const [name, content] of Object.entries(files)) {
         fs.mkdirSync(path.dirname(path.join(tmpDir, name)), { recursive: true });
         fs.writeFileSync(path.join(tmpDir, name), content);
       }
       return tmpDir;
     };
-    const callersOf = async (cg: CodeGraph, name: string, kind: string, filePath?: string) => {
+    const callersOf = async (cg: ProjectMap, name: string, kind: string, filePath?: string) => {
       const target = (await cg.searchNodes(name, { limit: 20 })).find(
         (r) => r.node.kind === kind && r.node.name === name && (!filePath || r.node.filePath === filePath)
       );
@@ -3605,7 +3605,7 @@ export function crossFileCaller() { return obj.m() + C.s(); }
 `,
       });
       try {
-        const cg = CodeGraph.initSync(tmpDir);
+        const cg = ProjectMap.initSync(tmpDir);
         await cg.indexAll();
 
         expect(await callersOf(cg, 'm', 'function', 'a.ts')).toEqual(['crossFileCaller', 'sameFileCallers']);
@@ -3643,7 +3643,7 @@ export function useGet() { return api.get(); }
 `,
       });
       try {
-        const cg = CodeGraph.initSync(tmpDir);
+        const cg = ProjectMap.initSync(tmpDir);
         await cg.indexAll();
 
         const calls = (await cg.searchNodes('call', { limit: 20 }))
@@ -3676,7 +3676,7 @@ export function remoteUse() { return obj.m(); }
 `,
       });
       try {
-        const cg = CodeGraph.initSync(tmpDir);
+        const cg = ProjectMap.initSync(tmpDir);
         await cg.indexAll();
         // `obj` holds a call result, not a literal: the same-named top-level
         // `m` lies outside its declaration, so containment finds nothing and
@@ -3700,7 +3700,7 @@ export function remoteUse() { return obj.m(); }
     // shape. The member's function is declared OUTSIDE the literal, so the
     // containment lookup of #1573 found nothing and `api.getUser()` in the
     // literal's own file resolved to no function at all.
-    const callersOf = (cg: CodeGraph, name: string, filePath: string): string[] => {
+    const callersOf = (cg: ProjectMap, name: string, filePath: string): string[] => {
       const target = cg
         .getNodesInFile(filePath)
         .find((n) => n.name === name && (n.kind === 'function' || n.kind === 'method'));
@@ -3713,7 +3713,7 @@ export function remoteUse() { return obj.m(); }
     };
 
     it('resolves same-file and imported calls through shorthand and identifier-valued members', async () => {
-      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-1932-'));
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-1932-'));
       fs.writeFileSync(
         path.join(tmpDir, 'a.ts'),
         `import { imported } from './d';
@@ -3758,7 +3758,7 @@ export function frozenCaller() { return frozen.frozenFn(); }
 `
       );
       try {
-        const cg = CodeGraph.initSync(tmpDir);
+        const cg = ProjectMap.initSync(tmpDir);
         await cg.indexAll();
         // A literal handed straight to a wrapper still names its members.
         expect(callersOf(cg, 'frozenFn', 'e.ts')).toEqual(['frozenCaller']);
@@ -3775,7 +3775,7 @@ export function frozenCaller() { return frozen.frozenFn(); }
     }, 30000);
 
     it('never follows a property key, a nested object, or a shadowed binding', async () => {
-      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-1932-'));
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-1932-'));
       fs.writeFileSync(
         path.join(tmpDir, 'c.ts'),
         `function keyOnly() { return 1; }
@@ -3795,7 +3795,7 @@ export function makeApi(shadowed: () => number) {
 `
       );
       try {
-        const cg = CodeGraph.initSync(tmpDir);
+        const cg = ProjectMap.initSync(tmpDir);
         await cg.indexAll();
 
         expect(callersOf(cg, 'keyOnly', 'c.ts')).toEqual([]);
@@ -3815,7 +3815,7 @@ export function makeApi(shadowed: () => number) {
     // qualifiedName previously dropped the namespace (`ManifestStartup::Apply`
     // vs the class's `simulator::ManifestStartup`), so `callers` came up empty.
     it('resolves simulator::ManifestStartup::Apply(...) from another file', async () => {
-      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-1291-'));
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-1291-'));
       try {
         fs.writeFileSync(
           path.join(tmpDir, 'manifest_startup.h'),
@@ -3850,7 +3850,7 @@ int run() {
 `
         );
 
-        const cg = CodeGraph.initSync(tmpDir);
+        const cg = ProjectMap.initSync(tmpDir);
         await cg.indexAll();
 
         const applyDefs = (await cg.searchNodes('Apply', { limit: 20 })).filter(
@@ -4088,7 +4088,7 @@ int run() {
 
     it('should discover include directories from compile_commands.json', () => {
       // Create a temp project with compile_commands.json
-      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-test-'));
+      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-test-'));
       try {
         const compileDb = [
           {
@@ -4118,7 +4118,7 @@ int run() {
     });
 
     it('should fall back to heuristic include dirs when no compile_commands.json', () => {
-      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-test-'));
+      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-test-'));
       try {
         // Create include/ and src/ directories with headers
         fs.mkdirSync(path.join(tempProject, 'include'), { recursive: true });
@@ -4147,7 +4147,7 @@ int run() {
     // "exclude objc dirs" refactor breaks loudly and reviewers see the
     // trade-off explicitly.
     it('heuristic claims any top-level dir containing .h files, including Obj-C', () => {
-      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-test-'));
+      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-test-'));
       try {
         // C++ side: an `cppmod` dir with a .hpp (C++-only extension)
         fs.mkdirSync(path.join(tempProject, 'cppmod'), { recursive: true });
@@ -4172,7 +4172,7 @@ int run() {
     // edge). This pins the include-dir resolution path so the headline PR
     // feature can't silently regress to a no-op in the indexing flow.
     it('connects #include to the real header file via include-dir scan (end-to-end)', async () => {
-      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-e2e-'));
+      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-e2e-'));
       try {
         fs.mkdirSync(path.join(tempProject, 'include'), { recursive: true });
         fs.mkdirSync(path.join(tempProject, 'src'), { recursive: true });
@@ -4185,7 +4185,7 @@ int run() {
           `#include "utils.h"\n#include <vector>\nint main(){ return add(1,2); }\n`
         );
 
-        cg = await CodeGraph.init(tempProject, { index: true });
+        cg = await ProjectMap.init(tempProject, { index: true });
 
         // Sanity: file nodes exist for the header and the cpp.
         const allFiles = cg.getStats();
@@ -4194,7 +4194,7 @@ int run() {
         // The `#include "utils.h"` edge should target the real
         // `include/utils.h` file node — not a floating `import` node
         // living inside main.cpp.
-        const db = DatabaseConnection.open(path.join(tempProject, '.codegraph', 'codegraph.db'));
+        const db = DatabaseConnection.open(path.join(tempProject, '.projectmap', 'projectmap.db'));
         const rows = db.getDb().prepare(`
           select dst.kind as dstKind, dst.file_path as dstPath
           from edges e
@@ -4220,7 +4220,7 @@ int run() {
         // database makes the removal fail with EPERM.
         if (cg) {
           cg.close();
-          cg = undefined as unknown as CodeGraph;
+          cg = undefined as unknown as ProjectMap;
         }
         fs.rmSync(tempProject, { recursive: true, force: true });
       }
@@ -4247,8 +4247,8 @@ struct Node : public Base<double> {};          // struct inheriting a template
 class Both : public Base<char>, public Plain {}; // templated + plain in one clause
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
-      const db = DatabaseConnection.open(path.join(tempDir, '.codegraph', 'codegraph.db'));
+      cg = await ProjectMap.init(tempDir, { index: true });
+      const db = DatabaseConnection.open(path.join(tempDir, '.projectmap', 'projectmap.db'));
       const edges = db
         .getDb()
         .prepare(
@@ -4295,7 +4295,7 @@ class Both : public Base<char>, public Plain {}; // templated + plain in one cla
     });
 
     it('resolves require_once to a file→file imports edge (#660)', async () => {
-      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-php-e2e-'));
+      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-php-e2e-'));
       try {
         fs.mkdirSync(path.join(tempProject, 'src'), { recursive: true });
         fs.writeFileSync(
@@ -4307,12 +4307,12 @@ class Both : public Base<char>, public Plain {}; // templated + plain in one cla
           `<?php\nrequire_once("lib.php");\necho greet();\n`
         );
 
-        cg = await CodeGraph.init(tempProject, { index: true });
+        cg = await ProjectMap.init(tempProject, { index: true });
 
         // reporter's repro: page.php's `require_once("lib.php")` must resolve
         // to the real src/lib.php file node — a file→file `imports` edge, so
         // callers(lib.php) now includes page.php.
-        const db = DatabaseConnection.open(path.join(tempProject, '.codegraph', 'codegraph.db'));
+        const db = DatabaseConnection.open(path.join(tempProject, '.projectmap', 'projectmap.db'));
         const rows = db.getDb().prepare(`
           select dst.kind as dstKind, dst.file_path as dstPath
           from edges e
@@ -4333,14 +4333,14 @@ class Both : public Base<char>, public Plain {}; // templated + plain in one cla
         // database makes the removal fail with EPERM.
         if (cg) {
           cg.close();
-          cg = undefined as unknown as CodeGraph;
+          cg = undefined as unknown as ProjectMap;
         }
         fs.rmSync(tempProject, { recursive: true, force: true });
       }
     });
 
     it('resolves a subdirectory include path to the correct file (#660)', async () => {
-      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-php-subdir-'));
+      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-php-subdir-'));
       try {
         fs.mkdirSync(path.join(tempProject, 'inc'), { recursive: true });
         fs.writeFileSync(
@@ -4352,9 +4352,9 @@ class Both : public Base<char>, public Plain {}; // templated + plain in one cla
           `<?php\nrequire "inc/db.php";\nquery();\n`
         );
 
-        cg = await CodeGraph.init(tempProject, { index: true });
+        cg = await ProjectMap.init(tempProject, { index: true });
 
-        const db = DatabaseConnection.open(path.join(tempProject, '.codegraph', 'codegraph.db'));
+        const db = DatabaseConnection.open(path.join(tempProject, '.projectmap', 'projectmap.db'));
         const rows = db.getDb().prepare(`
           select dst.kind as dstKind, dst.file_path as dstPath
           from edges e
@@ -4375,14 +4375,14 @@ class Both : public Base<char>, public Plain {}; // templated + plain in one cla
         // database makes the removal fail with EPERM.
         if (cg) {
           cg.close();
-          cg = undefined as unknown as CodeGraph;
+          cg = undefined as unknown as ProjectMap;
         }
         fs.rmSync(tempProject, { recursive: true, force: true });
       }
     });
 
     it('does not mis-connect an unresolvable include to a same-named file elsewhere (#660)', async () => {
-      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-php-misresolve-'));
+      const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-php-misresolve-'));
       try {
         // app/page.php's `require "inc/db.php"` resolves relative to app/, where
         // inc/db.php does NOT exist. A same-named lib/inc/db.php exists elsewhere
@@ -4399,9 +4399,9 @@ class Both : public Base<char>, public Plain {}; // templated + plain in one cla
           `<?php\nrequire "inc/db.php";\n`
         );
 
-        cg = await CodeGraph.init(tempProject, { index: true });
+        cg = await ProjectMap.init(tempProject, { index: true });
 
-        const db = DatabaseConnection.open(path.join(tempProject, '.codegraph', 'codegraph.db'));
+        const db = DatabaseConnection.open(path.join(tempProject, '.projectmap', 'projectmap.db'));
         const rows = db.getDb().prepare(`
           select dst.kind as dstKind, dst.file_path as dstPath
           from edges e
@@ -4422,7 +4422,7 @@ class Both : public Base<char>, public Plain {}; // templated + plain in one cla
         // database makes the removal fail with EPERM.
         if (cg) {
           cg.close();
-          cg = undefined as unknown as CodeGraph;
+          cg = undefined as unknown as ProjectMap;
         }
         fs.rmSync(tempProject, { recursive: true, force: true });
       }
@@ -4434,7 +4434,7 @@ class Both : public Base<char>, public Plain {}; // templated + plain in one cla
       for (const [name, content] of Object.entries(files)) {
         fs.writeFileSync(path.join(tempDir, name), content);
       }
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
     }
 
     function callerNamesOf(qualifiedName: string): string[] {
@@ -4548,7 +4548,7 @@ void wrong() { WidgetFactory::create().onlyOther(); }
       for (const [name, content] of Object.entries(files)) {
         fs.writeFileSync(path.join(tempDir, name), content);
       }
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
     }
 
     function callerNamesOf(qualifiedName: string): string[] {
@@ -4628,7 +4628,7 @@ V add(const V& a, const V& b) { return a.operator+(b); }
         path.join(tempDir, 'DispatchOrder.php'),
         `<?php\nclass DispatchOrder {\n    public function handle(): void {\n        ApiClient::for('cred')->createOrder([]);\n    }\n}\n`
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // The chained call's edge attaches to the factory result's method.
       expect(callerNamesOf('ApiClient::createOrder')).toContain('handle');
     });
@@ -4638,7 +4638,7 @@ V add(const V& a, const V& b) { return a.operator+(b); }
         path.join(tempDir, 'lib.php'),
         `<?php\nclass ApiClient { public static function for(string $c): self { return new self; } }\nclass Other { public function onlyOther(): void {} }\nclass Caller { public function go(): void { ApiClient::for('x')->onlyOther(); } }\n`
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // ApiClient has no onlyOther — must not mis-attach to the same-named Other::onlyOther.
       expect(callerNamesOf('Other::onlyOther')).toEqual([]);
     });
@@ -4670,7 +4670,7 @@ class Caller {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Foo::bar')).toEqual(['run']);
       expect(callerNamesOf('Aaa::bar')).toEqual([]);
     });
@@ -4690,7 +4690,7 @@ class Caller {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Foo::build')).toEqual(['run']);
     });
 
@@ -4706,7 +4706,7 @@ class Caller {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // Foo has no onlyOther() — must not mis-attach to the same-named Other::onlyOther.
       expect(callerNamesOf('Other::onlyOther')).toEqual([]);
     });
@@ -4741,7 +4741,7 @@ class Caller {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Foo::bar')).toEqual(['run']);
       expect(callerNamesOf('Aaa::bar')).toEqual([]);
     });
@@ -4761,7 +4761,7 @@ class Caller {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Foo::build')).toEqual(['run']);
     });
 
@@ -4779,7 +4779,7 @@ class Caller {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // Foo has no onlyOther() — must not mis-attach to the same-named Other::onlyOther.
       expect(callerNamesOf('Other::onlyOther')).toEqual([]);
     });
@@ -4811,7 +4811,7 @@ class Caller {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Foo::Bar')).toEqual(['Run']);
       expect(callerNamesOf('Aaa::Bar')).toEqual([]);
     });
@@ -4829,7 +4829,7 @@ class Caller {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Foo::Build')).toEqual(['Run']);
     });
 
@@ -4845,7 +4845,7 @@ class Caller {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // Foo has no OnlyOther() — must not mis-attach to the same-named Other::OnlyOther.
       expect(callerNamesOf('Other::OnlyOther')).toEqual([]);
     });
@@ -4876,7 +4876,7 @@ class Foo {
 func runCaller() { Foo.make().draw() }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Foo::draw')).toEqual(['runCaller']);
       expect(callerNamesOf('Aaa::draw')).toEqual([]);
     });
@@ -4896,7 +4896,7 @@ func runCaller() {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Foo::draw')).toEqual(['runCaller']);
       expect(callerNamesOf('Foo::render')).toEqual(['runCaller']);
     });
@@ -4911,7 +4911,7 @@ class Other { func onlyOther() {} }
 func runCaller() { Foo.make().onlyOther() }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // Foo has no onlyOther() — must not mis-attach to the same-named Other::onlyOther.
       expect(callerNamesOf('Other::onlyOther')).toEqual([]);
     });
@@ -4943,7 +4943,7 @@ class Caller {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Base::draw')).toEqual(['run']);
       expect(callerNamesOf('Decoy::draw')).toEqual([]);
     });
@@ -4960,7 +4960,7 @@ class Caller {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Drawable::draw')).toEqual(['run']);
       expect(callerNamesOf('Decoy::draw')).toEqual([]);
     });
@@ -4977,7 +4977,7 @@ class Caller {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // Neither Widget nor Base has onlyOther() — must not attach to Other::onlyOther.
       expect(callerNamesOf('Other::onlyOther')).toEqual([]);
     });
@@ -5012,7 +5012,7 @@ fn caller() {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Foo::bar')).toEqual(['caller']);
       expect(callerNamesOf('Aaa::bar')).toEqual([]);
     });
@@ -5029,7 +5029,7 @@ impl Foo {
 fn caller() { Foo::with(Config).build(); }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Foo::build')).toEqual(['caller']);
     });
 
@@ -5045,7 +5045,7 @@ impl Drawable for Foo {}
 fn caller() { Foo::new().draw(); }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Drawable::draw')).toEqual(['caller']);
       expect(callerNamesOf('Decoy::draw')).toEqual([]);
     });
@@ -5060,7 +5060,7 @@ impl Other { fn only_other(&self) {} }
 fn caller() { Foo::new().only_other(); }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // Foo has no only_other() — must not mis-attach to the same-named Other::only_other.
       expect(callerNamesOf('Other::only_other')).toEqual([]);
     });
@@ -5090,7 +5090,7 @@ func (f *Foo) Bar() {}
 func caller() { New().Bar() }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Foo::Bar')).toEqual(['caller']);
       expect(callerNamesOf('Aaa::Bar')).toEqual([]);
     });
@@ -5106,7 +5106,7 @@ func (f *Foo) Build() {}
 func caller() { With(Config{}).Build() }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Foo::Build')).toEqual(['caller']);
     });
 
@@ -5123,7 +5123,7 @@ func NewWidget() *Widget { return &Widget{} }
 func caller() { NewWidget().Embedded() }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Base::Embedded')).toEqual(['caller']);
       expect(callerNamesOf('Decoy::Embedded')).toEqual([]);
     });
@@ -5139,7 +5139,7 @@ func (o *Other) OnlyOther() {}
 func caller() { New().OnlyOther() }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // Foo has no OnlyOther() — must not mis-attach to the same-named Other::OnlyOther.
       expect(callerNamesOf('Other::OnlyOther')).toEqual([]);
     });
@@ -5163,7 +5163,7 @@ var engine = func() *Server { return &Server{} }
 func caller() { engine().ServeHTTP() }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // Recall: the variable-inner chain still finds the method by bare name.
       expect(callerNamesOf('Server::ServeHTTP')).toEqual(['caller']);
       // No runaway: a single call site yields a single edge, not millions.
@@ -5206,7 +5206,7 @@ object Main {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Bar::doIt')).toEqual(['run']);
       expect(callerNamesOf('Decoy::doIt')).toEqual([]);
     });
@@ -5225,7 +5225,7 @@ object Main {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Point::dist')).toEqual(['run']);
       expect(callerNamesOf('Other::dist')).toEqual([]);
     });
@@ -5248,7 +5248,7 @@ object Main {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Base::shared')).toEqual(['run']);
       expect(callerNamesOf('Decoy::shared')).toEqual([]);
     });
@@ -5269,7 +5269,7 @@ object Main {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // Bar has no onlyOther() — must not mis-attach to the same-named Other::onlyOther.
       expect(callerNamesOf('Other::onlyOther')).toEqual([]);
     });
@@ -5324,7 +5324,7 @@ class Use {
   def accept(): Unit = { WebSocket.Accepted("f", None) }
 }
 `);
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         const out = edgesFrom('accept');
         expect(out.filter((e) => e.lang === 'java')).toEqual([]);
         expect(out).toContainEqual({ kind: 'instantiates', qn: 'WebSocket::Accepted', lang: 'scala' });
@@ -5344,7 +5344,7 @@ class Use {
   def accept(flow: String): WebSocket = WebSocket.Accepted(flow)
 }
 `);
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         const out = edgesFrom('accept');
         expect(out.filter((e) => e.lang === 'java')).toEqual([]);
         expect(out).toContainEqual({ kind: 'instantiates', qn: 'WebSocket::Accepted', lang: 'scala' });
@@ -5356,7 +5356,7 @@ class Use {
   def load(): Unit = { WebSocket.fromString("y") }
 }
 `);
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         expect(edgesFrom('load')).toContainEqual({ kind: 'calls', qn: 'com.acme.http::WebSocket::fromString', lang: 'java' });
       });
 
@@ -5374,7 +5374,7 @@ class Use {
   def accept(): Unit = { WebSocket.Accepted("f") }
 }
 `);
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         const out = edgesFrom('accept');
         expect(out.filter((e) => e.lang === 'java')).toEqual([]);
         expect(out).toContainEqual({ kind: 'calls', qn: 'WebSocket::Accepted', lang: 'scala' });
@@ -5394,7 +5394,7 @@ class Use {
   def accept(): Unit = { WebSocket.Accepted("f") }
 }
 `);
-        cg = await CodeGraph.init(tempDir, { index: true });
+        cg = await ProjectMap.init(tempDir, { index: true });
         const out = edgesFrom('accept');
         expect(out.filter((e) => e.lang === 'java')).toEqual([]);
         expect(out).toContainEqual({ kind: 'instantiates', qn: 'WebSocket::Accepted', lang: 'scala' });
@@ -5427,7 +5427,7 @@ class Use {
             fs.writeFileSync(path.join(tempDir, 'LeafAgreement.scala'),
               (imported ? 'package model\n' : 'package contracts\n') +
               'class LeafAgreement extends MExtAgreement {\n  def leaf(): String = render()\n}\n');
-            cg = await CodeGraph.init(tempDir, { index: true });
+            cg = await ProjectMap.init(tempDir, { index: true });
 
             const parent = cg.getNodesByKind(parentKind).find((n) => n.name === 'ExtAgreement');
             const companion = cg.getNodesByKind('module').find((n) => n.name === 'ExtAgreement');
@@ -5455,7 +5455,7 @@ class Use {
       fs.writeFileSync(path.join(tempDir, 'Invalid.scala'),
         (imported ? 'package model\nimport contracts.OnlyObject\n' : 'package contracts\n') +
         'class Invalid extends OnlyObject {}\ntrait AlsoInvalid extends OnlyObject {}\n');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const obj = cg.getNodesByKind('module').find((n) => n.name === 'OnlyObject')!;
       expect(obj).toBeDefined();
       expect(cg.getIncomingEdges(obj.id).filter((e) => e.kind === 'extends' || e.kind === 'implements')).toEqual([]);
@@ -5464,7 +5464,7 @@ class Use {
     it('keeps singleton objects as inheritance sources and owners of methods', async () => {
       fs.writeFileSync(path.join(tempDir, 'Service.scala'),
         'trait Service { def inherited(): Int = 1 }\nobject LiveService extends Service { def run(): Int = this.inherited() }\n');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const service = cg.getNodesByKind('trait').find((n) => n.name === 'Service')!;
       const obj = cg.getNodesByKind('module').find((n) => n.name === 'LiveService')!;
       expect(cg.getIncomingEdges(service.id).some((e) => e.kind === 'extends' && e.source === obj.id)).toBe(true);
@@ -5480,7 +5480,7 @@ class Use {
         'object LiveService extends Service {}\n' +
         'object Unrelated { def inherited(): Int = 2 }\n' +
         'object Client { def use(): Int = { val receiver = LiveService; receiver.inherited() } }\n');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const inherited = cg.getNodesByKind('method').find((n) => n.qualifiedName === 'Service::inherited')!;
       const use = cg.getNodesByKind('method').find((n) => n.qualifiedName === 'Client::use')!;
       expect(cg.getIncomingEdges(inherited.id).some((e) => e.kind === 'calls' && e.source === use.id)).toBe(true);
@@ -5491,7 +5491,7 @@ class Use {
         'class API { def send(): Int = 2 }\n' +
         'object Api { def send(): Int = 1 }\n' +
         'object Client { def run(): Int = Api.send() }\n');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const send = cg.getNodesByKind('method').find((n) => n.qualifiedName === 'Api::send')!;
       const run = cg.getNodesByKind('method').find((n) => n.qualifiedName === 'Client::run')!;
       expect(cg.getIncomingEdges(send.id).some((e) => e.kind === 'calls' && e.source === run.id)).toBe(true);
@@ -5500,7 +5500,7 @@ class Use {
     it('preserves Ruby module inclusion', async () => {
       fs.writeFileSync(path.join(tempDir, 'trackable.rb'),
         'module Trackable\n  def track; end\nend\nclass Record\n  include Trackable\nend\n');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       const mod = cg.getNodesByKind('module').find((n) => n.name === 'Trackable')!;
       expect(cg.getIncomingEdges(mod.id).some((e) =>
         (e.kind === 'extends' || e.kind === 'implements') && cg.getNode(e.source)?.name === 'Record')).toBe(true);
@@ -5536,7 +5536,7 @@ void run() {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Bar::doIt')).toEqual(['run']);
       expect(callerNamesOf('Decoy::doIt')).toEqual([]);
     });
@@ -5557,7 +5557,7 @@ void run() {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // The factory constructor `Foo.create` is now a node whose return type is Foo,
       // so `ship` resolves on Foo, not the same-named Decoy.
       expect(callerNamesOf('Foo::ship')).toEqual(['run']);
@@ -5578,7 +5578,7 @@ void run() {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Bar::doIt')).toEqual(['run']);
       expect(callerNamesOf('Decoy::doIt')).toEqual([]);
     });
@@ -5600,7 +5600,7 @@ void run() {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Base::render')).toEqual(['run']);
       expect(callerNamesOf('Decoy::render')).toEqual([]);
     });
@@ -5621,7 +5621,7 @@ void run() {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // Bar has no onlyOther() — must not mis-attach to the same-named Other::onlyOther.
       expect(callerNamesOf('Other::onlyOther')).toEqual([]);
     });
@@ -5645,7 +5645,7 @@ class Action extends Base {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // reduce must be a node and its body call must resolve to Action::compute.
       expect(callerNamesOf('Action::compute')).toEqual(['reduce']);
     });
@@ -5665,7 +5665,7 @@ void run() {
 }
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // No Foo::Foo phantom method node.
       expect(cg.getNodesByKind('method').some((n) => n.qualifiedName === 'Widget::Widget')).toBe(false);
       // The construction resolves to the class as an `instantiates` edge.
@@ -5711,7 +5711,7 @@ void run() {
 @end
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Bar::doIt')).toEqual(['run']);
       expect(callerNamesOf('Decoy::doIt')).toEqual([]);
     });
@@ -5744,7 +5744,7 @@ void run() {
 @end
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Base::render')).toEqual(['run']);
       expect(callerNamesOf('Decoy::render')).toEqual([]);
     });
@@ -5771,7 +5771,7 @@ void run() {
 @end
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // Bar has no onlyOther — must not mis-attach to the same-named Other::onlyOther.
       expect(callerNamesOf('Other::onlyOther')).toEqual([]);
     });
@@ -5806,7 +5806,7 @@ void run() {
 @end
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callerNamesOf('Cache::clearAll')).toEqual(['run']);
       expect(callerNamesOf('Decoy::clearAll')).toEqual([]);
     });
@@ -5854,7 +5854,7 @@ end;
 end.
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(isCalled('TBar::DoIt')).toBe(true);
       expect(isCalled('TDecoy::DoIt')).toBe(false);
     });
@@ -5883,7 +5883,7 @@ end;
 end.
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // A constructor returns its own class (no `: TBar` annotation), so Configure
       // resolves on TFoo, not the same-named decoy.
       expect(isCalled('TFoo::Configure')).toBe(true);
@@ -5912,7 +5912,7 @@ end;
 end.
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(isCalled('TFoo::DoIt')).toBe(true);
       expect(isCalled('TDecoy::DoIt')).toBe(false);
     });
@@ -5941,7 +5941,7 @@ end;
 end.
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // TBar has no OnlyOther — must not mis-attach to the same-named TOther::OnlyOther.
       expect(isCalled('TOther::OnlyOther')).toBe(false);
     });
@@ -5967,7 +5967,7 @@ end;
 end.
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(isCalled('TFoo::DoThing')).toBe(true);
       expect(isCalled('TFoo::Reset')).toBe(true);
     });
@@ -5998,7 +5998,7 @@ end;
 end.
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(isCalled('TBar::DoIt')).toBe(true);
       expect(isCalled('TDecoy::DoIt')).toBe(false);
     });
@@ -6026,7 +6026,7 @@ end;
 end.
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // A property read/write is a bare dot in assignment position, not a statement,
       // so it must not be mis-extracted as a call to the property's getter/setter.
       expect(isCalled('TFoo::GetValue')).toBe(false);
@@ -6051,7 +6051,7 @@ procedure TFoo.DoStuff; var t: TTgt; begin t.Hit; end;
 procedure Helper; var t: TTgt; begin t.Hit; end;
 `
       );
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       // `Helper` is implementation-only (no interface decl, not a method), but its
       // body's call must attribute to `Helper`, not the file/module — alongside the
       // method `DoStuff`.
@@ -6090,7 +6090,7 @@ in
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       expect(importedFilePaths('data/postgresql.nix')).toEqual(['core/ports.nix']);
@@ -6112,7 +6112,7 @@ in
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       expect(importedFilePaths('main.nix')).toEqual(['dir/default.nix', 'x.nix']);
@@ -6138,7 +6138,7 @@ in
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       expect(importedFilePaths('configuration.nix')).toEqual([
@@ -6164,7 +6164,7 @@ in
       );
       fs.writeFileSync(path.join(tempDir, 'tool.py'), 'def main():\n    return resolve("target")\n');
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const nixNodeIds = new Set(
@@ -6205,7 +6205,7 @@ in
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       const crossFileCalls = cg
@@ -6247,7 +6247,7 @@ in
 `
       );
 
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
 
       expect(importedFilePaths('main.nix')).toEqual([]);
@@ -6294,7 +6294,7 @@ in
       fs.writeFileSync(path.join(tempDir, 'src/consumer.js'), 'hidden()');
       fs.mkdirSync(path.join(tempDir, 'legacy'));
       fs.writeFileSync(path.join(tempDir, 'legacy/global.js'), 'function hidden() { return 1 }');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
       const hidden = cg.getNodesByKind('function').find((n) => n.name === 'hidden' && n.filePath === 'src/private.js');
       expect(hidden).toBeDefined();
@@ -6312,7 +6312,7 @@ in
       fs.writeFileSync(path.join(tempDir, 'use-data.js'), "import { content } from './data'\nconsole.log(content)\n");
       fs.writeFileSync(path.join(tempDir, 'callback.js'), "const callback = require('./handler.js')\nmodule.exports = { callback }\n");
       fs.writeFileSync(path.join(tempDir, 'call.js'), 'callback()');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
       const content = cg.getNodesByKind('constant').find((n) => n.name === 'content');
       expect(content).toBeDefined();
@@ -6331,7 +6331,7 @@ in
       fs.writeFileSync(path.join(tempDir, 'dep/index.js'), "export const msg = 'local'\n");
       fs.writeFileSync(path.join(tempDir, 'src/private.js'), "import fs from 'node:fs'\nconst msg = 'private'\n");
       fs.writeFileSync(path.join(tempDir, 'src/consumer.js'), "import { msg } from 'local-dep'\nconsole.log(msg)\n");
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
       const msg = cg.getNodesByKind('constant').find((n) => n.name === 'msg' && n.filePath === 'dep/index.js');
       expect(msg).toBeDefined();
@@ -6345,7 +6345,7 @@ in
         'const text = `outer ${`inner ${module.exports = { helper }}`}`',
       ].join('\n'));
       fs.writeFileSync(path.join(tempDir, 'consumer.js'), 'helper()');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
       const helper = cg.getNodesByKind('function').find((n) => n.name === 'helper');
       expect(helper).toBeDefined();
@@ -6356,7 +6356,7 @@ in
     it.each(['export function visible() { return fs }', 'function visible() { return fs }\nexport { visible }'])('preserves real exports after a regex containing a backtick: %s', async (declaration) => {
       fs.writeFileSync(path.join(tempDir, 'exported.js'), "import fs from 'node:fs'\nconst re = /`/\nif (fs) /`/.test('text')\nelse /`/.test('other')\nconst make = () => /`/\n" + declaration + '\n');
       fs.writeFileSync(path.join(tempDir, 'consumer.js'), 'visible()');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
       const visible = cg.getNodesByKind('function').find((n) => n.name === 'visible');
       expect(visible).toBeDefined();
@@ -6375,7 +6375,7 @@ in
     // `isExported` false on the declaration's node), and one contributing a
     // name through `declare global` while exporting nothing of its own.
     let tmpDir: string;
-    let cg: CodeGraph;
+    let cg: ProjectMap;
 
     afterEach(() => {
       cg?.close();
@@ -6383,7 +6383,7 @@ in
     });
 
     it('drops them as cross-file candidates, and keeps scripts, CJS and later exports', async () => {
-      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-1719-'));
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-1719-'));
       fs.writeFileSync(
         path.join(tmpDir, 'sealed.js'),
         `import fsp from 'node:fs/promises'
@@ -6493,7 +6493,7 @@ bracketed()
 `
       );
 
-      cg = await CodeGraph.init(tmpDir, { index: true });
+      cg = await ProjectMap.init(tmpDir, { index: true });
       cg.resolveReferences();
 
       // Incoming edges rather than callers, so the interfaces are asked the
@@ -6520,7 +6520,7 @@ bracketed()
   });
 
   describe('Name-only method match never binds a delegating call to its own caller', () => {
-    const selfLoops = (g: CodeGraph, file: string): string[] =>
+    const selfLoops = (g: ProjectMap, file: string): string[] =>
       g.getNodesInFile(file)
         .filter((n) => n.kind === 'method' || n.kind === 'function')
         .flatMap((n) => g.getOutgoingEdges(n.id)
@@ -6534,7 +6534,7 @@ class WrappedMapping(wrapped: Mapping) {
   def unbind(value: String): String = wrapped.unbind(value)
 }
 `);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
       expect(selfLoops(cg, 'Form.scala')).toEqual([]);
     }, 30000);
@@ -6547,7 +6547,7 @@ export class WrappedMapping {
   }
 }
 `);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
       expect(selfLoops(cg, 'wrapped.ts')).toEqual([]);
     }, 30000);
@@ -6569,7 +6569,7 @@ func (r *relayClient) sendBatchAttempt(retry bool) error {
 	return nil
 }
 `);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
       expect(selfLoops(cg, 'Tree.java').sort()).toEqual(['depth', 'size']);
       expect(selfLoops(cg, 'relay.go')).toEqual(['sendBatchAttempt']);
@@ -6589,7 +6589,7 @@ func (n *Node) Size() int {
 	return total
 }
 `);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       cg.resolveReferences();
       expect(selfLoops(cg, 'node.go')).toEqual(['Size']);
     }, 30000);

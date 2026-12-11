@@ -2,7 +2,7 @@
  * MCP `initialize` handshake regression tests.
  *
  * Issue #172: on slow filesystems (Docker Desktop VirtioFS on macOS, WSL2),
- * the MCP server was blocking the initialize response on CodeGraph.open() and
+ * the MCP server was blocking the initialize response on ProjectMap.open() and
  * Parser.init() (web-tree-sitter WASM bootstrap), which could take longer than
  * Claude Code's ~30s handshake timeout. The child process stayed alive and
  * had received the request, but never sent a response, so tools never
@@ -15,16 +15,16 @@ import { spawn, ChildProcessWithoutNullStreams } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { once } from 'events';
 import { WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 import { SERVER_INFO } from '../src/mcp/session';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 /** The fields of `serverInfo` a host can draw. */
 function expectServerBranding(info: { title?: string; icons?: Array<Record<string, unknown>> }): void {
-  expect(info.title).toBe('CodeGraph');
+  expect(info.title).toBe('ProjectMap');
   expect(info.icons).toHaveLength(1);
   const icon = info.icons![0]!;
   expect(icon.mimeType).toBe('image/svg+xml');
@@ -42,11 +42,11 @@ function spawnServer(cwd: string): ChildProcessWithoutNullStreams {
     // Pin to direct (in-process) mode. #172 is a contract about the in-process
     // server's init ordering — the "File watcher active" log this test observes
     // is emitted in-process. In daemon mode the watcher runs in the detached
-    // daemon (logging to .codegraph/daemon.log, not the child's stderr); the
+    // daemon (logging to .projectmap/daemon.log, not the child's stderr); the
     // same response-before-init guarantee lives in the shared session code and
     // is covered by mcp-daemon.test.ts. Direct mode also avoids leaking a
     // detached daemon from this suite.
-    env: { ...process.env, CODEGRAPH_NO_DAEMON: '1' },
+    env: { ...process.env, PROJECTMAP_NO_DAEMON: '1' },
   }) as ChildProcessWithoutNullStreams;
 }
 
@@ -141,7 +141,7 @@ describe('MCP server title and icon', () => {
   });
 
   it('keeps the machine name hosts key on, and nothing but shapes in the icon', () => {
-    expect(SERVER_INFO.name).toBe('codegraph');
+    expect(SERVER_INFO.name).toBe('projectmap');
     const svg = Buffer.from(SERVER_INFO.icons[0]!.src.split(',')[1]!, 'base64').toString('utf8');
     expect(svg.match(/<\w+/g)?.sort()).toEqual(
       ['<circle', '<circle', '<circle', '<line', '<line', '<line', '<rect', '<svg'],
@@ -155,7 +155,7 @@ describe('MCP initialize handshake (issue #172)', () => {
   let child: ChildProcessWithoutNullStreams | null = null;
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-mcp-init-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-mcp-init-'));
   });
 
   afterEach(async () => {
@@ -170,7 +170,7 @@ describe('MCP initialize handshake (issue #172)', () => {
     await removeWhenReleased(tempDir);
   });
 
-  it('responds to initialize quickly when no .codegraph exists in cwd', async () => {
+  it('responds to initialize quickly when no .projectmap exists in cwd', async () => {
     child = spawnServer(tempDir);
     const events = tagStreams(child);
     sendInitialize(child, tempDir);
@@ -183,15 +183,15 @@ describe('MCP initialize handshake (issue #172)', () => {
   }, 10000);
 
   it('sends initialize response BEFORE tryInitializeDefault finishes', async () => {
-    // Seed a real .codegraph so the server's tryInitializeDefault path runs
-    // its full body: CodeGraph.open() (which awaits initGrammars()) and then
+    // Seed a real .projectmap so the server's tryInitializeDefault path runs
+    // its full body: ProjectMap.open() (which awaits initGrammars()) and then
     // startWatching() (which logs "File watcher active" to stderr). On any
     // platform, that stderr log is observable evidence that tryInitializeDefault
     // has completed. The contract we're protecting: the JSON-RPC response on
     // stdout must arrive BEFORE that stderr log. If a future change re-awaits
     // tryInitializeDefault before sendResult, this ordering inverts and the
     // test fails — regardless of how fast the local filesystem is.
-    const cg = await CodeGraph.init(tempDir);
+    const cg = await ProjectMap.init(tempDir);
     cg.close();
 
     child = spawnServer(tempDir);
@@ -207,7 +207,7 @@ describe('MCP initialize handshake (issue #172)', () => {
     expect(response.seq).toBeLessThan(watcherLog.seq);
     const json = JSON.parse(response.text);
     expect(json.id).toBe(0);
-    expect(json.result.serverInfo.name).toBe('codegraph');
+    expect(json.result.serverInfo.name).toBe('projectmap');
     expectServerBranding(json.result.serverInfo);
   }, 20000);
 
@@ -242,7 +242,7 @@ describe('MCP initialize teardown', () => {
   // On Windows a dir another process holds (here as its cwd) refuses removal
   // with EBUSY; the teardown waits until it is let go.
   it.runIf(process.platform === 'win32')('removes a dir once the process holding it has exited', async () => {
-    const held = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-mcp-init-held-'));
+    const held = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-mcp-init-held-'));
     const holder = spawn(process.execPath, ['-e', "process.stdout.write('ready'); setTimeout(() => {}, 500)"], {
       cwd: held,
       stdio: ['ignore', 'pipe', 'ignore'],

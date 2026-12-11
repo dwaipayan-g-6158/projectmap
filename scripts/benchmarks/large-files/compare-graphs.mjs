@@ -7,8 +7,8 @@
 //   node scripts/benchmarks/large-files/compare-graphs.mjs <dist before> <dist after> <project> [project…]
 //   node scripts/benchmarks/large-files/compare-graphs.mjs <dist before> <dist after> --each <folder of projects>
 //
-// A project is copied (without .codegraph, node_modules, .git) and indexed in a process of
-// its own for each build, so neither build sees the other. Set CODEGRAPH_KERNEL=0 to compare
+// A project is copied (without .projectmap, node_modules, .git) and indexed in a process of
+// its own for each build, so neither build sees the other. Set PROJECTMAP_KERNEL=0 to compare
 // the wasm extractor; run it both ways. Exits 1 when a graph differs, and prints the first
 // lines only one build has.
 import { spawnSync } from 'node:child_process';
@@ -36,13 +36,13 @@ for (let i = 2; i < args.length; i++) {
 }
 
 const dumpScript = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dump-graph.mjs');
-const env = { ...process.env, CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_DAEMON: '1' };
+const env = { ...process.env, PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_DAEMON: '1' };
 const INDEX = `
-const { CodeGraph } = require(require('node:path').join(process.argv[1], 'index.js'));
-(async () => { const cg = await CodeGraph.init(process.argv[2], { index: true }); cg.close(); })()
+const { ProjectMap } = require(require('node:path').join(process.argv[1], 'index.js'));
+(async () => { const cg = await ProjectMap.init(process.argv[2], { index: true }); cg.close(); })()
   .catch((error) => { console.error(error); process.exit(1); });
 `;
-const SKIPPED = /[\\/](?:\.codegraph|node_modules|\.git)(?:[\\/]|$)/;
+const SKIPPED = /[\\/](?:\.projectmap|node_modules|\.git)(?:[\\/]|$)/;
 
 /** Index a copy of `project` with the build at `dist`; the dump of its graph and the seconds it took. */
 function graphOf(dist, project) {
@@ -54,7 +54,7 @@ function graphOf(dist, project) {
     const seconds = (Date.now() - started) / 1000;
     if (indexed.status !== 0) throw new Error(`indexing with ${dist} failed:\n${indexed.stderr}`);
     // To a file: the dump of a large project is longer than a string can be.
-    const out = join(dir, '.codegraph', 'graph.dump');
+    const out = join(dir, '.projectmap', 'graph.dump');
     const dumped = spawnSync(process.execPath, [dumpScript, dir], { env, stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 2 ** 31 - 1 });
     if (dumped.status !== 0 || !dumped.stdout) throw new Error(`dump-graph.mjs failed for ${project}`);
     writeFileSync(out, dumped.stdout);

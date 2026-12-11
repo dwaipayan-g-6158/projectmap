@@ -6,16 +6,16 @@
  * and `dirname(__FILE__, 2)` climb one directory. Anything else built at run
  * time (`$base . '/x.php'`) stays unlinked, as does a path that is no file of
  * the project, and `$_SERVER['DOCUMENT_ROOT'] . '/x.php'` links only under a
- * `codegraph.json` `webRoot` (php-web-root-includes.test.ts).
+ * `projectmap.json` `webRoot` (php-web-root-includes.test.ts).
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 
 afterEach(() => {
   cg?.close();
@@ -23,18 +23,18 @@ afterEach(() => {
   if (root) fs.rmSync(root, { recursive: true, force: true });
 });
 
-async function index(files: Record<string, string>): Promise<CodeGraph> {
+async function index(files: Record<string, string>): Promise<ProjectMap> {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-php-dir-include-'));
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
   return cg;
 }
 
 /** The files anything in `file` imports (the file, or its namespace), sorted. */
-function importsOf(graph: CodeGraph, file: string): string[] {
+function importsOf(graph: ProjectMap, file: string): string[] {
   const out = new Set<string>();
   for (const node of graph.getNodesInFile(file)) {
     for (const e of graph.getOutgoingEdges(node.id)) {

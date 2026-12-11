@@ -28,7 +28,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import type { Node } from '../src/types';
@@ -38,17 +38,17 @@ const BACKENDS = ['default', 'wasm'] as const;
 let kernel: string | undefined;
 
 function useBackend(backend: (typeof BACKENDS)[number]): void {
-  if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-  else delete process.env.CODEGRAPH_KERNEL;
+  if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+  else delete process.env.PROJECTMAP_KERNEL;
 }
 
 beforeEach(() => {
-  kernel = process.env.CODEGRAPH_KERNEL;
+  kernel = process.env.PROJECTMAP_KERNEL;
 });
 
 afterEach(() => {
-  if (kernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-  else process.env.CODEGRAPH_KERNEL = kernel;
+  if (kernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+  else process.env.PROJECTMAP_KERNEL = kernel;
 });
 
 describe('Dart generic calls parsed as comparisons: extraction', () => {
@@ -172,7 +172,7 @@ bool compare(int a, int b, int c) {
   };
 
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-dart-generic-calls-'));
@@ -190,7 +190,7 @@ bool compare(int a, int b, int c) {
 
   it.each(BACKENDS)('link the calls, constructions and type arguments (%s)', async (backend) => {
     useBackend(backend);
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     const graph = cg;
     const node = (qualifiedName: string): Node => {
       const found = graph.getNodesInFile('lib/app.dart').find((n) => n.qualifiedName === qualifiedName);

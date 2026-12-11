@@ -31,10 +31,10 @@ import type { ExtractionResult, Language } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -59,7 +59,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
 const repeat = (count: number, unit: (i: number) => string, head = '', tail = ''): string =>
   head + Array.from({ length: count }, (_, i) => unit(i)).join('') + tail;
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 const LANGUAGES: Language[] = ['python', 'typescript', 'javascript', 'java', 'kotlin', 'swift', 'scala', 'dart', 'ruby', 'cpp'];
@@ -85,18 +85,18 @@ describe.skipIf(!kernelBuilt)('kernel and wasm extraction agree on files of some
 
   /** Both extractors' results for `source`, having checked they are the same and neither took long. */
   function assertParity(filePath: string, source: string, language: Language, minNodes: number): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     let started = Date.now();
     const viaKernel = tryKernelExtract(filePath, source, language);
     expect(Date.now() - started, `${filePath}: kernel time`).toBeLessThan(ALLOWED_MS);
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     started = Date.now();
     const viaWasm = extractFromSource(filePath, source, language);
     expect(Date.now() - started, `${filePath}: wasm time`).toBeLessThan(ALLOWED_MS);
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);

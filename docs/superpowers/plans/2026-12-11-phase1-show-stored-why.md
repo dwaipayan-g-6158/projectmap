@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Every task is test-first (superpowers:test-driven-development).
 
-**Goal:** `codegraph_explore` and `codegraph_node` show the doc comments the index already stores, so an answer carries the author's stated intent next to the code.
+**Goal:** `projectmap_explore` and `projectmap_node` show the doc comments the index already stores, so an answer carries the author's stated intent next to the code.
 
-**Architecture:** Doc comments are already extracted into `nodes.docstring`, but explore slices each symbol from `node.startLine` — the declaration (or decorator) line — so the comment above it is never printed. We add one pure helper that finds where a symbol's leading doc comment starts in the file's lines, and use it in the three render paths that build a symbol's line range. `codegraph_node` stops dropping docstrings ≥ 200 chars. No schema, extraction or graph change.
+**Architecture:** Doc comments are already extracted into `nodes.docstring`, but explore slices each symbol from `node.startLine` — the declaration (or decorator) line — so the comment above it is never printed. We add one pure helper that finds where a symbol's leading doc comment starts in the file's lines, and use it in the three render paths that build a symbol's line range. `projectmap_node` stops dropping docstrings ≥ 200 chars. No schema, extraction or graph change.
 
 **Tech Stack:** TypeScript, Vitest (real temp dirs + real SQLite, no mocks), Node ≥ 22.12.
 
@@ -82,7 +82,7 @@
 - Consumes: `leadingDocCommentStart(lines, node)` from Task 1. `tools.ts` already has `fileLines` in scope at each site; `definitionSource` has `lines`.
 - Leave unchanged: `wantedFrom` (~6833, the completeness check keys on the definition line), the signature-only branch (~6988), the anchored-envelope opening lines (~7314), `namedSymbolsShown`/`showsEveryNamedSymbol` (they check the definition's first line, which stays inside the widened range).
 
-- [ ] **Step 1: Write the failing tests.** Fixture built in `beforeAll` in a temp dir (pattern: `__tests__/explore-named-symbol-render.test.ts` — `CodeGraph.initSync(dir)`, `await cg.indexAll()`, `new ToolHandler(cg).execute('codegraph_explore', { query })`):
+- [ ] **Step 1: Write the failing tests.** Fixture built in `beforeAll` in a temp dir (pattern: `__tests__/explore-named-symbol-render.test.ts` — `ProjectMap.initSync(dir)`, `await cg.indexAll()`, `new ToolHandler(cg).execute('projectmap_explore', { query })`):
   - `src/billing.ts`: `/**\n * Charges in cents because the payment API rejects fractional amounts.\n */\nexport function chargeCustomer(id: string, cents: number) { return applyCharge(id, cents); }` plus an undocumented `export function applyCharge(id: string, cents: number) { return cents; }` and an undocumented `export function refund(id: string) { return applyCharge(id, -1); }`.
   - `app/jobs.py`: `# Runs nightly; the warehouse locks tables during the day.\ndef sync_warehouse():\n    return 1`.
   Tests:
@@ -104,7 +104,7 @@
 
 ---
 
-### Task 3: `codegraph_node` shows the full docstring
+### Task 3: `projectmap_node` shows the full docstring
 
 **Files:**
 - Modify: `src/mcp/tools.ts` `formatNodeDetails` (~9751-9753)
@@ -113,7 +113,7 @@
 **Interfaces:**
 - Produces: `export const NODE_DOCSTRING_MAX_CHARS = 2000` in `tools.ts`.
 
-- [ ] **Step 1: Failing tests** — call `execute('codegraph_node', { symbol })` with `CODEGRAPH_MCP_TOOLS` unset (handler-level call works regardless of the allowlist; if it doesn't, set `process.env.CODEGRAPH_MCP_TOOLS='explore,node'` in the test and restore it):
+- [ ] **Step 1: Failing tests** — call `execute('projectmap_node', { symbol })` with `PROJECTMAP_MCP_TOOLS` unset (handler-level call works regardless of the allowlist; if it doesn't, set `process.env.PROJECTMAP_MCP_TOOLS='explore,node'` in the test and restore it):
   - `shows a 600-char docstring whole`: response contains the docstring's last sentence.
   - `caps a 3000-char docstring at 2000 chars with an ellipsis`: response contains the first 100 chars, does not contain the last sentence, and contains `…`.
 - [ ] **Step 2: Run** — Expected: both FAIL (docstring ≥ 200 is omitted today).
@@ -126,11 +126,11 @@
 ### Task 4: Full verification and record
 
 **Files:**
-- Modify: `CHANGELOG.md` under `## [Unreleased]` → `### New Features`: one sentence — "`codegraph_explore` and `codegraph_node` now show the doc comment written above each function and class, so answers include why the code exists."
+- Modify: `CHANGELOG.md` under `## [Unreleased]` → `### New Features`: one sentence — "`projectmap_explore` and `projectmap_node` now show the doc comment written above each function and class, so answers include why the code exists."
 - Possibly modify: `scripts/regression/expected.json` (only per Step 3).
 
 - [ ] **Step 1:** `npm run build` then `npm test`. Expected: same result as the Phase 0 baseline log (`scratchpad/phase0/test.log`) — any new failure is investigated, not excused.
 - [ ] **Step 2:** `npm run gate`. Expected: GRAPH, SPEED, GROWTH pass. ANSWERS may flag "much longer" answers because comment lines were added.
 - [ ] **Step 3:** If only ANSWERS length moved and every definition is still shown, run `npm run gate -- --update` and note in the commit message which projects' answers grew and that the growth is doc-comment lines. Any GRAPH change or lost definition is a bug — go back to Task 2.
-- [ ] **Step 4:** Manual check on this repo: `node dist/bin/codegraph.js init` (in a temp copy, never the real checkout's `.codegraph` unless the user agrees) then `node dist/bin/codegraph.js explore "getExploreBudget getExploreOutputBudget"` — Expected: the JSDoc above both functions is in the output.
+- [ ] **Step 4:** Manual check on this repo: `node dist/bin/projectmap.js init` (in a temp copy, never the real checkout's `.projectmap` unless the user agrees) then `node dist/bin/projectmap.js explore "getExploreBudget getExploreOutputBudget"` — Expected: the JSDoc above both functions is in the output.
 - [ ] **Step 5: Commit** — `git commit -am "docs(changelog): doc comments in explore and node answers"`

@@ -14,7 +14,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { Node } from '../src/types';
 
 const roots: string[] = [];
@@ -22,25 +22,25 @@ afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 
-async function indexed(files: Record<string, string>): Promise<CodeGraph> {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-overload-type-'));
+async function indexed(files: Record<string, string>): Promise<ProjectMap> {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-overload-type-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  return CodeGraph.init(root, { index: true });
+  return ProjectMap.init(root, { index: true });
 }
 
 /** The method `qualifiedName` whose declaration starts on `line`, or the only one. */
-function method(cg: CodeGraph, qualifiedName: string, line?: number): Node {
+function method(cg: ProjectMap, qualifiedName: string, line?: number): Node {
   const node = cg.getNodesByKind('method').find((n) => n.qualifiedName === qualifiedName && (line === undefined || n.startLine === line));
   if (!node) throw new Error(`no method ${qualifiedName}${line === undefined ? '' : ` at line ${line}`}`);
   return node;
 }
 
 /** A method's `calls` edges, as `<call line> -> <target>:<target line> @<confidence>`. */
-function callsAt(cg: CodeGraph, caller: Node): string[] {
+function callsAt(cg: ProjectMap, caller: Node): string[] {
   return cg
     .getOutgoingEdgesFrom([caller.id], ['calls'])
     .map((e) => {

@@ -1,13 +1,13 @@
 /**
- * AI-written summaries, in their own file beside codegraph.db
- * (`.codegraph/summaries.db`). A full `codegraph index` deletes and
- * recreates codegraph.db, so summaries kept there would be paid for again on
+ * AI-written summaries, in their own file beside projectmap.db
+ * (`.projectmap/summaries.db`). A full `projectmap index` deletes and
+ * recreates projectmap.db, so summaries kept there would be paid for again on
  * every rebuild. Light: explore opens it read-only.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import { createDatabase, type SqliteDatabase } from '../db/sqlite-adapter';
-import { getCodeGraphDir } from '../directory';
+import { getProjectMapDir } from '../directory';
 
 export const SUMMARIES_FILE = 'summaries.db';
 
@@ -22,7 +22,7 @@ export class SummaryStore {
 
   /** Read-only answers null when there is no summaries file (nothing is created). */
   static open(root: string, opts: { readOnly: boolean }): SummaryStore | null {
-    const dir = getCodeGraphDir(root);
+    const dir = getProjectMapDir(root);
     const file = path.join(dir, SUMMARIES_FILE);
     if (opts.readOnly) {
       if (!fs.existsSync(file)) return null;

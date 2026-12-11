@@ -11,7 +11,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { readDartDirectives } from '../src/resolution/dart-libraries';
 
 function writeTree(root: string, files: Record<string, string>): void {
@@ -22,7 +22,7 @@ function writeTree(root: string, files: Record<string, string>): void {
 }
 
 /** `<kind> <line> <name> -> <target file>:<target qualified name>` for every edge out of `file`. */
-function edgesFrom(cg: CodeGraph, file: string): string[] {
+function edgesFrom(cg: ProjectMap, file: string): string[] {
   const ids = cg.getNodesInFile(file).map((n) => n.id);
   return cg.getOutgoingEdgesFrom(ids)
     .filter((e) => e.kind !== 'contains')
@@ -34,7 +34,7 @@ function edgesFrom(cg: CodeGraph, file: string): string[] {
 
 describe('Dart library visibility', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-dart-libs-'));
@@ -212,7 +212,7 @@ extension on Shape {
 int total(Shape s) => s.area();
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {
@@ -276,7 +276,7 @@ int total(Shape s) => s.area();
 
 describe('Dart files outside any package', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-dart-nopkg-'));
@@ -289,7 +289,7 @@ describe('Dart files outside any package', () => {
 int page() => helper();
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {
