@@ -74,15 +74,16 @@ export function docLookup(query: string): { tokens: string[]; tails: string[]; w
  */
 export function findDocEntries(store: DocStore, query: string, limit: number): DocSectionRow[] {
   const { tokens, tails, words } = docLookup(query);
-  const lookup = (exclude: (p: string) => boolean): DocSectionRow[] => {
-    let found = isProseQuery(query) ? [] : store.sectionsMentioning(tokens, tails, limit * 4, exclude);
-    if (found.length === 0) found = store.searchSections(words, limit * 4, exclude);
-    return found;
-  };
-  // Prose first: config and other text files (fixtures, CSV, SQL) fill the
-  // block only when no prose section matched.
-  let rows = lookup((p) => isReferenceDoc(p) || !isProseDocPath(p));
-  if (rows.length === 0) rows = lookup(isReferenceDoc);
+  // An exact name (a backticked mention, a config key path) ranks every kind
+  // of file alike: the config section that defines `database.host` is as
+  // much the answer as the doc that names it.
+  let rows = isProseQuery(query) ? [] : store.sectionsMentioning(tokens, tails, limit * 4, isReferenceDoc);
+  if (rows.length === 0) {
+    // A match on words alone puts prose first: config and other text files
+    // (fixtures, CSV, SQL) fill the block only when no prose section matched.
+    rows = store.searchSections(words, limit * 4, (p) => isReferenceDoc(p) || !isProseDocPath(p));
+    if (rows.length === 0) rows = store.searchSections(words, limit * 4, isReferenceDoc);
+  }
   const perFile = new Map<string, number>();
   const out: DocSectionRow[] = [];
   for (const r of rows) {

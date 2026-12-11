@@ -15,6 +15,8 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### New Features
 - `codegraph_explore` now reads your project's documentation (Markdown, text, reStructuredText and AsciiDoc files): answers include the doc sections that mention the code you asked about, plain-English "why" questions can be answered from your design notes, and naming a doc file such as `README.md` returns its text; `codegraph status` shows how many doc files are indexed, `CODEGRAPH_EXPLORE_DOCS=0` turns it off, and an existing project picks the docs up on its next `codegraph index`.
 
+- `codegraph_explore` now reads every text file in your project: config files (JSON, YAML, TOML, INI, `.env.example`) by their key names only — so you can ask where `database.host` is set and never see a password — and any other text file (SQL, CSV, build files) by its words; secret files, lockfiles and generated files are never read, and an existing project picks them up on its next `codegraph sync`.
+
 - A broad question to `codegraph_explore` such as "architecture overview" or "where do I start" now opens with a short summary of the project's layout — its main folders and what they are for, which folders depend on which, where the program starts, and any circular imports; `CODEGRAPH_EXPLORE_STRUCTURE=0` turns it off.
 
 - `codegraph_explore` and `codegraph_node` now show the doc comment written above each function and class, so answers include why the code exists; explore adds it only in room the code leaves, and `CODEGRAPH_EXPLORE_DOC_COMMENTS=0` turns it off.

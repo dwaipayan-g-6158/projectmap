@@ -35,7 +35,7 @@ beforeAll(async () => {
   put('Cargo.toml', '[package]\nname = "x"\n[db]\npassword = "hunter2"\n');
   put('setup.cfg', '[tool]\npassword = hunter2\n');
   put('.env.example', 'DB_PASSWORD=hunter2\n');
-  put('README.md', '# Shop\n\n## Invoices\nInvoices are rounded before they are stored.\n');
+  put('README.md', '# Shop\n\n## Invoices\nInvoices are rounded before they are stored.\n\n## Hosting\nPass the `host` flag to choose a server.\n');
   put('data/invoices.csv', 'id,total\n1,10\nInvoices are rounded here too\n');
   cg = await CodeGraph.init(dir, { index: true });
 });
@@ -93,6 +93,14 @@ describe('the code index keeps a file it has', () => {
     } finally {
       db.exec('ROLLBACK TO strip; RELEASE strip');
     }
+  });
+});
+
+describe('an exact key name', () => {
+  it('ranks the config section that defines it with the prose that names part of it', async () => {
+    const out = await explore('database.host');
+    const docs = out.slice(out.indexOf('**Docs ('));
+    expect(docs).toContain('config/app.json');
   });
 });
 
