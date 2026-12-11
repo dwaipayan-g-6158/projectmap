@@ -62,7 +62,7 @@
 **Interfaces:**
 - Produces, in `project-map.ts`:
   - moved unchanged: `MAP_EDGE_KINDS`, `UNCERTAIN_BELOW` (=0.6), `rootFilesId`, `normalizeRoot`, `passThroughDirs`, `moduleIdFor`, `pickDefaultRoot`, `pickDefaultDepth`, `pickDefaultView`;
-  - `computeProjectMap(cg: CodeGraph, opts: { root: string | null; depth: number | null; stats: { edgeCount: number; fileCount: number }; detail: boolean }): ProjectMap`. Its fields: `root`, `depth`, `modules: ProjectModule[]`, `links: ProjectLink[]`, `cycles` and `uncertainEdges`. When `detail` is false it skips `countDependents` and the top pairs.
+  - `computeProjectMap(cg: CodeGraph, opts: { root: string | null; depth: number | null; stats: { edgeCount: number; fileCount: number }; detail: boolean }): DirectoryMap`. Its fields: `root`, `depth`, `modules: ProjectModule[]`, `links: ProjectLink[]`, `cycles` and `uncertainEdges`. When `detail` is false it skips `countDependents` and the top pairs.
 - `map.ts` keeps `buildMap`, the Wire types, `parseMapQuery`, `resetMapCache` and its cache. Every name it exported before is still exported.
 
 - [ ] **Step 1: Write the failing test.**

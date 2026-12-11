@@ -131,7 +131,7 @@ export interface ProjectCycles {
   items: ProjectCycle[];
 }
 
-export interface ProjectMap {
+export interface DirectoryMap {
   root: string;
   depth: number;
   /** Sorted by id. */
@@ -513,7 +513,7 @@ export function resolveMapView(
 export function computeProjectMap(
   cg: CodeGraph,
   opts: { files: ReadonlyArray<MapFile>; root: string; depth: number; detail: boolean; passThrough?: ReadonlySet<string> }
-): ProjectMap {
+): DirectoryMap {
   const { files: fileRecords, root, depth, detail } = opts;
   const passThrough = opts.passThrough ?? passThroughDirs(fileRecords.map((f) => f.path));
 
