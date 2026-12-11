@@ -8,6 +8,13 @@ import type { SqliteDatabase } from '../db/sqlite-adapter';
 import type { DocKind } from './doc-files';
 import { mentionTail, type DocSection } from './doc-sections';
 
+/**
+ * What the doc index holds, by version: 1 read prose only; 2 reads config keys
+ * and every other text file. An index stamped with another version is rebuilt
+ * once on its next index or sync (the code graph is left alone).
+ */
+export const DOC_INDEX_VERSION = 2;
+
 export interface DocFileRow { path: string; contentHash: string; kind: DocKind; size: number; mtimeMs: number }
 export interface DocSectionRow { id: number; filePath: string; headingPath: string; startLine: number; endLine: number; kind: DocKind; contentHash: string }
 
@@ -79,6 +86,16 @@ export class DocStore {
   deleteFile(path: string): void {
     if (!this.available()) return;
     this.db.transaction(() => this.deleteRows(path))();
+  }
+
+  /** Every doc row, for a doc index rebuilt from scratch (a new doc index version). */
+  clearAll(): void {
+    if (!this.available()) return;
+    this.db.transaction(() => {
+      this.db.prepare('DELETE FROM doc_mentions').run();
+      this.db.prepare('DELETE FROM doc_sections').run();
+      this.db.prepare('DELETE FROM doc_files').run();
+    })();
   }
 
   private deleteRows(path: string): void {

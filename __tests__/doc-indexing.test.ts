@@ -188,3 +188,97 @@ describe('sync', () => {
     });
   });
 });
+
+describe('config and every other file', () => {
+  const SECRET = 'hunter2';
+  function everyFileProject(): void {
+    baseProject();
+    put('config/app.json', '{\n  "database": { "host": "db", "password": "hunter2" },\n  "blob": "{\\"token\\":\\"hunter2\\"}"\n}\n');
+    put('docker-compose.yml', 'services:\n  db:\n    environment:\n      PASSWORD: hunter2\nscript: |\n  password: hunter2\n');
+    put('Cargo.toml', '[package]\nname = "x"\n[db]\npassword = "hunter2"\nnotes = """\ntoken = hunter2\n"""\n');
+    put('setup.cfg', '[tool]\npassword = hunter2\n');
+    put('.env.example', 'DB_PASSWORD=hunter2\n');
+    put('prod.env', 'DB_PASSWORD=hunter2\n');
+    put('.envrc', 'export DB_PASSWORD=hunter2\n');
+    put('settings.conf', 'password = hunter2\nuser = admin\nport = 5432\n');
+    put('deploy.props', 'password = hunter2\nuser = admin\n');
+    put('dump.sql', 'CREATE TABLE users (id INT);\nINSERT INTO users VALUES (1);\n');
+    put('notes.txt', 'Plain notes.\n');
+    put('package-lock.json', '{ "lockfileVersion": 3 }\n');
+  }
+
+  it('stores no value anywhere and leaves out secret, lock and key-value files', async () => {
+    everyFileProject();
+    const cg = await CodeGraph.init(dir, { index: true });
+    cg.close();
+    const paths = docPaths();
+    for (const absent of ['prod.env', '.envrc', 'deploy.props', 'package-lock.json']) expect(paths, absent).not.toContain(absent);
+    for (const present of ['config/app.json', 'docker-compose.yml', 'Cargo.toml', 'setup.cfg', 'settings.conf', '.env.example', 'dump.sql', 'notes.txt']) expect(paths, present).toContain(present);
+    withStore((s, db) => {
+      expect(s.listFiles().find((f) => f.path === 'dump.sql')!.kind).toBe('other');
+      expect(s.listFiles().find((f) => f.path === 'config/app.json')!.kind).toBe('config');
+      expect(s.sectionsOf('config/app.json').map((r) => r.headingPath)).toEqual(['database', 'blob']);
+      const raw = db.getDb();
+      const fts = raw.prepare("SELECT count(*) AS n FROM doc_sections_fts WHERE doc_sections_fts MATCH 'hunter2'").get() as { n: number };
+      expect(fts.n).toBe(0);
+      const mentions = raw.prepare("SELECT count(*) AS n FROM doc_mentions WHERE token LIKE '%hunter2%' OR tail LIKE '%hunter2%'").get() as { n: number };
+      expect(mentions.n).toBe(0);
+      const heads = raw.prepare("SELECT count(*) AS n FROM doc_sections WHERE heading_path LIKE '%hunter2%'").get() as { n: number };
+      expect(heads.n).toBe(0);
+      const keys = raw.prepare("SELECT token FROM doc_mentions m JOIN doc_sections s ON s.id = m.section_id WHERE s.file_path = 'config/app.json'").all() as Array<{ token: string }>;
+      expect(keys.map((k) => k.token)).toContain('database.host');
+      const found = raw.prepare("SELECT count(*) AS n FROM doc_sections_fts WHERE doc_sections_fts MATCH 'host'").get() as { n: number };
+      expect(found.n).toBeGreaterThan(0);
+    });
+    expect(JSON.stringify(withStore((s) => s.listFiles()))).not.toContain(SECRET);
+  });
+
+  it('leaves the code graph as it was', async () => {
+    everyFileProject();
+    let cg = await CodeGraph.init(dir, { index: true });
+    const withAll = cg.getStats();
+    cg.close();
+    const other = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-docidx-plain-'));
+    try {
+      for (const rel of ['src/a.ts', 'docker-compose.yml']) {
+        fs.mkdirSync(path.dirname(path.join(other, rel)), { recursive: true });
+        fs.copyFileSync(path.join(dir, rel), path.join(other, rel));
+      }
+      cg = await CodeGraph.init(other, { index: true });
+      const plain = cg.getStats();
+      cg.close();
+      expect(withAll.fileCount).toBe(plain.fileCount);
+      expect(withAll.nodeCount).toBe(plain.nodeCount);
+      expect(withAll.edgeCount).toBe(plain.edgeCount);
+    } finally {
+      fs.rmSync(other, { recursive: true, force: true });
+    }
+  });
+
+  it('an index from before picks the new files up on its next sync, without a re-index', async () => {
+    everyFileProject();
+    let cg = await CodeGraph.init(dir, { index: true });
+    cg.close();
+    withStore((s, db) => {
+      s.deleteFile('dump.sql');
+      db.getDb().prepare("DELETE FROM project_metadata WHERE key = 'doc_index_version'").run();
+    });
+    cg = await CodeGraph.open(dir);
+    await cg.sync({ paths: ['src/a.ts'] });
+    cg.close();
+    expect(docPaths()).toContain('dump.sql');
+  });
+
+  it('a scoped sync removes a file that is no longer a document', async () => {
+    everyFileProject();
+    let cg = await CodeGraph.init(dir, { index: true });
+    cg.close();
+    expect(docPaths()).toContain('notes.txt');
+    // Still on disk, but a codegraph.json override now makes it code.
+    put('codegraph.json', JSON.stringify({ extensions: { '.txt': 'python' } }));
+    cg = await CodeGraph.open(dir);
+    await cg.sync({ paths: ['notes.txt'] });
+    cg.close();
+    expect(docPaths()).not.toContain('notes.txt');
+  });
+});

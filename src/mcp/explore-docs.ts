@@ -92,6 +92,8 @@ interface CurrentSection { headingPath: string; startLine: number; endLine: numb
 
 /** The section as it is on disk now: as indexed, or found again by heading in an edited file. */
 function currentSection(projectRoot: string, row: DocSectionRow): CurrentSection | null {
+  // A config file is never opened to answer: its lines hold values.
+  if (row.kind === 'config') return null;
   let text: string;
   try {
     // Never through a link that leaves the project (#527).
@@ -198,6 +200,8 @@ const FENCE_LANG: Record<string, string> = { markdown: 'markdown', rst: 'rst', a
  * Cut at a line, with where it continues; '' when not even its header fits.
  */
 export function renderDocFile(projectRoot: string, file: NamedDocFile, kind: string, room: number): string {
+  // A config file is never opened to answer: its lines hold values.
+  if (kind === 'config') return '';
   let text: string;
   try {
     // Never through a link that leaves the project (#527).

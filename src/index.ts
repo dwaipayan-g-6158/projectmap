@@ -33,7 +33,7 @@ import {
 import { DatabaseConnection, getDatabasePath, removeDatabaseFiles } from './db';
 import { WalCheckpointValve, resolveWalValveMb } from './db/wal-valve';
 import { logWarn } from './errors';
-import { DocStore } from './docs/doc-store';
+import { DOC_INDEX_VERSION, DocStore } from './docs/doc-store';
 import { QueryBuilder, type DeprioritizedPathMatcher, type ObjectMemberScanBudget } from './db/queries';
 import { importPathKeys, moduleReferenceKeys } from './db/reference-tail';
 import {
@@ -2455,7 +2455,16 @@ export class CodeGraph {
   /** Bring the doc index in line with disk; never fails the index or sync it runs in. */
   private async reconcileDocIndex(paths?: string[]): Promise<void> {
     try {
-      const result = await engine().reconcileDocs(this.projectRoot, new DocStore(this.db.getDb()), paths ? { paths } : {});
+      const store = new DocStore(this.db.getDb());
+      // A doc index an older version filled is rebuilt once, from scratch, on
+      // the next index or sync — scoped or not — without re-indexing code.
+      const current = this.queries.getMetadata('doc_index_version') === String(DOC_INDEX_VERSION);
+      if (!current && store.available()) {
+        store.clearAll();
+        paths = undefined;
+      }
+      const result = await engine().reconcileDocs(this.projectRoot, store, paths ? { paths } : {});
+      if (!current && store.available()) this.queries.setMetadata('doc_index_version', String(DOC_INDEX_VERSION));
       if (!paths) this.queries.setMetadata('doc_files_oversize', String(result.oversize));
     } catch (error) {
       logWarn('Could not update the doc index', { error: String(error) });

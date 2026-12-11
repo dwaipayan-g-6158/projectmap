@@ -10,21 +10,34 @@ import { loadExtensionOverrides } from '../project-config';
 import { readRegularFileSync } from '../file-limits';
 import { validatePathWithinRoot } from '../utils';
 import { createYielder } from '../resolution/cooperative-yield';
-import { DOC_MAX_BYTES, classifyDocFile, docKindOf, looksBinary, type DocKind } from './doc-files';
+import { DOC_MAX_BYTES, classifyDocFile, configFormatOf, isDocumentFile, looksBinary } from './doc-files';
+import { splitConfigKeys } from './config-keys';
+import { detectGeneratedFile } from '../extraction/generated-detection';
+import type { DocSection } from './doc-sections';
 
-/** The kinds this indexer reads. Config and other files join in the next change. */
-const READ_KINDS: ReadonlySet<DocKind> = new Set<DocKind>(['markdown', 'rst', 'adoc', 'text']);
-function isDocumentFile(rel: string, overrides: Parameters<typeof classifyDocFile>[1], rootDir: string): boolean {
-  const kind = classifyDocFile(rel, overrides, rootDir);
-  return kind !== null && READ_KINDS.has(kind);
+/**
+ * A file of mostly `key = value` / `KEY: value` lines, in a format with no
+ * reader of its own (`settings.conf`, `deploy.props`): config-shaped, so its
+ * lines may be secrets. It is skipped rather than read as text.
+ */
+export function looksKeyValue(text: string): boolean {
+  let lines = 0;
+  let pairs = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === '' || line.startsWith('#') || line.startsWith(';') || line.startsWith('//')) continue;
+    lines++;
+    if (/^[\w.$-]+\s*[:=]/.test(line)) pairs++;
+  }
+  return lines > 0 && pairs * 2 > lines;
 }
 import { splitDocSections } from './doc-sections';
 import type { DocStore } from './doc-store';
 
-export interface DocReconcileResult { indexed: number; removed: number; oversize: number; unchanged: number }
+export interface DocReconcileResult { indexed: number; removed: number; oversize: number; unchanged: number; skipped: number }
 
 export async function reconcileDocs(rootDir: string, store: DocStore, opts: { paths?: string[]; yieldBudgetMs?: number } = {}): Promise<DocReconcileResult> {
-  const result: DocReconcileResult = { indexed: 0, removed: 0, oversize: 0, unchanged: 0 };
+  const result: DocReconcileResult = { indexed: 0, removed: 0, oversize: 0, unchanged: 0, skipped: 0 };
   if (!store.available()) return result;
   const overrides = loadExtensionOverrides(rootDir);
   const scope = buildScopeIgnore(rootDir);
@@ -40,7 +53,9 @@ export async function reconcileDocs(rootDir: string, store: DocStore, opts: { pa
     candidates = [];
     for (const raw of opts.paths) {
       const rel = raw.replace(/\\/g, '/');
-      if (!isDocumentFile(rel, overrides, rootDir)) continue;
+      // A path that is no longer a document (a rename into a secret's name, a
+      // codegraph.json override) leaves the doc index too.
+      if (!isDocumentFile(rel, overrides, rootDir)) { remove(rel); continue; }
       if (accept(rel) && fs.existsSync(path.join(rootDir, rel))) candidates.push(rel);
       else remove(rel);
     }
@@ -72,16 +87,30 @@ export async function reconcileDocs(rootDir: string, store: DocStore, opts: { pa
     if (looksBinary(buf)) { remove(rel); continue; }
     const text = buf.toString('utf8');
     const contentHash = hashContent(text);
-    const kind = docKindOf(rel);
+    const kind = classifyDocFile(rel, overrides, rootDir);
+    if (kind === null) { remove(rel); continue; }
     const file = { path: rel, contentHash, kind, size: stat.size, mtimeMs };
     if (prior && prior.contentHash === contentHash) {
       store.touchFile(file);
       result.unchanged++;
       continue;
     }
-    const sections = splitDocSections(text, kind);
-    const lines = text.split(/\r?\n/);
-    const bodies = sections.map((s) => lines.slice(s.startLine - 1, s.endLine).join('\n'));
+    let sections: DocSection[];
+    let bodies: string[];
+    if (kind === 'config') {
+      // Key names only: the searchable text of a section is its key paths, and
+      // a file the reader cannot follow indexes nothing (no value is ever stored).
+      const format = configFormatOf(rel);
+      const keyed = format ? splitConfigKeys(text, format) : null;
+      if (!keyed) { remove(rel); result.skipped++; continue; }
+      sections = keyed;
+      bodies = keyed.map((s) => s.mentions.join(' '));
+    } else {
+      if (kind === 'other' && (looksKeyValue(text) || detectGeneratedFile(rel, text))) { remove(rel); result.skipped++; continue; }
+      sections = splitDocSections(text, kind === 'other' ? 'text' : kind);
+      const lines = text.split(/\r?\n/);
+      bodies = sections.map((s) => lines.slice(s.startLine - 1, s.endLine).join('\n'));
+    }
     store.replaceFile(file, sections, bodies);
     result.indexed++;
   }
