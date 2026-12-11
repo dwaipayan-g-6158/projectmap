@@ -21,7 +21,7 @@ HARNESS="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$HARNESS/../.." && pwd)"     # projectmap repo root
 CORPUS="${CORPUS:-/tmp/projectmap-corpus}"
 REPO="$CORPUS/$NAME"
-PKG="@colbymchenry/codegraph"
+PKG="@dwaipayan-g-6158/projectmap"
 
 echo "==================== ProjectMap audit ===================="
 echo "version=$VERSION  repo=$NAME  mode=$MODE  corpus=$CORPUS"

@@ -8,13 +8,13 @@ Canonical project guidance for coding agents working in this repository (Codex/A
 
 ProjectMap is a local-first code intelligence library + CLI + MCP server. It parses any supported codebase with tree-sitter, stores symbols/edges/files in SQLite (FTS5), and exposes a knowledge graph to AI agents (Claude Code, Cursor, Codex CLI, opencode) over MCP. Per-project data lives in `.projectmap/`. Extraction is deterministic — derived from AST, not LLM-summarized.
 
-Distributed as `@colbymchenry/codegraph` on npm; same binary serves as installer, indexer, and MCP server.
+Distributed as `@dwaipayan-g-6158/projectmap` on npm; same binary serves as installer, indexer, and MCP server.
 
 ## Build, Test, Run
 
 ```bash
 npm run build           # tsc + copy schema.sql and *.wasm + build the viewer into dist/; chmods dist/bin/projectmap.js
-npm run build:lib       # the viewer's components as @colbymchenry/codegraph-ui (ui/dist) — NOT part of `build`
+npm run build:lib       # the viewer's components as @dwaipayan-g-6158/projectmap-ui (ui/dist) — NOT part of `build`
 npm run dev             # tsc --watch
 npm run clean           # rm -rf dist
 
@@ -40,7 +40,7 @@ highlighting reads a file with the same grammar the engine indexed it with, so a
 unhighlighted screen as well as an extraction gap.
 
 `npm run build:lib` is separate and does NOT run as part of `npm run build`: it compiles the same
-`ui/src` tree a second way, with `svelte-package`, into `ui/dist` — the `@colbymchenry/codegraph-ui`
+`ui/src` tree a second way, with `svelte-package`, into `ui/dist` — the `@dwaipayan-g-6158/projectmap-ui`
 component library the Pro app imports (task CG-61). `scripts/check-ui-package.mjs` then prunes the
 standalone app's shell out of it, resolves the extensionless import specifiers `svelte-package`
 leaves behind, and asserts the seam: nothing outside `lib/adapter.js` may reach the network. The
@@ -101,7 +101,7 @@ Defined in `src/types.ts`. Both extractors and resolvers must use these exact st
 
 ### Multi-agent installer
 
-`src/installer/` is the entry point for `projectmap install` (and the bare `projectmap`/`npx @colbymchenry/codegraph` invocation). Architecture:
+`src/installer/` is the entry point for `projectmap install` (and the bare `projectmap`/`npx @dwaipayan-g-6158/projectmap` invocation). Architecture:
 
 - `targets/registry.ts` lists every supported agent.
 - `targets/types.ts` defines the `AgentTarget` interface — adding another agent (Continue, Zed…) is **one new file in `targets/` + one entry in `registry.ts`**. Each target owns its config-file location and MCP-server JSON/TOML/JSONC writing. (Claude, Codex, Gemini, opencode, Droid, Qwen, DSH, Grok, Kimi and Pi also write a short instructions-file block — see below.)
@@ -236,7 +236,7 @@ For any Windows-specific PR, bug, or implementation, validate it on the real Win
 
 ## Releases
 
-Released to npm and mirrored as [GitHub Releases](https://github.com/colbymchenry/codegraph/releases). `CHANGELOG.md` is the source of truth; GitHub Release notes are extracted from it.
+Released to npm and mirrored as [GitHub Releases](https://github.com/dwaipayan-g-6158/projectmap/releases). `CHANGELOG.md` is the source of truth; GitHub Release notes are extracted from it.
 
 ### Writing changelog entries
 

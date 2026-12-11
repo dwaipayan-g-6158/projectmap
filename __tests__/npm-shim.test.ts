@@ -39,12 +39,12 @@ function mkTmp(label: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), `cg-shim-${label}-`));
 }
 
-// A temp dir standing in for the installed @colbymchenry/codegraph main package.
+// A temp dir standing in for the installed @dwaipayan-g-6158/projectmap main package.
 function makePkg(version = '9.9.9-test'): string {
   const dir = mkTmp('pkg');
   fs.copyFileSync(SHIM_SRC, path.join(dir, 'npm-shim.js'));
   fs.writeFileSync(path.join(dir, 'package.json'),
-    JSON.stringify({ name: '@colbymchenry/codegraph', version }) + '\n');
+    JSON.stringify({ name: '@dwaipayan-g-6158/projectmap', version }) + '\n');
   return dir;
 }
 
@@ -104,14 +104,14 @@ describe('npm-shim windowsHide (#1092)', () => {
 describe('npm-shim exit status (#3277)', () => {
   function runStubbedShim(result: { status: number | null; signal: string | null }) {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `projectmap-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@dwaipayan-g-6158', `projectmap-${target}`);
     // Both layouts the shim resolves: Windows' node.exe + entry, and POSIX's launcher.
     for (const file of ['node.exe', path.join('lib', 'dist', 'bin', 'projectmap.js'), path.join('bin', 'projectmap')]) {
       fs.mkdirSync(path.dirname(path.join(platformPkg, file)), { recursive: true });
       fs.writeFileSync(path.join(platformPkg, file), '');
     }
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
-      JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
+      JSON.stringify({ name: `@dwaipayan-g-6158/projectmap-${target}`, version: '9.9.9-test' }) + '\n');
     const stub = path.join(pkg, 'stub-spawn.cjs');
     fs.writeFileSync(stub, [
       "const cp = require('child_process');",
@@ -149,10 +149,10 @@ describe('npm-shim exit status (#3277)', () => {
 describe.skipIf(isWindows)('npm-shim launcher', () => {
   it('runs the installed optional-dependency bundle without any download', async () => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `projectmap-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@dwaipayan-g-6158', `projectmap-${target}`);
     writeLauncher(path.join(platformPkg, 'bin'));
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
-      JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
+      JSON.stringify({ name: `@dwaipayan-g-6158/projectmap-${target}`, version: '9.9.9-test' }) + '\n');
     const cache = mkTmp('cache');
     const r = await runShim(pkg, ['--probe-abc'], { PROJECTMAP_INSTALL_DIR: cache });
 
@@ -214,7 +214,7 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
 
     expect(r.status).toBe(1);
     expect(r.stderr).toContain(`no prebuilt bundle for ${target}`);
-    expect(r.stderr).toContain(`@colbymchenry/codegraph-${target}`);
+    expect(r.stderr).toContain(`@dwaipayan-g-6158/projectmap-${target}`);
     expect(r.stderr).toContain('--registry=https://registry.npmjs.org');
     expect(r.stderr).toContain('install.sh');
   });
@@ -225,10 +225,10 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
   // startup. The shim's own parent here is the vitest runner (a real live pid).
   it('threads PROJECTMAP_HOST_PPID to the bundled server (#1185)', async () => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `projectmap-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@dwaipayan-g-6158', `projectmap-${target}`);
     writeHostPpidLauncher(path.join(platformPkg, 'bin'));
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
-      JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
+      JSON.stringify({ name: `@dwaipayan-g-6158/projectmap-${target}`, version: '9.9.9-test' }) + '\n');
     const r = await runShim(pkg, [], { PROJECTMAP_INSTALL_DIR: mkTmp('cache') });
 
     expect(r.status).toBe(0);
@@ -240,10 +240,10 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
 
   it('does not clobber an already-set PROJECTMAP_HOST_PPID (#1185)', async () => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `projectmap-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@dwaipayan-g-6158', `projectmap-${target}`);
     writeHostPpidLauncher(path.join(platformPkg, 'bin'));
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
-      JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
+      JSON.stringify({ name: `@dwaipayan-g-6158/projectmap-${target}`, version: '9.9.9-test' }) + '\n');
     // An outer launcher already threaded the true host pid — it must win over
     // the shim's own parent, or a chain of launchers would each overwrite it.
     const r = await runShim(pkg, [], { PROJECTMAP_INSTALL_DIR: mkTmp('cache'), PROJECTMAP_HOST_PPID: '424242' });
@@ -260,13 +260,13 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
     ['TERM', 143, 'projectmap: the process was stopped by SIGTERM.'],
   ])('reports a bundle killed by SIG%s and exits %i (#3277)', async (signal, code, message) => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `projectmap-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@dwaipayan-g-6158', `projectmap-${target}`);
     const binDir = path.join(platformPkg, 'bin');
     fs.mkdirSync(binDir, { recursive: true });
     fs.writeFileSync(path.join(binDir, 'projectmap'), `#!/bin/sh\nkill -${signal} $$\n`);
     fs.chmodSync(path.join(binDir, 'projectmap'), 0o755);
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
-      JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
+      JSON.stringify({ name: `@dwaipayan-g-6158/projectmap-${target}`, version: '9.9.9-test' }) + '\n');
     const r = await runShim(pkg, ['index'], { PROJECTMAP_INSTALL_DIR: mkTmp('cache') });
 
     expect(r.status).toBe(code);
@@ -275,13 +275,13 @@ describe.skipIf(isWindows)('npm-shim launcher', () => {
 
   it('passes a bundle\'s own exit code through unchanged (#3277)', async () => {
     const pkg = makePkg();
-    const platformPkg = path.join(pkg, 'node_modules', '@colbymchenry', `projectmap-${target}`);
+    const platformPkg = path.join(pkg, 'node_modules', '@dwaipayan-g-6158', `projectmap-${target}`);
     const binDir = path.join(platformPkg, 'bin');
     fs.mkdirSync(binDir, { recursive: true });
     fs.writeFileSync(path.join(binDir, 'projectmap'), '#!/bin/sh\nexit 3\n');
     fs.chmodSync(path.join(binDir, 'projectmap'), 0o755);
     fs.writeFileSync(path.join(platformPkg, 'package.json'),
-      JSON.stringify({ name: `@colbymchenry/codegraph-${target}`, version: '9.9.9-test' }) + '\n');
+      JSON.stringify({ name: `@dwaipayan-g-6158/projectmap-${target}`, version: '9.9.9-test' }) + '\n');
     const r = await runShim(pkg, [], { PROJECTMAP_INSTALL_DIR: mkTmp('cache') });
 
     expect(r.status).toBe(3);

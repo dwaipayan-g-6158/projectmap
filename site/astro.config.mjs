@@ -2,10 +2,10 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
-// Project page on GitHub Pages: https://colbymchenry.github.io/codegraph/
+// Project page on GitHub Pages: https://dwaipayan-g-6158.github.io/projectmap/
 // `site` + `base` make every internal link resolve under the /projectmap/ prefix.
 export default defineConfig({
-	site: 'https://colbymchenry.github.io',
+	site: 'https://dwaipayan-g-6158.github.io',
 	base: '/projectmap',
 	integrations: [
 		starlight({
@@ -26,7 +26,7 @@ export default defineConfig({
 				{
 					icon: 'github',
 					label: 'GitHub',
-					href: 'https://github.com/colbymchenry/codegraph',
+					href: 'https://github.com/dwaipayan-g-6158/projectmap',
 				},
 			],
 			customCss: [

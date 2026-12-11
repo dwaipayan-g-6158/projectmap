@@ -332,7 +332,7 @@ function makeInstall(version: string): string {
   };
   linkTree(DIST, path.join(dir, 'dist'));
   fs.symlinkSync(NODE_MODULES, path.join(dir, 'node_modules'), 'junction');
-  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@colbymchenry/codegraph', version }) + '\n');
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@dwaipayan-g-6158/projectmap', version }) + '\n');
   return dir;
 }
 
@@ -725,7 +725,7 @@ describe('a launcher meeting a daemon of another version (#2335)', () => {
         PROJECTMAP_DAEMON_INSTALL_CHECK_MS: '200',
         PROJECTMAP_DAEMON_RETRY_MS: '0',
       });
-      fs.writeFileSync(path.join(install, 'package.json'), JSON.stringify({ name: '@colbymchenry/codegraph', version: '0.0.3' }) + '\n');
+      fs.writeFileSync(path.join(install, 'package.json'), JSON.stringify({ name: '@dwaipayan-g-6158/projectmap', version: '0.0.3' }) + '\n');
       expect(await waitProcessExit(before.pid, 10000)).toBe(true);
       expect(daemonLog()).toContain('Install replaced by v0.0.3');
       await waitFor(

@@ -121,10 +121,10 @@ describe('what a lock holder is (#2770)', () => {
   it('recognizes a ProjectMap MCP server by its command line', () => {
     expect(isProjectMapServerCommandLine(
       '"C:\\Program Files\\nodejs\\node.exe" --liftoff-only --disable-warning=ExperimentalWarning ' +
-      '"C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\@colbymchenry\\projectmap\\lib\\dist\\bin\\projectmap.js" serve --mcp --path D:\\proj',
+      '"C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\@dwaipayan-g-6158\\projectmap\\lib\\dist\\bin\\projectmap.js" serve --mcp --path D:\\proj',
     )).toBe(true);
     expect(isProjectMapServerCommandLine('/opt/projectmap/node /opt/projectmap/lib/dist/bin/projectmap.js serve --mcp --path /src/app')).toBe(true);
-    expect(isProjectMapServerCommandLine('node /usr/lib/node_modules/@colbymchenry/codegraph/dist/bin/projectmap.js index')).toBe(false);
+    expect(isProjectMapServerCommandLine('node /usr/lib/node_modules/@dwaipayan-g-6158/projectmap/dist/bin/projectmap.js index')).toBe(false);
     expect(isProjectMapServerCommandLine('node server.js serve --mcp')).toBe(false);
     expect(isProjectMapServerCommandLine('C:\\Windows\\Explorer.EXE')).toBe(false);
   });

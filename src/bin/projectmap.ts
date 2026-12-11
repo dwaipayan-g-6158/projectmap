@@ -95,7 +95,7 @@ async function loadProjectMap(): Promise<typeof import('../index')> {
     console.error(`${red}${getGlyphs().err}${reset} Failed to load ProjectMap modules.`);
     console.error(`\n  Node: ${process.version}  Platform: ${process.platform} ${process.arch}`);
     console.error(`\n  Error: ${msg}`);
-    console.error('\n  Try reinstalling with: npm install -g @colbymchenry/codegraph\n');
+    console.error('\n  Try reinstalling with: npm install -g @dwaipayan-g-6158/projectmap\n');
     process.exit(1);
   }
 }
@@ -3605,10 +3605,6 @@ program
         warn: (m: string) => warn(m),
         error: (m: string) => error(m),
         platform: process.platform,
-        offerBetaSignup: async () => {
-          const { maybeOfferBetaSignup } = await import('../installer/beta-signup');
-          await maybeOfferBetaSignup({ source: 'cli-upgrade' });
-        },
       }
     );
     process.exit(code);

@@ -29,8 +29,13 @@ import * as os from 'os';
 /** Loaded on use, not at the top: every CLI command loads this file (see mcp/daemon-paths.ts). */
 const randomUUID = (): string => (require('crypto') as typeof import('crypto')).randomUUID();
 
-export const TELEMETRY_ENDPOINT = 'https://telemetry.getcodegraph.com/v1/events';
-export const TELEMETRY_DOCS = 'https://github.com/colbymchenry/codegraph/blob/main/TELEMETRY.md';
+/**
+ * ProjectMap ships with no endpoint: telemetry is off and nothing is sent unless
+ * PROJECTMAP_TELEMETRY_ENDPOINT names one. (The upstream CodeGraph endpoint is
+ * not ProjectMap's to send to.)
+ */
+export const TELEMETRY_ENDPOINT = '';
+export const TELEMETRY_DOCS = 'https://github.com/dwaipayan-g-6158/projectmap/blob/main/TELEMETRY.md';
 
 /**
  * The version of what is sent, bumped when TELEMETRY.md's list of fields changes.
@@ -357,6 +362,11 @@ export class Telemetry {
 
   // ---------------------------------------------------------------- consent
 
+  /** Where events go; empty when none is configured, and then nothing is sent. */
+  private endpoint(): string {
+    return this.env.PROJECTMAP_TELEMETRY_ENDPOINT || TELEMETRY_ENDPOINT;
+  }
+
   get configPath(): string {
     return path.join(this.dir, 'telemetry.json');
   }
@@ -367,7 +377,8 @@ export class Telemetry {
   /**
    * Resolution order (first match wins) — keep in sync with TELEMETRY.md:
    * DO_NOT_TRACK=1 > PROJECTMAP_TELEMETRY=0|1 > development build (off) >
-   * stored config > default on.
+   * stored config > default on. With no endpoint configured, the default and a
+   * stored choice are off.
    */
   getStatus(): TelemetryStatus {
     const config = this.readConfig();
@@ -391,6 +402,10 @@ export class Telemetry {
     if (this.devBuild) {
       this.clearPending();
       return { enabled: false, decidedBy: 'dev-build', machineId, configPath: this.configPath };
+    }
+    if (!this.endpoint()) {
+      this.clearPending();
+      return { enabled: false, decidedBy: 'default', machineId, configPath: this.configPath };
     }
     if (config) {
       if (!config.enabled) this.clearPending();
@@ -723,7 +738,8 @@ export class Telemetry {
       container: (this.container ??= inContainer(this.env)),
       schema_version: SCHEMA_VERSION,
     };
-    const endpoint = this.env.PROJECTMAP_TELEMETRY_ENDPOINT || TELEMETRY_ENDPOINT;
+    const endpoint = this.endpoint();
+    if (!endpoint) return [];
     for (let i = 0; i < events.length; i += MAX_EVENTS_PER_REQUEST) {
       if (!this.canUseIdentity(identity)) return [];
       const chunk = events.slice(i, i + MAX_EVENTS_PER_REQUEST);

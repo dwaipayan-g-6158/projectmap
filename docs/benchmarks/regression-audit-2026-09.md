@@ -1,6 +1,6 @@
 # Release-to-main correctness repairs (September 2026)
 
-Compared the installed `@colbymchenry/codegraph@1.6.0` npm bundle (release
+Compared the installed `@dwaipayan-g-6158/projectmap@1.6.0` npm bundle (release
 `dfccdf62547fcd76d343344d823a0e1998d3a89f`) with main
 `3ed73bc127323e63153bf6ec8354afa82ce36aaf`. Both ran with the bundle's Node
 24.16.0 on Linux x64, identical fixture revisions/settings and separate

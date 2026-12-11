@@ -1,6 +1,6 @@
 # Plan: whole-project understanding (every file, plus the "why")
 
-Status: draft, 2026-12-11. A private fork of `@colbymchenry/codegraph` 1.6.7. Upstream release and CHANGELOG rules apply only as guidance.
+Status: draft, 2026-12-11. A private fork of `@dwaipayan-g-6158/projectmap` 1.6.7. Upstream release and CHANGELOG rules apply only as guidance.
 
 ## Goal
 

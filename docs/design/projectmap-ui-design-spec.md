@@ -834,7 +834,7 @@ its rows), and one `in order` reading per framework in `ui-steps-api-servers.tes
 - No native modules; no runtime dependency for the UI itself; the CLI serves **`dist/viewer/`** over `node:http`, loopback only.
   (Not `dist/ui/` — `src/ui/` is the engine's *terminal* ui and tsc already compiles it there; see `ui/README.md`.)
 
-### 4.1 The component library (`@colbymchenry/codegraph-ui`, CG-61)
+### 4.1 The component library (`@dwaipayan-g-6158/projectmap-ui`, CG-61)
 The same `ui/src` tree builds a second way — `svelte-package` into `ui/dist` — so ProjectMap Pro renders the Symbol view, the Flow
 strip, the Map and the type-hierarchy tree over its own in-process engine reads without forking a component. One tree, because a fork is a second answer to
 the same question about the same graph.

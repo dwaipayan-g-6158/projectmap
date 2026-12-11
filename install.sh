@@ -6,7 +6,7 @@
 # GitHub Releases. No Node.js, no build tools, no npm required — ideal for a
 # fresh Linux VPS over SSH.
 #
-#   curl -fsSL https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.sh | sh
 #
 # Upgrade:   run `projectmap upgrade` (or just re-run the same command).
 # Uninstall: curl -fsSL .../install.sh | sh -s -- --uninstall
@@ -17,7 +17,7 @@
 #   PROJECTMAP_BIN_DIR      symlink location  (default: ~/.local/bin)
 set -eu
 
-REPO="colbymchenry/codegraph"
+REPO="dwaipayan-g-6158/projectmap"
 INSTALL_DIR="${PROJECTMAP_INSTALL_DIR:-$HOME/.projectmap}"
 BIN_DIR="${PROJECTMAP_BIN_DIR:-$HOME/.local/bin}"
 
@@ -36,7 +36,7 @@ case "$os" in
   Linux)  os="linux" ;;
   MINGW*|MSYS*|CYGWIN*)
     echo "projectmap: on Windows, open PowerShell and run:" >&2
-    echo "  irm https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.ps1 | iex" >&2
+    echo "  irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.ps1 | iex" >&2
     exit 1
     ;;
   *) echo "projectmap: unsupported OS '$os'." >&2; exit 1 ;;
@@ -118,7 +118,7 @@ fi
 # 6. PATH sanity. Two ways this install can fail to be the projectmap that runs:
 #   1. $BIN_DIR isn't on PATH at all.
 #   2. A *different* projectmap sits earlier on PATH and shadows ours — most
-#      often a stale `npm i -g @colbymchenry/codegraph`, whose launcher keeps
+#      often a stale `npm i -g @dwaipayan-g-6158/projectmap`, whose launcher keeps
 #      running its own version-pinned bundle, so `projectmap --version` disagrees
 #      with what we just installed (issue #1071).
 # Walk PATH once: note whether $BIN_DIR is present and which projectmap wins.
@@ -144,7 +144,7 @@ elif [ -n "$winner" ] && [ "$winner" != "$BIN_DIR/projectmap" ]; then
   echo "  $winner"
   echo "  (this install: $BIN_DIR/projectmap)"
   echo "If 'projectmap --version' shows an unexpected version, remove the other copy"
-  echo "(e.g. 'npm rm -g @colbymchenry/codegraph') or put $BIN_DIR first on PATH."
+  echo "(e.g. 'npm rm -g @dwaipayan-g-6158/projectmap') or put $BIN_DIR first on PATH."
 fi
 
 echo ""

@@ -6,7 +6,7 @@ description: Install ProjectMap and configure your AI coding agents.
 ## 1. Run the installer
 
 ```bash
-npx @colbymchenry/codegraph
+npx @dwaipayan-g-6158/projectmap
 ```
 
 The installer will:

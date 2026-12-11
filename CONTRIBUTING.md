@@ -2,7 +2,7 @@
 
 Thanks for helping out. Small, focused changes are the easiest to review and land.
 
-**Reporting a bug?** Open an [issue](https://github.com/colbymchenry/codegraph/issues) with your ProjectMap version (`projectmap --version`), Node.js version, operating system, the steps to reproduce it, what you expected, and what happened instead. A small public repository or snippet that shows the problem helps most.
+**Reporting a bug?** Open an [issue](https://github.com/dwaipayan-g-6158/projectmap/issues) with your ProjectMap version (`projectmap --version`), Node.js version, operating system, the steps to reproduce it, what you expected, and what happened instead. A small public repository or snippet that shows the problem helps most.
 
 **Asking for a feature?** Describe the use case and why what's there today doesn't cover it.
 
@@ -14,7 +14,7 @@ You need Git, npm, and Node.js 22.12 or later, below 25. `npm ci` stops on anyth
 # Fork the repository on GitHub, then:
 git clone https://github.com/<your-username>/projectmap.git
 cd projectmap
-git remote add upstream https://github.com/colbymchenry/codegraph.git
+git remote add upstream https://github.com/dwaipayan-g-6158/projectmap.git
 
 npm ci
 npm run build

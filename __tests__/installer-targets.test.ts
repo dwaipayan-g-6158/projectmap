@@ -48,7 +48,7 @@ function mkTmpDir(label: string): string {
 }
 
 describe('standalone installer Windows shell guidance (#1294)', () => {
-  const command = 'irm https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.ps1 | iex';
+  const command = 'irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.ps1 | iex';
   const source = fs.readFileSync(path.join(__dirname, '..', 'install.sh'), 'utf8');
 
   // Stub uname and downloads, but execute the complete shipped installer.
@@ -1259,10 +1259,10 @@ describe('Installer targets — partial-state idempotency', () => {
     const file = seedSettings('local', {
       hooks: {
         PostToolUse: [
-          { matcher: 'Edit|Write', hooks: [{ type: 'command', command: 'npx @colbymchenry/codegraph mark-dirty', async: true }] },
+          { matcher: 'Edit|Write', hooks: [{ type: 'command', command: 'npx @dwaipayan-g-6158/projectmap mark-dirty', async: true }] },
         ],
         Stop: [
-          { hooks: [{ type: 'command', command: 'npx @colbymchenry/codegraph sync-if-dirty' }] },
+          { hooks: [{ type: 'command', command: 'npx @dwaipayan-g-6158/projectmap sync-if-dirty' }] },
         ],
       },
     });
@@ -1343,7 +1343,7 @@ describe('Installer targets — partial-state idempotency', () => {
   });
 
   it('claude: writePromptHookEntry leaves an npx-form hook untouched (no duplicate, no rewrite)', () => {
-    const npxCmd = 'npx @colbymchenry/codegraph prompt-hook';
+    const npxCmd = 'npx @dwaipayan-g-6158/projectmap prompt-hook';
     const file = seedSettings('global', {
       hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: npxCmd }] }] },
     });
@@ -5041,7 +5041,7 @@ describe('Installer targets — Codex prompt hook (#3335)', () => {
     for (const theirs of [
       { type: 'command', command: 'projectmap prompt-hook' },
       { type: 'command', command: 'projectmap prompt-hook', commandWindows: 'projectmap.cmd prompt-hook', timeout: 5 },
-      { type: 'command', command: 'npx @colbymchenry/codegraph prompt-hook', statusMessage: 'mine' },
+      { type: 'command', command: 'npx @dwaipayan-g-6158/projectmap prompt-hook', statusMessage: 'mine' },
       { type: 'command', command: 'true', commandWindows: 'projectmap.cmd prompt-hook' },
     ]) {
       const before = seed(globalHooks(), { hooks: { UserPromptSubmit: [{ hooks: [theirs] }] } });

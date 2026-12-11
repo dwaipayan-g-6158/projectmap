@@ -5,7 +5,7 @@
 # Produces, under release/npm/:
 #   projectmap-<target>/   one per built bundle — the vendored Node + app, tagged
 #                         with os/cpu so npm installs only the matching one.
-#   main/                 the @colbymchenry/codegraph shim package: a tiny bin
+#   main/                 the @dwaipayan-g-6158/projectmap shim package: a tiny bin
 #                         that execs the matching platform bundle, with every
 #                         platform package in optionalDependencies.
 #
@@ -19,7 +19,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="${1:-$(node -p "require('$ROOT/package.json').version")}"
-SCOPE="@colbymchenry"
+SCOPE="@dwaipayan-g-6158"
 REL="$ROOT/release"
 NPM="$REL/npm"
 
@@ -71,7 +71,7 @@ for archive in "${archives[@]}"; do
         license: "MIT",
         // npm --provenance refuses to publish unless this matches the repo
         // the release workflow runs in.
-        repository: { type: "git", url: "git+https://github.com/colbymchenry/codegraph.git" }
+        repository: { type: "git", url: "git+https://github.com/dwaipayan-g-6158/projectmap.git" }
       }, null, 2) + "\n");
     ' "$pkgdir/package.json"
   targets+=("$target")
@@ -119,7 +119,7 @@ VERSION="$VERSION" SCOPE="$SCOPE" TARGETS="${targets[*]}" \
       optionalDependencies: opt,
       files: ["npm-shim.js","npm-sdk.js","dist","README.md"],
       license: "MIT",
-      repository: { type: "git", url: "git+https://github.com/colbymchenry/codegraph.git" }
+      repository: { type: "git", url: "git+https://github.com/dwaipayan-g-6158/projectmap.git" }
     }, null, 2) + "\n");
   ' "$NPM/main/package.json"
 
@@ -127,7 +127,7 @@ echo "[pack-npm] ${SCOPE}/projectmap@${VERSION} (${#targets[@]} platform package
 echo "[pack-npm] output: $NPM"
 
 # ---------------------------------------------------------------------------
-# @colbymchenry/codegraph-ui — the viewer's components as a Svelte library.
+# @dwaipayan-g-6158/projectmap-ui — the viewer's components as a Svelte library.
 #
 # Staged into release/npm-ui/, NOT release/npm/: the workflow publishes
 # `release/npm/projectmap-*` by glob, and a directory named projectmap-ui in

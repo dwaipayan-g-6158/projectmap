@@ -311,7 +311,7 @@ function cleanupLegacyLocalMcp(): WriteResult['files'][number] | null {
  * a pre-0.8 install wrote. Those installers added
  * `PostToolUse(Edit|Write) → projectmap mark-dirty` and
  * `Stop → projectmap sync-if-dirty` (local builds used the
- * `npx @colbymchenry/codegraph …` form, which still contains the
+ * `npx @dwaipayan-g-6158/projectmap …` form, which still contains the
  * `projectmap <subcommand>` substring). Both subcommands were later
  * removed from the CLI, so the Stop hook fails every turn with
  * "unknown command 'sync-if-dirty'". Matching on the projectmap-scoped

@@ -17,7 +17,6 @@ import {
   inCi,
   inContainer,
   isSourceCheckout,
-  TELEMETRY_ENDPOINT,
   type ContainerProbes,
 } from '../src/telemetry';
 
@@ -31,18 +30,21 @@ function mockFetch(calls: FetchCall[], opts: { fail?: boolean } = {}) {
   }) as unknown as typeof globalThis.fetch;
 }
 
+const TEST_ENDPOINT = 'http://localhost:9/v1/events';
+
 describe('Telemetry', () => {
   let dir: string;
   let calls: FetchCall[];
   let stderrLines: string[];
   let nowValue: Date;
 
-  const make = (overrides: Partial<ConstructorParameters<typeof Telemetry>[0]> = {}) =>
+  const make = ({ env, ...overrides }: Partial<ConstructorParameters<typeof Telemetry>[0]> = {}) =>
     new Telemetry({
       dir,
       fetchImpl: mockFetch(calls),
       now: () => nowValue,
-      env: {},
+      // ProjectMap ships with no endpoint; these tests run the machinery against one.
+      env: { PROJECTMAP_TELEMETRY_ENDPOINT: TEST_ENDPOINT, ...env },
       stderr: (line) => stderrLines.push(line),
       installExitHook: false,
       // These pin a release's behaviour, and run from the repository.
@@ -338,11 +340,11 @@ describe('Telemetry', () => {
       expect(events[0]).toMatchObject({ event: 'install', props: { scope: 'local', kind: 'fresh' } });
     });
 
-    it('uses the production endpoint by default and honors the env override', async () => {
+    it('sends to the endpoint PROJECTMAP_TELEMETRY_ENDPOINT names', async () => {
       const t = make();
       t.recordLifecycle('uninstall', {});
       await t.flushNow();
-      expect(calls[0]!.url).toBe(TELEMETRY_ENDPOINT);
+      expect(calls[0]!.url).toBe(TEST_ENDPOINT);
 
       const t2 = make({ env: { PROJECTMAP_TELEMETRY_ENDPOINT: 'http://localhost:9999/v1/events' } });
       t2.recordLifecycle('uninstall', {});

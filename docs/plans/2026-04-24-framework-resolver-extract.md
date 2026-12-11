@@ -1067,7 +1067,7 @@ git push -u origin feat/framework-extract-wiring
 
 ```bash
 gh pr create \
-  --repo colbymchenry/codegraph \
+  --repo dwaipayan-g-6158/projectmap \
   --base main \
   --head timomeara:feat/framework-extract-wiring \
   --title "feat: wire up framework route extraction" \

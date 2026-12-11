@@ -8,7 +8,7 @@
  *     canonical installer script (single source of truth) so the download /
  *     version-resolution / PATH logic never drifts between first-install and
  *     upgrade.
- *   - **npm** — installed via `npm i -g @colbymchenry/codegraph`, or into a
+ *   - **npm** — installed via `npm i -g @dwaipayan-g-6158/projectmap`, or into a
  *     project. Upgrading shells out to npm (for a project, in that project).
  *     A pnpm, yarn or bun install is named, with that manager's command.
  *   - **npx** — ephemeral; nothing to upgrade (next `npx` fetches latest).
@@ -33,8 +33,8 @@ import { spawnSync } from 'child_process';
 import { ansiColorsEnabled } from '../ui/color';
 import { IMPORT_OWN_ARCHIVE_MODULE, windowsPowerShellEnv } from '../windows-powershell';
 
-export const REPO = 'colbymchenry/codegraph';
-export const NPM_PACKAGE = '@colbymchenry/codegraph';
+export const REPO = 'dwaipayan-g-6158/projectmap';
+export const NPM_PACKAGE = '@dwaipayan-g-6158/projectmap';
 const RAW_BASE = `https://raw.githubusercontent.com/${REPO}/main`;
 export const INSTALL_SH_URL = `${RAW_BASE}/install.sh`;
 export const INSTALL_PS1_URL = `${RAW_BASE}/install.ps1`;
@@ -118,7 +118,7 @@ export function detectInstallMethod(input: DetectInput): InstallMethod {
   const norm = toPosix(input.filename);
 
   // Path-based checks come FIRST. The npm thin-installer's per-platform
-  // package (@colbymchenry/codegraph-<platform>-<arch>) is itself a complete
+  // package (@dwaipayan-g-6158/projectmap-<platform>-<arch>) is itself a complete
   // bundle — vendored node + bin/ launcher — living inside node_modules, so
   // the layout sniff below would misread every npm install as a standalone
   // bundle. `upgrade` would then curl install.sh into ~/.projectmap: a SECOND
@@ -127,7 +127,7 @@ export function detectInstallMethod(input: DetectInput): InstallMethod {
   // self-inflicted). A path under node_modules is authoritative about HOW the
   // user installed, whatever the artifact inside looks like.
 
-  // npx cache: <…>/_npx/<hash>/node_modules/@colbymchenry/codegraph/…
+  // npx cache: <…>/_npx/<hash>/node_modules/@dwaipayan-g-6158/projectmap/…
   // (checked before npm — the npx cache path also contains /node_modules/).
   if (norm.includes('/_npx/')) {
     return { kind: 'npx' };
@@ -749,7 +749,7 @@ export const WINDOWS_SWAP_FUNCTION = String.raw`function Install-ProjectMapFiles
     $lost = Undo-Logged
     $msg = "Could not replace $at ($($x.Message))."
     if ($lost) {
-      $msg += " $lost file(s) could not be put back, so the install may not start. Close your agent sessions and any running projectmap commands, then reinstall: irm https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.ps1 | iex"
+      $msg += " $lost file(s) could not be put back, so the install may not start. Close your agent sessions and any running projectmap commands, then reinstall: irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.ps1 | iex"
     } else {
       $msg += " Nothing was changed: the existing install still works. If another program has ProjectMap's files open, close your agent sessions (they run the ProjectMap MCP server) and any running projectmap commands, then try again."
     }

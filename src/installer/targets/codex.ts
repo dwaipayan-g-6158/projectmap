@@ -216,7 +216,7 @@ const PROMPT_HOOK_ENTRY = {
   additionalContextLimit: 10_000,
 };
 
-const PROMPT_HOOK_DOCS = 'https://github.com/colbymchenry/codegraph#codex-prompt-hook';
+const PROMPT_HOOK_DOCS = 'https://github.com/dwaipayan-g-6158/projectmap#codex-prompt-hook';
 
 function isPlainObject(value: unknown): value is Record<string, any> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

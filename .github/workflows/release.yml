@@ -16,7 +16,7 @@ name: Release
 # `## [Unreleased]` — step 2 takes care of moving them.
 #
 # npm auth is OIDC trusted publishing (no NPM_TOKEN): every published package
-# (@colbymchenry/codegraph + the per-platform bundles) has this repo +
+# (@dwaipayan-g-6158/projectmap + the per-platform bundles) has this repo +
 # release.yml configured as its trusted publisher on npmjs.com. Adding a new
 # platform package means configuring its trusted publisher there before the
 # first release that includes it.
@@ -213,7 +213,7 @@ jobs:
         # was built by this workflow from this repo — SHA256SUMS alone only
         # proves integrity, not origin, since it ships next to the bundles.
         # Verify any downloaded artifact with:
-        #   gh attestation verify <file> -R colbymchenry/codegraph
+        #   gh attestation verify <file> -R dwaipayan-g-6158/projectmap
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: |

@@ -1,5 +1,5 @@
 /**
- * `@colbymchenry/codegraph-ui` — the ProjectMap reader as Svelte components.
+ * `@dwaipayan-g-6158/projectmap-ui` — the ProjectMap reader as Svelte components.
  *
  * The same Symbol view, Flow strip and Map that `projectmap ui` serves, behind
  * one seam: a {@link GraphAdapter}. The CLI's viewer runs them on
@@ -12,8 +12,8 @@
  * ```svelte
  * <script>
  *   import { ProjectmapUi, SymbolView, FlowStrip, ArchitectureMap }
- *     from '@colbymchenry/codegraph-ui';
- *   import '@colbymchenry/codegraph-ui/theme.css';
+ *     from '@dwaipayan-g-6158/projectmap-ui';
+ *   import '@dwaipayan-g-6158/projectmap-ui/theme.css';
  * </script>
  *
  * <ProjectmapUi adapter={myAdapter} nav={myNavigation}>

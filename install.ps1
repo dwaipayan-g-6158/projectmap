@@ -3,7 +3,7 @@
 # Downloads a self-contained bundle (a vendored Node runtime + the app) from
 # GitHub Releases. No Node.js, no build tools required.
 #
-#   irm https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.ps1 | iex
 #
 # Upgrade with `projectmap upgrade` (or just re-run this -- safe even while agent
 # sessions are running ProjectMap). To uninstall: remove
@@ -69,7 +69,7 @@ function Install-ProjectMapFiles([string]$Stage, [string]$Dest) {
     $lost = Undo-Logged
     $msg = "Could not replace $at ($($x.Message))."
     if ($lost) {
-      $msg += " $lost file(s) could not be put back, so the install may not start. Close your agent sessions and any running projectmap commands, then reinstall: irm https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.ps1 | iex"
+      $msg += " $lost file(s) could not be put back, so the install may not start. Close your agent sessions and any running projectmap commands, then reinstall: irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.ps1 | iex"
     } else {
       $msg += " Nothing was changed: the existing install still works. If another program has ProjectMap's files open, close your agent sessions (they run the ProjectMap MCP server) and any running projectmap commands, then try again."
     }
@@ -89,7 +89,7 @@ function Install-ProjectMapFiles([string]$Stage, [string]$Dest) {
 }
 # <<< Install-ProjectMapFiles
 
-$repo = 'colbymchenry/codegraph'
+$repo = 'dwaipayan-g-6158/projectmap'
 $installDir = if ($env:PROJECTMAP_INSTALL_DIR) { $env:PROJECTMAP_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'projectmap' }
 
 # 1. Detect architecture -> target matching the release archives.
@@ -169,7 +169,7 @@ if (($userPath -split ';') -notcontains $binDir) {
 Write-Host "Installed to $dest"
 
 # 5. Warn if a different projectmap earlier on PATH will shadow this install.
-# Most often a stale `npm i -g @colbymchenry/codegraph`, whose launcher keeps
+# Most often a stale `npm i -g @dwaipayan-g-6158/projectmap`, whose launcher keeps
 # running its own version-pinned bundle — so `projectmap --version` disagrees
 # with what we just installed (issue #1071). Check both the persisted PATH a
 # fresh shell sees (Machine + User) and this session's PATH (catches dirs a
@@ -196,7 +196,7 @@ if ($shadow) {
   Write-Warning "  $shadow"
   Write-Warning "  (this install: $expected)"
   Write-Warning "If 'projectmap --version' shows an unexpected version, remove the other copy"
-  Write-Warning "(e.g. 'npm rm -g @colbymchenry/codegraph') or put '$binDir' first on your PATH."
+  Write-Warning "(e.g. 'npm rm -g @dwaipayan-g-6158/projectmap') or put '$binDir' first on your PATH."
 }
 
 Write-Host "Run: projectmap --help"

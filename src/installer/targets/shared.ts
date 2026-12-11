@@ -107,7 +107,7 @@ export const PROMPT_HOOK_FORMS = ['projectmap prompt-hook', 'projectmap.cmd prom
 
 /**
  * Whether a hook command runs `projectmap prompt-hook`. Matched by substring so
- * an `npx @colbymchenry/codegraph prompt-hook` form is recognized too.
+ * an `npx @dwaipayan-g-6158/projectmap prompt-hook` form is recognized too.
  */
 export function isPromptHookCommand(command: unknown): boolean {
   return typeof command === 'string' && PROMPT_HOOK_FORMS.some((f) => command.includes(f));

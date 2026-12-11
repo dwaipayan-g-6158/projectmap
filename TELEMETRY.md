@@ -1,5 +1,7 @@
 # Telemetry
 
+> **ProjectMap sends no telemetry.** It ships with no endpoint, so telemetry is off and nothing leaves your machine. The machinery below is kept from CodeGraph and only runs if you point `PROJECTMAP_TELEMETRY_ENDPOINT` at a server of your own.
+
 ProjectMap collects a small set of **anonymous usage statistics** — which commands and
 tools get used, which languages get indexed, which agents drive usage — so we can tell
 which of the 20+ languages and 8 agent integrations deserve the most work. This page is
