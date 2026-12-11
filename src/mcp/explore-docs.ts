@@ -10,6 +10,7 @@ import { createHash } from 'crypto';
 import { DOC_MAX_BYTES, isReferenceDoc } from '../docs/doc-files';
 import { mentionTail, splitDocSections } from '../docs/doc-sections';
 import type { DocSectionRow, DocStore } from '../docs/doc-store';
+import { validatePathWithinRoot } from '../utils';
 
 export const DOCS_HEADER = '**Docs (project documentation that mentions what you asked about)**';
 /** Most entries in a full answer; a lean answer (under 18,000 characters) takes two. */
@@ -93,7 +94,9 @@ interface CurrentSection { headingPath: string; startLine: number; endLine: numb
 function currentSection(projectRoot: string, row: DocSectionRow): CurrentSection | null {
   let text: string;
   try {
-    const full = path.join(projectRoot, row.filePath);
+    // Never through a link that leaves the project (#527).
+    const full = validatePathWithinRoot(projectRoot, row.filePath);
+    if (!full) return null;
     if (fs.statSync(full).size > DOC_MAX_BYTES) return null;
     text = fs.readFileSync(full, 'utf8');
   } catch {
@@ -197,7 +200,9 @@ const FENCE_LANG: Record<string, string> = { markdown: 'markdown', rst: 'rst', a
 export function renderDocFile(projectRoot: string, file: NamedDocFile, kind: string, room: number): string {
   let text: string;
   try {
-    const full = path.join(projectRoot, file.path);
+    // Never through a link that leaves the project (#527).
+    const full = validatePathWithinRoot(projectRoot, file.path);
+    if (!full) return '';
     if (fs.statSync(full).size > DOC_MAX_BYTES) return '';
     text = fs.readFileSync(full, 'utf8');
   } catch {

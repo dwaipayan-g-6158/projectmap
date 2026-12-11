@@ -4754,8 +4754,12 @@ export class ToolHandler {
     if (process.env.CODEGRAPH_EXPLORE_DOCS === '0' || typeof args.query !== 'string') return this.handleExplore(args);
     let entries: DocSectionRow[] = [];
     let projectRoot = '';
-    let tierChars = 0;
     let store: DocStore | null = null;
+    // The tier's budget, read only when an answer carries none of its own:
+    // getStats is the costly part of every explore call, and handleExplore
+    // already reads it once.
+    let tierCache: number | undefined;
+    let tierOf: () => number = () => 0;
     let named: { files: NamedDocFile[]; strippedQuery: string } = { files: [], strippedQuery: args.query };
     try {
       const cg = this.getCodeGraph(args.projectPath as string | undefined);
@@ -4763,9 +4767,14 @@ export class ToolHandler {
       if (docs.available()) {
         store = docs;
         projectRoot = cg.getProjectRoot();
-        let fileCount = Infinity;
-        try { fileCount = cg.getStats().fileCount; } catch { /* the largest tier, as handleExplore falls back */ }
-        tierChars = cappedExploreBudget(getExploreOutputBudget(fileCount), process.env.CODEGRAPH_EXPLORE_MAX_CHARS).maxOutputChars;
+        tierOf = () => {
+          if (tierCache === undefined) {
+            let fileCount = Infinity;
+            try { fileCount = cg.getStats().fileCount; } catch { /* the largest tier, as handleExplore falls back */ }
+            tierCache = cappedExploreBudget(getExploreOutputBudget(fileCount), process.env.CODEGRAPH_EXPLORE_MAX_CHARS).maxOutputChars;
+          }
+          return tierCache;
+        };
         named = extractDocFileMentions(args.query, docs);
         entries = findDocEntries(docs, named.strippedQuery, DOCS_MAX_ENTRIES);
       }
@@ -4774,13 +4783,13 @@ export class ToolHandler {
     }
     if (store && named.files.length > 0) {
       try {
-        return await this.exploreNamedDocFiles(args, store, named, entries, projectRoot, tierChars);
+        return await this.exploreNamedDocFiles(args, store, named, entries, projectRoot, tierOf());
       } catch { /* fall through to the answer as before */ }
     }
     if (entries.length === 0) return this.handleExplore(args);
     const result = await this.handleExplore(args);
     try {
-      return this.withDocsBlock(result, entries, projectRoot, tierChars, isProseQuery(args.query));
+      return this.withDocsBlock(result, entries, projectRoot, tierOf, isProseQuery(args.query));
     } catch {
       return result;
     }
@@ -4815,7 +4824,7 @@ export class ToolHandler {
     const rest = { ...args, query: named.strippedQuery };
     let result = await this.handleExplore(rest);
     if (entries.length > 0) {
-      try { result = this.withDocsBlock(result, entries, projectRoot, tierChars, isProseQuery(named.strippedQuery)); } catch { /* keep the answer */ }
+      try { result = this.withDocsBlock(result, entries, projectRoot, () => tierChars, isProseQuery(named.strippedQuery)); } catch { /* keep the answer */ }
     }
     const first = result.content?.[0];
     if (result.isError || !first || typeof first.text !== 'string') return result;
@@ -4837,12 +4846,12 @@ export class ToolHandler {
    * may also spend the headroom every answer keeps under its hard ceiling. The
    * code is never cut for it.
    */
-  private withDocsBlock(result: ToolResult, entries: DocSectionRow[], projectRoot: string, tierChars: number, prose: boolean): ToolResult {
+  private withDocsBlock(result: ToolResult, entries: DocSectionRow[], projectRoot: string, tierChars: () => number, prose: boolean): ToolResult {
     const first = result.content?.[0];
     if (result.isError || !first || typeof first.text !== 'string') return result;
     const text = first.text;
     const emission = result[EXPLORE_EMISSION_KEY];
-    const budgetChars = emission?.budgetChars ?? tierChars;
+    const budgetChars = emission?.budgetChars ?? tierChars();
     const limit = prose ? Math.min(Math.round(budgetChars * 1.5), 25000) : budgetChars;
     const room = Math.min(docsCap(budgetChars), limit - text.length);
     if (room <= 0) return result;

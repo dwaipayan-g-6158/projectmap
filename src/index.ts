@@ -980,7 +980,7 @@ export class CodeGraph {
         } catch { /* metadata is advisory — never fail an index over it */ }
 
         // Prose files go to the doc index, apart from the code graph.
-        if (result.success) this.reconcileDocIndex();
+        if (result.success) await this.reconcileDocIndex();
 
         // The time covers the whole run, like the totals above. The
         // orchestrator's covers extraction alone, and the summary printed it
@@ -1986,7 +1986,7 @@ export class CodeGraph {
         // a changed one is recorded as it is now (#2977).
         this.stampModuleConfigSnapshotIfMoved();
         // Prose files: every one on a full sync, the named ones on a scoped one.
-        this.reconcileDocIndex(fullReconcile ? undefined : options.paths);
+        await this.reconcileDocIndex(fullReconcile ? undefined : options.paths);
         // The whole sync, as for indexAll: resolution and linking included (#2334).
         result.durationMs = Date.now() - startedAt;
         return result;
@@ -2453,9 +2453,9 @@ export class CodeGraph {
   }
 
   /** Bring the doc index in line with disk; never fails the index or sync it runs in. */
-  private reconcileDocIndex(paths?: string[]): void {
+  private async reconcileDocIndex(paths?: string[]): Promise<void> {
     try {
-      const result = engine().reconcileDocs(this.projectRoot, new DocStore(this.db.getDb()), paths ? { paths } : {});
+      const result = await engine().reconcileDocs(this.projectRoot, new DocStore(this.db.getDb()), paths ? { paths } : {});
       if (!paths) this.queries.setMetadata('doc_files_oversize', String(result.oversize));
     } catch (error) {
       logWarn('Could not update the doc index', { error: String(error) });

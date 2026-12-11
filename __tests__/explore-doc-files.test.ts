@@ -80,6 +80,43 @@ describe('a doc file named in explore', () => {
   });
 });
 
+describe('a doc file that became a link out of the project', () => {
+  it('is not printed by explore or node', async () => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-docfiles-outside-'));
+    const linkDir = path.join(dir, 'docs', 'linked');
+    try {
+      fs.mkdirSync(linkDir, { recursive: true });
+      fs.writeFileSync(path.join(linkDir, 'notes.md'), '# Notes\nharmless\n');
+      await cg.sync();
+      fs.rmSync(linkDir, { recursive: true, force: true });
+      fs.writeFileSync(path.join(outside, 'notes.md'), '# Notes\nTOPSECRET_VALUE\n');
+      fs.symlinkSync(outside, linkDir, 'junction');
+      for (const q of ['docs/linked/notes.md', 'notes harmless', 'why notes']) expect(await explore(q)).not.toContain('TOPSECRET_VALUE');
+      const node = await run('codegraph_node', { file: 'docs/linked/notes.md' });
+      expect(node.content?.[0]?.text ?? '').not.toContain('TOPSECRET_VALUE');
+    } finally {
+      fs.rmSync(linkDir, { recursive: true, force: true });
+      fs.rmSync(outside, { recursive: true, force: true });
+      await cg.sync();
+    }
+  });
+});
+
+describe('cost', () => {
+  it('an explore call reads the graph statistics once', async () => {
+    let calls = 0;
+    const original = cg.getStats.bind(cg);
+    (cg as any).getStats = () => { calls++; return original(); };
+    try {
+      await explore('chargeCustomer');
+      await explore('nothing matches zzqv');
+    } finally {
+      (cg as any).getStats = original;
+    }
+    expect(calls).toBe(2);
+  });
+});
+
 describe('codegraph_node with a doc file', () => {
   it('returns the same numbered view, success-shaped', async () => {
     const res = await run('codegraph_node', { file: 'README.md' });

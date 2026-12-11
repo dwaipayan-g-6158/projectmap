@@ -88,6 +88,42 @@ describe('full index', () => {
   }
 });
 
+describe('containment', () => {
+  it('never indexes a doc reached through a link that leaves the project', async () => {
+    baseProject();
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-docidx-outside-'));
+    try {
+      fs.writeFileSync(path.join(outside, 'notes.md'), '# Keys\nTOPSECRET_VALUE\n');
+      fs.symlinkSync(outside, path.join(dir, 'docs', 'outside'), 'junction');
+      const cg = await CodeGraph.init(dir, { index: true });
+      cg.close();
+      expect(docPaths()).toEqual(['README.md', 'docs/arch.md']);
+      withStore((s) => expect(s.searchSections(['TOPSECRET_VALUE'], 5)).toEqual([]));
+    } finally {
+      fs.rmSync(path.join(dir, 'docs', 'outside'), { recursive: true, force: true });
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('reconcileDocs', () => {
+  it('yields to the event loop while it reads many files', async () => {
+    const { reconcileDocs } = await import('../src/docs/doc-indexer');
+    for (let i = 0; i < 400; i++) put('docs/n' + i + '.md', '# Note ' + i + '\n' + 'text '.repeat(400) + '\n');
+    const cg = await CodeGraph.init(dir, { index: false });
+    let ticks = 0;
+    const timer = setInterval(() => { ticks++; }, 1);
+    try {
+      const result = await reconcileDocs(dir, cg.getDocStore(), { yieldBudgetMs: 1 });
+      expect(result.indexed).toBe(400);
+    } finally {
+      clearInterval(timer);
+      cg.close();
+    }
+    expect(ticks).toBeGreaterThan(0);
+  });
+});
+
 describe('codegraph status', () => {
   const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
   const run = (args: string[]) => execFileSync(process.execPath, [BIN, 'status', ...args], {

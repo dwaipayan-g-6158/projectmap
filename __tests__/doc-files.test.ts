@@ -14,6 +14,15 @@ describe('isDocumentFile', () => {
     }
   });
 
+  it('rejects every secret-shaped name, singular and plural', () => {
+    for (const p of ['secret.txt', 'credential.md', 'passwords.txt', 'password.md', 'token.txt', 'api-keys.txt', 'api_key.md', 'apikeys.txt', '.env.txt', '.env.local.md', 'id_rsa.txt', 'id_ed25519.md', 'conf/Secrets.TXT']) {
+      expect(isDocumentFile(p), p).toBe(false);
+    }
+    for (const p of ['secrets-management.md', 'docs/tokenizer.md', 'environment.md']) {
+      expect(isDocumentFile(p), p).toBe(p !== 'secrets-management.md');
+    }
+  });
+
   it('yields to an extension a codegraph.json override maps to a language', () => {
     expect(isDocumentFile('x.txt', { '.txt': 'python' } as any)).toBe(false);
   });

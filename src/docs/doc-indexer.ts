@@ -8,13 +8,15 @@ import * as path from 'path';
 import { buildScopeIgnore, hashContent, scanProjectFiles } from '../extraction';
 import { loadExtensionOverrides } from '../project-config';
 import { readRegularFileSync } from '../file-limits';
+import { validatePathWithinRoot } from '../utils';
+import { createYielder } from '../resolution/cooperative-yield';
 import { DOC_MAX_BYTES, docKindOf, isDocumentFile, looksBinary } from './doc-files';
 import { splitDocSections } from './doc-sections';
 import type { DocStore } from './doc-store';
 
 export interface DocReconcileResult { indexed: number; removed: number; oversize: number; unchanged: number }
 
-export function reconcileDocs(rootDir: string, store: DocStore, opts: { paths?: string[] } = {}): DocReconcileResult {
+export async function reconcileDocs(rootDir: string, store: DocStore, opts: { paths?: string[]; yieldBudgetMs?: number } = {}): Promise<DocReconcileResult> {
   const result: DocReconcileResult = { indexed: 0, removed: 0, oversize: 0, unchanged: 0 };
   if (!store.available()) return result;
   const overrides = loadExtensionOverrides(rootDir);
@@ -41,8 +43,16 @@ export function reconcileDocs(rootDir: string, store: DocStore, opts: { paths?: 
     for (const rel of known.keys()) if (!seen.has(rel)) remove(rel);
   }
 
+  // A long first fill (an index migrated to the doc tables) must not hold a
+  // served project's event loop: give it back every few milliseconds.
+  const maybeYield = createYielder(opts.yieldBudgetMs);
   for (const rel of candidates) {
-    const full = path.join(rootDir, rel);
+    const pause = maybeYield();
+    if (pause) await pause;
+    // Never through a link that leaves the project (#527): its text would be
+    // searchable and shown.
+    const full = validatePathWithinRoot(rootDir, rel);
+    if (!full) { remove(rel); continue; }
     let stat: fs.Stats;
     try { stat = fs.statSync(full); } catch { remove(rel); continue; }
     if (!stat.isFile()) { remove(rel); continue; }

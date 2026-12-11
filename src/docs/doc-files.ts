@@ -27,8 +27,8 @@ const KNOWN_NAMES = new Set([
 /** Indexed, but too broad for the explore Docs block: they mention every name. */
 const REFERENCE_NAMES = new Set(['license', 'licence', 'changelog', 'changes', 'history', 'authors', 'notice', 'copying']);
 
-/** Never indexed, whatever their extension. */
-const SECRET_NAME = /^(credentials|secrets)([._-].*)?$/i;
+/** Never indexed, whatever their extension: names a secret is kept under. */
+const SECRET_NAME = /^(?:\.env(?:\..*)?|(?:secrets?|credentials?|passwords?|tokens?|api[-_]?keys?)(?:[._-].*)?|id_(?:rsa|ed25519|ecdsa|dsa)(?:\..*)?)$/i;
 
 function stem(relPath: string): { base: string; ext: string; stem: string } {
   const base = path.posix.basename(relPath.replace(/\\/g, '/'));
