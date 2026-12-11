@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isDocumentFile, docKindOf, isReferenceDoc, looksBinary, DOC_MAX_BYTES } from '../src/docs/doc-files';
+import { isDocumentFile, docKindOf, isReferenceDoc, looksBinary, DOC_MAX_BYTES, classifyDocFile, configFormatOf, isProseDocPath } from '../src/docs/doc-files';
 
 describe('isDocumentFile', () => {
   it('accepts prose extensions and well-known names', () => {
@@ -9,7 +9,7 @@ describe('isDocumentFile', () => {
   });
 
   it('rejects code, config, binaries, secret-shaped names and unknown names', () => {
-    for (const p of ['a.ts', 'a.json', 'a.yaml', 'credentials.txt', 'secrets.md', 'SECRETS', 'conf/credentials', 'image.png', 'Makefile', 'notes.docx']) {
+    for (const p of ['a.ts', 'credentials.txt', 'secrets.md', 'SECRETS', 'conf/credentials', 'image.png', 'notes.docx']) {
       expect(isDocumentFile(p), p).toBe(false);
     }
   });
@@ -59,4 +59,58 @@ describe('looksBinary', () => {
     expect(looksBinary(late)).toBe(false);
   });
   it('caps at 2 MB', () => { expect(DOC_MAX_BYTES).toBe(2 * 1024 * 1024); });
+});
+
+describe('classifyDocFile (every file)', () => {
+  it('reads config formats as config', () => {
+    for (const p of ['config/app.json', 'tsconfig.json', 'Cargo.toml', 'setup.cfg', 'tox.ini', '.env.example', 'deploy/.env.sample', 'docker-compose.yml', 'k8s/app.yaml', 'a.jsonc', 'b.json5']) {
+      expect(classifyDocFile(p), p).toBe('config');
+    }
+    expect(configFormatOf('a.jsonc')).toBe('json');
+    expect(configFormatOf('Cargo.toml')).toBe('toml');
+    expect(configFormatOf('setup.cfg')).toBe('ini');
+    expect(configFormatOf('.env.example')).toBe('env');
+    expect(configFormatOf('x.yml')).toBe('yaml');
+    expect(configFormatOf('README.md')).toBeNull();
+  });
+
+  it('reads any other text file as other', () => {
+    for (const p of ['schema.sql', 'data.csv', 'notes.log', 'Makefile', 'Procfile', 'requests.http']) {
+      expect(classifyDocFile(p), p).toBe('other');
+    }
+  });
+
+  it('never reads a secret-shaped file', () => {
+    for (const p of ['.env', '.env.local', 'prod.env', '.envrc', 'server.pem', 'tls.key', 'cert.p12', 'cert.pfx', 'store.jks', 'app.keystore',
+      'id_rsa', 'id_rsa.pub', 'id_ed25519', 'id_ecdsa', '.npmrc', '.netrc', '.pypirc', '.htpasswd', '.pgpass', '.git-credentials', 'kubeconfig',
+      'prod.tfvars', 'terraform.tfstate', 'terraform.tfstate.backup', 'credentials.json', 'secrets.yaml', 'secret.toml', 'passwords.csv', 'tokens.ini', 'api-key.json']) {
+      expect(classifyDocFile(p), p).toBeNull();
+    }
+  });
+
+  it('never reads a lockfile, a binary or non-prose extension, or a generated file', () => {
+    for (const p of ['package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'Cargo.lock', 'Gemfile.lock', 'poetry.lock', 'composer.lock', 'Pipfile.lock', 'go.sum', 'x.lock',
+      'src/logo.png', 'a.jpg', 'font.woff2', 'a.zip', 'a.tar.gz', 'a.mp4', 'a.wasm', 'A.class', 'lib.so', 'a.dll', 'a.exe', 'doc.pdf', 'notes.docx', 'app.js.map', 'icon.svg', 'bundle.min.js', 'style.min.css',
+      'src/app.ts']) {
+      expect(classifyDocFile(p), p).toBeNull();
+    }
+  });
+
+  it('never reads the index folder, git, a dotfile or an unknown extensionless name', () => {
+    for (const p of ['.codegraph/.gitignore', '.codegraph/codegraph.db-wal', '.git/config', 'sub/.git/HEAD', '.gitignore', '.prettierrc', 'src/old', 'bin/run']) {
+      expect(classifyDocFile(p), p).toBeNull();
+    }
+  });
+
+  it('keeps the prose kinds as before', () => {
+    expect(classifyDocFile('README.md')).toBe('markdown');
+    expect(classifyDocFile('docs/x.rst')).toBe('rst');
+    expect(classifyDocFile('LICENSE')).toBe('text');
+    expect(classifyDocFile('notes.txt')).toBe('text');
+    expect(docKindOf('a.json')).toBe('config');
+    expect(isProseDocPath('README.md')).toBe(true);
+    expect(isProseDocPath('LICENSE')).toBe(true);
+    expect(isProseDocPath('a.json')).toBe(false);
+    expect(isProseDocPath('schema.sql')).toBe(false);
+  });
 });

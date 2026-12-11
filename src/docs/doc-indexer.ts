@@ -10,7 +10,14 @@ import { loadExtensionOverrides } from '../project-config';
 import { readRegularFileSync } from '../file-limits';
 import { validatePathWithinRoot } from '../utils';
 import { createYielder } from '../resolution/cooperative-yield';
-import { DOC_MAX_BYTES, docKindOf, isDocumentFile, looksBinary } from './doc-files';
+import { DOC_MAX_BYTES, classifyDocFile, docKindOf, looksBinary, type DocKind } from './doc-files';
+
+/** The kinds this indexer reads. Config and other files join in the next change. */
+const READ_KINDS: ReadonlySet<DocKind> = new Set<DocKind>(['markdown', 'rst', 'adoc', 'text']);
+function isDocumentFile(rel: string, overrides: Parameters<typeof classifyDocFile>[1], rootDir: string): boolean {
+  const kind = classifyDocFile(rel, overrides, rootDir);
+  return kind !== null && READ_KINDS.has(kind);
+}
 import { splitDocSections } from './doc-sections';
 import type { DocStore } from './doc-store';
 
