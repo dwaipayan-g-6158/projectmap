@@ -732,6 +732,16 @@ ranking. It is *not* a filter: unlike the built-in `example/`, `sample/`,
 from some result sets outright — `deprioritize` only ever changes rank. Reach
 for `exclude` when you want something gone.
 
+`codegraph summarize` sends every indexed file for an AI summary unless told
+otherwise. To keep test fixtures or vendored samples out of the summaries (and
+the bill) while they stay in the index, list them under `summaries.exclude`:
+
+```json
+{
+  "summaries": { "exclude": ["__tests__/fixtures/**"] }
+}
+```
+
 ### Custom file extensions
 
 If your project uses a non-standard extension for a [supported

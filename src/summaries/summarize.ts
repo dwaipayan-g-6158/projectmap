@@ -30,6 +30,11 @@ export const SUMMARY_SYSTEM_PROMPT =
   'Use only the text you are given; if it does not say, describe only what it shows. ' +
   'Write plain prose: no markdown, no lists, no headings, no code.';
 
+const KIND_LABEL: Record<SummaryInput['sourceKind'], string> = {
+  code: 'code', prose: 'prose', config: 'config (key names only)',
+  outline: 'code, too large to send: an outline of its symbols',
+};
+
 const EST_OUTPUT_PER_ITEM = 150;
 const EST_PROMPT_OVERHEAD = 100;
 const EST_PER_CHILD = 100;
@@ -120,7 +125,7 @@ export async function runSummaries(
   };
 
   await pool(plannedFiles, opts.concurrency, (f) =>
-    ask(f.path, 'file', f.sourceHash, `Path: ${f.path}\nKind: ${f.sourceKind}${f.sourceKind === 'config' ? ' (key names only)' : ''}\n\n${f.text}`));
+    ask(f.path, 'file', f.sourceHash, `Path: ${f.path}\nKind: ${KIND_LABEL[f.sourceKind]}\n\n${f.text}`));
 
   // Deepest first, one level at a time: a directory is built from its children's summaries.
   for (let level = dirList.length ? depth(dirList[0]!) : -1; level >= 0; level--) {

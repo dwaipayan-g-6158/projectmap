@@ -88,6 +88,26 @@ describe('summarizeCommand', () => {
     expect(d.lines.join('\n')).toMatch(/written/i);
   });
 
+  it('counts what codegraph.json excludes without listing each file', async () => {
+    const p = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summarize-excl-'));
+    try {
+      fs.mkdirSync(path.join(p, 'fixtures'));
+      fs.writeFileSync(path.join(p, 'fixtures', 'f.ts'), 'export function f() { return 1; }\n');
+      fs.writeFileSync(path.join(p, 'main.ts'), 'export function main() { return 2; }\n');
+      fs.writeFileSync(path.join(p, 'codegraph.json'), JSON.stringify({ summaries: { exclude: ['fixtures/'] } }));
+      const cg = CodeGraph.initSync(p);
+      await cg.indexAll();
+      cg.close();
+      const d = deps({ env: {} });
+      const r = await summarizeCommand(p, { dryRun: true }, d.deps);
+      expect(r?.planned.files).toBe(2); // main.ts and codegraph.json (its key names)
+      const out = d.lines.join('\n');
+      expect(out).toContain('1 excluded');
+      expect(out).toContain('summaries.exclude');
+      expect(out).not.toContain('skipped fixtures/f.ts');
+    } finally { fs.rmSync(p, { recursive: true, force: true }); }
+  }, 120_000);
+
   it('says so for a project that is not indexed', async () => {
     const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summarize-bare-'));
     try {

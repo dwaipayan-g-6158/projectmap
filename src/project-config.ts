@@ -95,6 +95,12 @@ export interface ProjectConfig {
    * file wherever two folders hold one of the same name.
    */
   webRoot?: string;
+  /**
+   * Settings for `codegraph summarize`. `exclude`: gitignore-style patterns for
+   * paths never sent for an AI summary (test fixtures, vendored samples). The
+   * paths stay in the index; only their summaries are left out.
+   */
+  summaries?: { exclude?: string[] };
 }
 
 /** Parsed, validated view of a project's `codegraph.json`. */
@@ -106,6 +112,7 @@ interface ParsedConfig {
   include: string[];
   /** Project-root-relative, `/`-separated, no trailing `/`; '' is the project root. Null when unset or invalid. */
   webRoot: string | null;
+  summariesExclude: string[];
 }
 
 interface CacheEntry {
@@ -130,6 +137,7 @@ const EMPTY_CONFIG: ParsedConfig = Object.freeze({
   include: Object.freeze([]) as unknown as string[],
   deprioritize: Object.freeze([]) as unknown as string[],
   webRoot: null,
+  summariesExclude: Object.freeze([]) as unknown as string[],
 });
 
 /**
@@ -184,17 +192,22 @@ function parseConfig(file: string): ParsedConfig {
   const include = extractInclude(parsed, file);
   const deprioritize = extractPatternList(parsed, file, 'deprioritize');
   const webRoot = extractWebRoot(parsed, file);
+  const summaries = (parsed as ProjectConfig).summaries;
+  const summariesExclude = summaries && typeof summaries === 'object' && summaries.exclude !== undefined
+    ? patternList(summaries.exclude, file, 'summaries.exclude')
+    : [];
   if (
     extensions === EMPTY_EXTENSIONS &&
     includeIgnored.length === 0 &&
     exclude.length === 0 &&
     include.length === 0 &&
     deprioritize.length === 0 &&
-    webRoot === null
+    webRoot === null &&
+    summariesExclude.length === 0
   ) {
     return EMPTY_CONFIG;
   }
-  return { extensions, includeIgnored, exclude, include, deprioritize, webRoot };
+  return { extensions, includeIgnored, exclude, include, deprioritize, webRoot, summariesExclude };
 }
 
 /**
@@ -285,6 +298,11 @@ function extractIncludeIgnored(parsed: object, file: string): string[] {
 function extractPatternList(parsed: object, file: string, key: 'deprioritize'): string[] {
   const raw = (parsed as ProjectConfig)[key];
   if (raw === undefined) return [];
+  return patternList(raw, file, key);
+}
+
+/** An array of non-empty pattern strings; anything else warns and is skipped. */
+function patternList(raw: unknown, file: string, key: string): string[] {
   if (!Array.isArray(raw)) {
     logWarn(`Ignoring "${key}" in ${PROJECT_CONFIG_FILENAME}: must be an array of gitignore-style patterns`, { file });
     return [];
@@ -451,6 +469,11 @@ export function loadWebRoot(rootDir: string): string | null {
 }
 
 /** Test/maintenance hook: forget cached config (e.g. after rewriting it in a test). */
+/** The validated `summaries.exclude` patterns for a project, mtime-cached. */
+export function loadSummariesExcludePatterns(rootDir: string): string[] {
+  return loadParsedConfig(rootDir).summariesExclude;
+}
+
 export function clearProjectConfigCache(): void {
   cache.clear();
 }

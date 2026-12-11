@@ -7,12 +7,41 @@ import type { DocStore } from '../docs/doc-store';
 import { isSecretPath } from '../docs/doc-files';
 import { isGeneratedFile } from '../extraction/generated-detection';
 import { readContainedText } from '../mcp/explore-structure';
+import ignore from 'ignore';
+import type { Node } from '../types';
 
-export interface SummaryInput { path: string; sourceKind: 'code' | 'prose' | 'config'; sourceHash: string; text: string; estTokens: number }
-export interface SkippedFile { path: string; reason: 'secret-name' | 'secret-content' | 'too-large' | 'not-sent-kind' | 'generated' | 'unreadable' }
+export interface SummaryInput { path: string; sourceKind: 'code' | 'prose' | 'config' | 'outline'; sourceHash: string; text: string; estTokens: number }
+export interface SkippedFile { path: string; reason: 'secret-name' | 'secret-content' | 'too-large' | 'not-sent-kind' | 'generated' | 'unreadable' | 'excluded' }
 
 /** Over this, a file is skipped, not cut: every prompt stays in the lower price tier. */
 export const MAX_SEND_BYTES = 200_000;
+
+/** An over-large code file is sent as its symbols from the index, at most this many characters of them. */
+export const MAX_OUTLINE_CHARS = 40_000;
+const OUTLINE_KINDS = new Set<Node['kind']>([
+  'module', 'namespace', 'class', 'struct', 'interface', 'trait', 'protocol', 'enum', 'union',
+  'type_alias', 'function', 'method', 'constant', 'component', 'route',
+]);
+const oneLine = (s: string, max: number) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 1) + '…' : t; };
+
+/** One line per declared symbol, in file order: kind, name, signature, the first line of its doc. */
+export function outlineOf(nodes: Node[]): string {
+  const symbols = nodes.filter((n) => OUTLINE_KINDS.has(n.kind)).sort((a, b) => a.startLine - b.startLine);
+  const lines: string[] = [];
+  let used = 0;
+  for (const n of symbols) {
+    const name = n.qualifiedName.split('::').pop() || n.name;
+    const doc = n.docstring?.split('\n').find((l) => l.trim());
+    const line = [n.kind, name, n.signature ? oneLine(n.signature, 200) : '', doc ? '— ' + oneLine(doc, 160) : ''].filter(Boolean).join(' ');
+    if (used + line.length + 1 > MAX_OUTLINE_CHARS) {
+      lines.push(`… and ${symbols.length - lines.length} more symbols`);
+      break;
+    }
+    lines.push(line);
+    used += line.length + 1;
+  }
+  return lines.join('\n');
+}
 
 /** Languages the code index holds that are config or markup, left to the doc index. */
 const NOT_CODE = new Set(['yaml', 'twig', 'properties', 'xml', 'unknown']);
@@ -39,22 +68,40 @@ export function looksSecret(text: string): boolean {
 
 const estimate = (text: string) => Math.ceil(text.length / 4);
 
-export function selectSummaryInputs(cg: CodeGraph, docs: DocStore | null, root: string): { inputs: SummaryInput[]; skipped: SkippedFile[] } {
+export function selectSummaryInputs(
+  cg: CodeGraph, docs: DocStore | null, root: string, opts: { exclude?: string[] } = {},
+): { inputs: SummaryInput[]; skipped: SkippedFile[] } {
   const inputs: SummaryInput[] = [];
   const skipped: SkippedFile[] = [];
   const seen = new Set<string>();
+  const excluder = opts.exclude?.length ? ignore().add(opts.exclude) : null;
+  const excluded = (p: string) => {
+    if (!excluder?.ignores(p)) return false;
+    skipped.push({ path: p, reason: 'excluded' });
+    return true;
+  };
+  const accept = (path: string, sourceKind: SummaryInput['sourceKind'], sourceHash: string, text: string): void => {
+    if (looksSecret(text)) skipped.push({ path, reason: 'secret-content' });
+    else inputs.push({ path, sourceKind, sourceHash, text, estTokens: estimate(text) });
+  };
 
   const readChecked = (path: string, size: number, sourceKind: 'code' | 'prose', sourceHash: string): void => {
-    const text = size > MAX_SEND_BYTES ? null : readContainedText(root, path, MAX_SEND_BYTES);
-    if (size > MAX_SEND_BYTES) skipped.push({ path, reason: 'too-large' });
-    else if (text === null) skipped.push({ path, reason: 'unreadable' });
-    else if (looksSecret(text)) skipped.push({ path, reason: 'secret-content' });
-    else inputs.push({ path, sourceKind, sourceHash, text, estTokens: estimate(text) });
+    if (size > MAX_SEND_BYTES) {
+      // Code too large to send goes as its outline from the index; the file is not opened.
+      const outline = sourceKind === 'code' ? outlineOf(cg.getNodesInFile(path)) : '';
+      if (outline) accept(path, 'outline', sourceHash, outline);
+      else skipped.push({ path, reason: 'too-large' });
+      return;
+    }
+    const text = readContainedText(root, path, MAX_SEND_BYTES);
+    if (text === null) skipped.push({ path, reason: 'unreadable' });
+    else accept(path, sourceKind, sourceHash, text);
   };
 
   for (const f of cg.getFiles()) {
     if (NOT_CODE.has(f.language)) continue;
     seen.add(f.path);
+    if (excluded(f.path)) continue;
     if (isSecretPath(f.path)) { skipped.push({ path: f.path, reason: 'secret-name' }); continue; }
     if (f.generated ?? isGeneratedFile(f.path)) { skipped.push({ path: f.path, reason: 'generated' }); continue; }
     readChecked(f.path, f.size, 'code', f.contentHash);
@@ -63,6 +110,7 @@ export function selectSummaryInputs(cg: CodeGraph, docs: DocStore | null, root: 
   for (const d of docs?.listFiles() ?? []) {
     if (seen.has(d.path)) continue;
     seen.add(d.path);
+    if (excluded(d.path)) continue;
     if (isSecretPath(d.path)) { skipped.push({ path: d.path, reason: 'secret-name' }); continue; }
     if (d.kind === 'config') {
       // Keys only, from the index: the file itself is never opened.

@@ -46,6 +46,13 @@ function fake(opts: { stop?: (user: string) => string; throwAfter?: number } = {
 const OPTS: SummarizeOptions = { model: 'claude-haiku-5-5', dryRun: false, force: false, concurrency: 1 };
 
 describe('runSummaries', () => {
+  it('tells the model an outline is an outline', async () => {
+    const s = store();
+    const { client, calls } = fake();
+    await runSummaries([{ ...input('src/big.ts'), sourceKind: 'outline' }], [], s, client, OPTS);
+    expect(calls[0]).toContain('Kind: code, too large to send: an outline of its symbols');
+  });
+
   it('a dry run makes no calls and reports estimates', async () => {
     const s = store();
     const { client, calls } = fake();

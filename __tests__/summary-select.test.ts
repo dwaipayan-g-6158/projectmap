@@ -6,7 +6,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import CodeGraph from '../src/index';
-import { selectSummaryInputs, looksSecret } from '../src/summaries/select';
+import { selectSummaryInputs, looksSecret, MAX_OUTLINE_CHARS } from '../src/summaries/select';
+import { loadSummariesExcludePatterns, clearProjectConfigCache } from '../src/project-config';
 import { isSecretPath } from '../src/docs/doc-files';
 
 let dir: string;
@@ -33,6 +34,10 @@ beforeAll(async () => {
   put('src/a.ts', 'export function a() { return 1; }\n');
   put('src/client.generated.ts', 'export function gen() { return 2; }\n');
   put('src/big.ts', Array.from({ length: 9000 }, (_, i) => 'export const v' + i + ' = ' + i + ';').join('\n'));
+  put('src/huge-secret.ts', 'export function connect(password = "hunter2hunter2") { return password; }\n' +
+    Array.from({ length: 9000 }, (_, i) => 'export const w' + i + ' = ' + i + ';').join('\n'));
+  put('docs/huge.md', '# Huge\n' + 'word '.repeat(50_000));
+  put('fixtures/x.ts', 'export function x() { return 3; }\n');
   cg = CodeGraph.initSync(dir);
   await cg.indexAll();
   result = selectSummaryInputs(cg, cg.getDocStore(), dir);
@@ -77,9 +82,34 @@ describe('selectSummaryInputs', () => {
     expect(a.estTokens).toBe(Math.ceil(a.text.length / 4));
   });
 
-  it('skips generated and over-large files, with their reasons', () => {
+  it('skips generated files and over-large prose, with their reasons', () => {
     expect(reasonOf('src/client.generated.ts')).toBe('generated');
-    expect(reasonOf('src/big.ts')).toBe('too-large');
+    expect(reasonOf('docs/huge.md')).toBe('too-large');
+  });
+
+  it('sends an over-large code file as the outline of its symbols, never its text', () => {
+    const b = inputOf('src/big.ts')!;
+    expect(b.sourceKind).toBe('outline');
+    expect(b.text).toMatch(/\bv0\b/);
+    expect(b.text).not.toContain('export const');
+    expect(b.text.length).toBeLessThanOrEqual(MAX_OUTLINE_CHARS + 200);
+    expect(b.sourceHash).toBe(cg.getFiles().find((f) => f.path === 'src/big.ts')!.contentHash);
+    expect(reasonOf('src/big.ts')).toBeUndefined();
+  });
+
+  it('skips an outline that looks like it holds a secret', () => {
+    expect(inputOf('src/huge-secret.ts')).toBeUndefined();
+    expect(reasonOf('src/huge-secret.ts')).toBe('secret-content');
+  });
+
+  it('leaves out what summaries.exclude names, as excluded', () => {
+    const r = selectSummaryInputs(cg, cg.getDocStore(), dir, { exclude: ['fixtures/', 'README.md'] });
+    expect(r.inputs.find((i) => i.path === 'fixtures/x.ts')).toBeUndefined();
+    expect(r.inputs.find((i) => i.path === 'README.md')).toBeUndefined();
+    expect(r.skipped.find((s) => s.path === 'fixtures/x.ts')?.reason).toBe('excluded');
+    expect(r.skipped.find((s) => s.path === 'README.md')?.reason).toBe('excluded');
+    expect(r.inputs.find((i) => i.path === 'src/a.ts')).toBeDefined();
+    expect(inputOf('fixtures/x.ts')).toBeDefined();
   });
 });
 
@@ -108,5 +138,25 @@ describe('isSecretPath', () => {
     expect(isSecretPath('deploy/server.pem.bak')).toBe(true);
     expect(isSecretPath('.env.example')).toBe(false);
     expect(isSecretPath('src/app.ts')).toBe(false);
+  });
+});
+
+describe('summaries.exclude in codegraph.json', () => {
+  it('reads the patterns and skips bad entries', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summary-exclude-'));
+    try {
+      fs.writeFileSync(path.join(d, 'codegraph.json'), JSON.stringify({ summaries: { exclude: ['__tests__/fixtures/**', '', 3] } }));
+      clearProjectConfigCache();
+      expect(loadSummariesExcludePatterns(d)).toEqual(['__tests__/fixtures/**']);
+    } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  });
+
+  it('is empty without the key', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summary-exclude-'));
+    try {
+      fs.writeFileSync(path.join(d, 'codegraph.json'), JSON.stringify({ exclude: ['vendor/'] }));
+      clearProjectConfigCache();
+      expect(loadSummariesExcludePatterns(d)).toEqual([]);
+    } finally { fs.rmSync(d, { recursive: true, force: true }); }
   });
 });

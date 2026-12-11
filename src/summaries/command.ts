@@ -4,6 +4,7 @@
  */
 import CodeGraph from '../index';
 import { isInitialized } from '../directory';
+import { loadSummariesExcludePatterns } from '../project-config';
 import { selectSummaryInputs, type SkippedFile } from './select';
 import { SummaryStore } from './summary-store';
 import { runSummaries, type SummarizeReport, type SummaryClient } from './summarize';
@@ -48,7 +49,7 @@ export async function summarizeCommand(
   const cg = CodeGraph.openSync(root, { readOnly: true });
   let selection: ReturnType<typeof selectSummaryInputs>;
   try {
-    selection = selectSummaryInputs(cg, cg.getDocStore(), root);
+    selection = selectSummaryInputs(cg, cg.getDocStore(), root, { exclude: loadSummariesExcludePatterns(root) });
   } finally {
     cg.close();
   }
@@ -63,10 +64,10 @@ export async function summarizeCommand(
     print(`To summarize: ${p.files} file(s) and ${p.dirs} directory(ies); ${plan.unchanged} file(s) unchanged since the last run.`);
     const byReason = new Map<string, number>();
     for (const s of skipped) byReason.set(s.reason, (byReason.get(s.reason) ?? 0) + 1);
-    if (byReason.size) print('Not sent: ' + [...byReason].map(([r, n]) => `${n} ${r}`).join(', ') + '.');
+    if (byReason.size) print('Not sent: ' + [...byReason].map(([r, n]) => `${n} ${r}${r === 'excluded' ? ' (codegraph.json summaries.exclude)' : ''}`).join(', ') + '.');
     print(`About ${p.estInputTokens.toLocaleString('en-US')} input and ${p.estOutputTokens.toLocaleString('en-US')} output tokens (est.); ${costOf(model, p.estInputTokens, p.estOutputTokens, true)}.`);
     if (opts.dryRun) {
-      if (skipped.length) for (const s of skipped) print(`  skipped ${s.path} (${s.reason})`);
+      for (const s of skipped) if (s.reason !== 'excluded') print(`  skipped ${s.path} (${s.reason})`);
       return plan;
     }
     if (p.files + p.dirs === 0) { print('Nothing to summarize: every summary is up to date.'); return plan; }
