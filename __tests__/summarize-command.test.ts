@@ -26,14 +26,15 @@ function deps(over: { env?: NodeJS.ProcessEnv; isTTY?: boolean; confirm?: boolea
   const lines: string[] = [];
   let made = 0;
   let calls = 0;
+  let madeWith: unknown[] = [];
   const client: SummaryClient = { async summarize() { calls++; return { text: 'A part.', stopReason: 'end_turn', inputTokens: 3, outputTokens: 2 }; } };
   return {
-    lines, made: () => made, calls: () => calls,
+    lines, made: () => made, calls: () => calls, madeWith: () => madeWith,
     deps: {
       env: over.env ?? { CODEGRAPH_SUMMARIES: '1' },
       isTTY: over.isTTY ?? false,
       confirm: async () => over.confirm ?? true,
-      makeClient: async () => { made++; return client; },
+      makeClient: async (...args: unknown[]) => { made++; madeWith = args; return client; },
       print: (l: string) => { lines.push(l); },
     },
   };
@@ -46,6 +47,23 @@ describe('summarizeCommand', () => {
     expect(d.made()).toBe(0);
     expect(d.lines.join('\n')).toContain('CODEGRAPH_SUMMARIES=1');
     expect(d.lines.join('\n')).toContain('ant auth login');
+    expect(d.lines.join('\n')).toContain('--via claude-code');
+  });
+
+  it('through Claude Code: no dollar figure, says it uses the Claude plan, defaults to haiku', async () => {
+    const d = deps({ env: {} });
+    await summarizeCommand(dir, { dryRun: true, via: 'claude-code' }, d.deps);
+    const out = d.lines.join('\n');
+    expect(out).toContain('Model: haiku');
+    expect(out).toMatch(/Claude plan/);
+    expect(out).not.toContain('$');
+  });
+
+  it('refuses a route it does not know', async () => {
+    const d = deps();
+    expect(await summarizeCommand(dir, { yes: true, via: 'bogus' }, d.deps)).toBeNull();
+    expect(d.made()).toBe(0);
+    expect(d.lines.join('\n')).toMatch(/api.*claude-code/);
   });
 
   it('a dry run prints the plan and the estimated cost, and calls nothing', async () => {
@@ -86,6 +104,12 @@ describe('summarizeCommand', () => {
     expect(r?.written).toBe(d.calls());
     expect(r?.written).toBeGreaterThan(2);
     expect(d.lines.join('\n')).toMatch(/written/i);
+  });
+
+  it('hands the chosen route and model to the client', async () => {
+    const d = deps();
+    await summarizeCommand(dir, { yes: true, force: true, via: 'claude-code' }, d.deps);
+    expect(d.madeWith()).toEqual(['haiku', 'claude-code']);
   });
 
   it('counts what codegraph.json excludes without listing each file', async () => {

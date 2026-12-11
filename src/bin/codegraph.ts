@@ -3339,12 +3339,12 @@ program
   .option('--dry-run', 'Show what would be sent and the estimated cost; send nothing')
   .option('-y, --yes', 'Do not ask before sending')
   .option('--force', 'Summarize everything again, changed or not')
-  .option('--model <id>', 'Claude model to use (default: claude-haiku-5-5, or CODEGRAPH_SUMMARIES_MODEL)')
-  .action(async (pathArg: string | undefined, options: { dryRun?: boolean; yes?: boolean; force?: boolean; model?: string }) => {
+  .option('--model <id>', 'Claude model to use (default: claude-haiku-5-5, or haiku with --via claude-code; or CODEGRAPH_SUMMARIES_MODEL)')
+  .option('--via <route>', 'api (an Anthropic API account, the default) or claude-code (your Claude plan, through Claude Code)')
+  .action(async (pathArg: string | undefined, options: { dryRun?: boolean; yes?: boolean; force?: boolean; model?: string; via?: string }) => {
     const projectPath = resolveProjectPath(pathArg);
     try {
       const { summarizeCommand } = await import('../summaries/command');
-      const { createAnthropicSummaryClient } = await import('../summaries/anthropic-client');
       await summarizeCommand(projectPath, options, {
         env: process.env,
         isTTY: !!process.stdout.isTTY && !!process.stdin.isTTY,
@@ -3353,7 +3353,9 @@ program
           const answer = await clack.confirm({ message, initialValue: false });
           return !clack.isCancel(answer) && answer === true;
         },
-        makeClient: (model) => createAnthropicSummaryClient(model),
+        makeClient: async (model, via) => via === 'claude-code'
+          ? (await import('../summaries/claude-code-client')).createClaudeCodeSummaryClient(model)
+          : (await import('../summaries/anthropic-client')).createAnthropicSummaryClient(model),
         print: (line) => console.log(line),
       });
     } catch (err) {

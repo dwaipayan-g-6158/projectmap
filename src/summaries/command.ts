@@ -10,6 +10,12 @@ import { SummaryStore } from './summary-store';
 import { runSummaries, type SummarizeReport, type SummaryClient } from './summarize';
 
 export const DEFAULT_SUMMARY_MODEL = 'claude-haiku-5-5';
+/** How the model is reached: the API (billed per token), or Claude Code's print mode (the user's Claude plan). */
+export type SummaryRoute = 'api' | 'claude-code';
+const ROUTES: SummaryRoute[] = ['api', 'claude-code'];
+/** Claude Code's alias for its current Haiku. */
+const DEFAULT_CLAUDE_CODE_MODEL = 'haiku';
+const PLAN_COST = 'no per-token charge: it counts toward your Claude plan\'s usage limits';
 /** Claude Haiku 5.5, per million tokens, for prompts under 100K tokens (every prompt here is). Other models are not priced. */
 const USD_PER_MTOK: Record<string, { input: number; output: number }> = { [DEFAULT_SUMMARY_MODEL]: { input: 0.10, output: 0.50 } };
 
@@ -20,7 +26,7 @@ export interface SummarizeCommandDeps {
   env: NodeJS.ProcessEnv;
   isTTY: boolean;
   confirm: (msg: string) => Promise<boolean>;
-  makeClient: (model: string) => Promise<SummaryClient>;
+  makeClient: (model: string, via: SummaryRoute) => Promise<SummaryClient>;
   print: (line: string) => void;
 }
 
@@ -31,20 +37,27 @@ function costOf(model: string, input: number, output: number, est: boolean): str
 }
 
 export async function summarizeCommand(
-  root: string, opts: { dryRun?: boolean; yes?: boolean; force?: boolean; model?: string }, deps: SummarizeCommandDeps,
+  root: string, opts: { dryRun?: boolean; yes?: boolean; force?: boolean; model?: string; via?: string }, deps: SummarizeCommandDeps,
 ): Promise<SummarizeReport | null> {
   const { print } = deps;
+  const via = (opts.via ?? 'api') as SummaryRoute;
+  if (!ROUTES.includes(via)) {
+    print(`Unknown --via "${opts.via}": use api (an Anthropic API account) or claude-code (your Claude plan, through Claude Code).`);
+    return null;
+  }
   if (!isInitialized(root)) {
     print(`CodeGraph is not initialized in ${root}. Run "codegraph init" first, then "codegraph summarize --dry-run".`);
     return null;
   }
   if (!opts.dryRun && deps.env.CODEGRAPH_SUMMARIES !== '1') {
     print('AI summaries are off. They send file text (never secret-named files, secret-looking text or config values) to Anthropic.');
-    print('To turn them on: set CODEGRAPH_SUMMARIES=1, then sign in with `ant auth login` (or set ANTHROPIC_API_KEY).');
+    print('To turn them on: set CODEGRAPH_SUMMARIES=1, then sign in with `ant auth login` (or set ANTHROPIC_API_KEY),');
+    print('or add --via claude-code to use your Claude plan through Claude Code instead of an API account.');
     print('See what would be sent, and the estimated cost, with: codegraph summarize --dry-run');
     return null;
   }
-  const model = opts.model || deps.env.CODEGRAPH_SUMMARIES_MODEL || DEFAULT_SUMMARY_MODEL;
+  const model = opts.model || deps.env.CODEGRAPH_SUMMARIES_MODEL || (via === 'claude-code' ? DEFAULT_CLAUDE_CODE_MODEL : DEFAULT_SUMMARY_MODEL);
+  const cost = (input: number, output: number, est: boolean) => (via === 'claude-code' ? PLAN_COST : costOf(model, input, output, est));
 
   const cg = CodeGraph.openSync(root, { readOnly: true });
   let selection: ReturnType<typeof selectSummaryInputs>;
@@ -60,12 +73,12 @@ export async function summarizeCommand(
     const named = skipped.filter((s) => NAMED_WHEN_SKIPPED.has(s.reason)).map((s) => s.path);
     const plan = await runSummaries(inputs, named, store, null, { ...runOpts, dryRun: true });
     const p = plan.planned;
-    print(`Model: ${model}`);
+    print(`Model: ${model}${via === 'claude-code' ? ' (through Claude Code, on your Claude plan)' : ''}`);
     print(`To summarize: ${p.files} file(s) and ${p.dirs} directory(ies); ${plan.unchanged} file(s) unchanged since the last run.`);
     const byReason = new Map<string, number>();
     for (const s of skipped) byReason.set(s.reason, (byReason.get(s.reason) ?? 0) + 1);
     if (byReason.size) print('Not sent: ' + [...byReason].map(([r, n]) => `${n} ${r}${r === 'excluded' ? ' (codegraph.json summaries.exclude)' : ''}`).join(', ') + '.');
-    print(`About ${p.estInputTokens.toLocaleString('en-US')} input and ${p.estOutputTokens.toLocaleString('en-US')} output tokens (est.); ${costOf(model, p.estInputTokens, p.estOutputTokens, true)}.`);
+    print(`About ${p.estInputTokens.toLocaleString('en-US')} input and ${p.estOutputTokens.toLocaleString('en-US')} output tokens (est.); ${cost(p.estInputTokens, p.estOutputTokens, true)}.`);
     if (opts.dryRun) {
       for (const s of skipped) if (s.reason !== 'excluded') print(`  skipped ${s.path} (${s.reason})`);
       return plan;
@@ -73,16 +86,16 @@ export async function summarizeCommand(
     if (p.files + p.dirs === 0) { print('Nothing to summarize: every summary is up to date.'); return plan; }
     if (!opts.yes) {
       if (!deps.isTTY) { print('Not run: this sends file text to Anthropic and costs money. Run again with --yes to confirm.'); return null; }
-      if (!(await deps.confirm(`Send ${p.files + p.dirs} request(s) to Anthropic (${costOf(model, p.estInputTokens, p.estOutputTokens, true)})?`))) {
+      if (!(await deps.confirm(`Send ${p.files + p.dirs} request(s) to Anthropic (${cost(p.estInputTokens, p.estOutputTokens, true)})?`))) {
         print('Cancelled; nothing was sent.');
         return null;
       }
     }
-    const client = await deps.makeClient(model);
+    const client = await deps.makeClient(model, via);
     const report = await runSummaries(inputs, named, store, client, { ...runOpts, dryRun: false });
     print(`Written: ${report.written}; unchanged: ${report.unchanged}; failed: ${report.failed.length}.`);
     for (const f of report.failed) print(`  no summary for ${f.target} (${f.stopReason})`);
-    print(`Used ${report.inputTokens.toLocaleString('en-US')} input and ${report.outputTokens.toLocaleString('en-US')} output tokens; ${costOf(model, report.inputTokens, report.outputTokens, false)}.`);
+    print(`Used ${report.inputTokens.toLocaleString('en-US')} input and ${report.outputTokens.toLocaleString('en-US')} output tokens; ${cost(report.inputTokens, report.outputTokens, false)}.`);
     return report;
   } finally {
     store.close();
