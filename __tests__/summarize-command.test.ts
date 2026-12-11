@@ -1,0 +1,91 @@
+/**
+ * `codegraph summarize`: off unless turned on, dry run first, asked before it spends.
+ */
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as os from 'os';
+import CodeGraph from '../src/index';
+import { summarizeCommand } from '../src/summaries/command';
+import type { SummaryClient } from '../src/summaries/summarize';
+
+let dir: string;
+
+beforeAll(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summarize-cmd-'));
+  fs.mkdirSync(path.join(dir, 'src'));
+  fs.writeFileSync(path.join(dir, 'src', 'a.ts'), 'export function a() { return 1; }\n');
+  fs.writeFileSync(path.join(dir, 'README.md'), '# Demo\nA demo project.\n');
+  const cg = CodeGraph.initSync(dir);
+  await cg.indexAll();
+  cg.close();
+}, 120_000);
+afterAll(() => { if (dir && fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true }); });
+
+function deps(over: { env?: NodeJS.ProcessEnv; isTTY?: boolean; confirm?: boolean } = {}) {
+  const lines: string[] = [];
+  let made = 0;
+  let calls = 0;
+  const client: SummaryClient = { async summarize() { calls++; return { text: 'A part.', stopReason: 'end_turn', inputTokens: 3, outputTokens: 2 }; } };
+  return {
+    lines, made: () => made, calls: () => calls,
+    deps: {
+      env: over.env ?? { CODEGRAPH_SUMMARIES: '1' },
+      isTTY: over.isTTY ?? false,
+      confirm: async () => over.confirm ?? true,
+      makeClient: async () => { made++; return client; },
+      print: (l: string) => { lines.push(l); },
+    },
+  };
+}
+
+describe('summarizeCommand', () => {
+  it('does nothing until CODEGRAPH_SUMMARIES=1, and says how to turn it on', async () => {
+    const d = deps({ env: {} });
+    expect(await summarizeCommand(dir, { yes: true }, d.deps)).toBeNull();
+    expect(d.made()).toBe(0);
+    expect(d.lines.join('\n')).toContain('CODEGRAPH_SUMMARIES=1');
+    expect(d.lines.join('\n')).toContain('ant auth login');
+  });
+
+  it('a dry run prints the plan and the estimated cost, and calls nothing', async () => {
+    const d = deps({ env: {} });
+    const r = await summarizeCommand(dir, { dryRun: true }, d.deps);
+    expect(d.made()).toBe(0);
+    expect(r?.planned.files).toBe(2);
+    const out = d.lines.join('\n');
+    expect(out).toMatch(/est\./);
+    expect(out).toContain('$');
+  });
+
+  it('refuses without --yes when it cannot ask', async () => {
+    const d = deps({ isTTY: false });
+    expect(await summarizeCommand(dir, {}, d.deps)).toBeNull();
+    expect(d.made()).toBe(0);
+    expect(d.lines.join('\n')).toContain('--yes');
+  });
+
+  it('makes no calls when the user says no', async () => {
+    const d = deps({ isTTY: true, confirm: false });
+    expect(await summarizeCommand(dir, {}, d.deps)).toBeNull();
+    expect(d.made()).toBe(0);
+  });
+
+  it('runs with --yes and reports what it wrote', async () => {
+    const d = deps();
+    const r = await summarizeCommand(dir, { yes: true }, d.deps);
+    expect(d.made()).toBe(1);
+    expect(r?.written).toBe(d.calls());
+    expect(r?.written).toBeGreaterThan(2);
+    expect(d.lines.join('\n')).toMatch(/written/i);
+  });
+
+  it('says so for a project that is not indexed', async () => {
+    const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summarize-bare-'));
+    try {
+      const d = deps();
+      expect(await summarizeCommand(bare, { yes: true }, d.deps)).toBeNull();
+      expect(d.lines.join('\n')).toContain('codegraph init');
+    } finally { fs.rmSync(bare, { recursive: true, force: true }); }
+  });
+});

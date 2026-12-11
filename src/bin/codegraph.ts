@@ -3331,6 +3331,38 @@ program
   });
 
 /**
+ * codegraph summarize — optional AI-written summaries (Claude Haiku), off unless CODEGRAPH_SUMMARIES=1
+ */
+program
+  .command('summarize [path]')
+  .description('Write short AI summaries of files and folders for codegraph_explore (opt-in: CODEGRAPH_SUMMARIES=1; sends file text to Anthropic)')
+  .option('--dry-run', 'Show what would be sent and the estimated cost; send nothing')
+  .option('-y, --yes', 'Do not ask before sending')
+  .option('--force', 'Summarize everything again, changed or not')
+  .option('--model <id>', 'Claude model to use (default: claude-haiku-5-5, or CODEGRAPH_SUMMARIES_MODEL)')
+  .action(async (pathArg: string | undefined, options: { dryRun?: boolean; yes?: boolean; force?: boolean; model?: string }) => {
+    const projectPath = resolveProjectPath(pathArg);
+    try {
+      const { summarizeCommand } = await import('../summaries/command');
+      const { createAnthropicSummaryClient } = await import('../summaries/anthropic-client');
+      await summarizeCommand(projectPath, options, {
+        env: process.env,
+        isTTY: !!process.stdout.isTTY && !!process.stdin.isTTY,
+        confirm: async (message) => {
+          const clack = await importESM('@clack/prompts');
+          const answer = await clack.confirm({ message, initialValue: false });
+          return !clack.isCancel(answer) && answer === true;
+        },
+        makeClient: (model) => createAnthropicSummaryClient(model),
+        print: (line) => console.log(line),
+      });
+    } catch (err) {
+      error(`summarize failed: ${err instanceof Error ? err.message : String(err)}`);
+      process.exitCode = 1;
+    }
+  });
+
+/**
  * codegraph install
  */
 program

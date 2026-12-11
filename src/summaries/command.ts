@@ -1,0 +1,85 @@
+/**
+ * `codegraph summarize`: off unless CODEGRAPH_SUMMARIES=1, shows its plan and
+ * estimated cost first, and asks before it spends. Loaded lazily by the CLI.
+ */
+import CodeGraph from '../index';
+import { isInitialized } from '../directory';
+import { selectSummaryInputs, type SkippedFile } from './select';
+import { SummaryStore } from './summary-store';
+import { runSummaries, type SummarizeReport, type SummaryClient } from './summarize';
+
+export const DEFAULT_SUMMARY_MODEL = 'claude-haiku-5-5';
+/** Claude Haiku 5.5, per million tokens, for prompts under 100K tokens (every prompt here is). */
+const USD_PER_MTOK = { input: 0.10, output: 0.50 };
+
+/** Skipped files named (by name only) in their directory's prompt; secret-shaped ones are never named. */
+const NAMED_WHEN_SKIPPED = new Set<SkippedFile['reason']>(['not-sent-kind', 'generated', 'too-large']);
+
+export interface SummarizeCommandDeps {
+  env: NodeJS.ProcessEnv;
+  isTTY: boolean;
+  confirm: (msg: string) => Promise<boolean>;
+  makeClient: (model: string) => Promise<SummaryClient>;
+  print: (line: string) => void;
+}
+
+const usd = (input: number, output: number) => '$' + ((input * USD_PER_MTOK.input + output * USD_PER_MTOK.output) / 1e6).toFixed(4);
+
+export async function summarizeCommand(
+  root: string, opts: { dryRun?: boolean; yes?: boolean; force?: boolean; model?: string }, deps: SummarizeCommandDeps,
+): Promise<SummarizeReport | null> {
+  const { print } = deps;
+  if (!isInitialized(root)) {
+    print(`CodeGraph is not initialized in ${root}. Run "codegraph init" first, then "codegraph summarize --dry-run".`);
+    return null;
+  }
+  if (!opts.dryRun && deps.env.CODEGRAPH_SUMMARIES !== '1') {
+    print('AI summaries are off. They send file text (never secret-named files, secret-looking text or config values) to Anthropic.');
+    print('To turn them on: set CODEGRAPH_SUMMARIES=1, then sign in with `ant auth login` (or set ANTHROPIC_API_KEY).');
+    print('See what would be sent, and the estimated cost, with: codegraph summarize --dry-run');
+    return null;
+  }
+  const model = opts.model || deps.env.CODEGRAPH_SUMMARIES_MODEL || DEFAULT_SUMMARY_MODEL;
+
+  const cg = CodeGraph.openSync(root, { readOnly: true });
+  let selection: ReturnType<typeof selectSummaryInputs>;
+  try {
+    selection = selectSummaryInputs(cg, cg.getDocStore(), root);
+  } finally {
+    cg.close();
+  }
+  const { inputs, skipped } = selection;
+  const store = SummaryStore.open(root, { readOnly: false })!;
+  try {
+    const runOpts = { model, force: !!opts.force, concurrency: 4 };
+    const named = skipped.filter((s) => NAMED_WHEN_SKIPPED.has(s.reason)).map((s) => s.path);
+    const plan = await runSummaries(inputs, named, store, null, { ...runOpts, dryRun: true });
+    const p = plan.planned;
+    print(`Model: ${model}`);
+    print(`To summarize: ${p.files} file(s) and ${p.dirs} directory(ies); ${plan.unchanged} file(s) unchanged since the last run.`);
+    const byReason = new Map<string, number>();
+    for (const s of skipped) byReason.set(s.reason, (byReason.get(s.reason) ?? 0) + 1);
+    if (byReason.size) print('Not sent: ' + [...byReason].map(([r, n]) => `${n} ${r}`).join(', ') + '.');
+    print(`About ${p.estInputTokens.toLocaleString('en-US')} input and ${p.estOutputTokens.toLocaleString('en-US')} output tokens (est.), about ${usd(p.estInputTokens, p.estOutputTokens)} (est.).`);
+    if (opts.dryRun) {
+      if (skipped.length) for (const s of skipped) print(`  skipped ${s.path} (${s.reason})`);
+      return plan;
+    }
+    if (p.files + p.dirs === 0) { print('Nothing to summarize: every summary is up to date.'); return plan; }
+    if (!opts.yes) {
+      if (!deps.isTTY) { print('Not run: this sends file text to Anthropic and costs money. Run again with --yes to confirm.'); return null; }
+      if (!(await deps.confirm(`Send ${p.files + p.dirs} request(s) to Anthropic, about ${usd(p.estInputTokens, p.estOutputTokens)} (est.)?`))) {
+        print('Cancelled; nothing was sent.');
+        return null;
+      }
+    }
+    const client = await deps.makeClient(model);
+    const report = await runSummaries(inputs, named, store, client, { ...runOpts, dryRun: false });
+    print(`Written: ${report.written}; unchanged: ${report.unchanged}; failed: ${report.failed.length}.`);
+    for (const f of report.failed) print(`  no summary for ${f.target} (${f.stopReason})`);
+    print(`Used ${report.inputTokens.toLocaleString('en-US')} input and ${report.outputTokens.toLocaleString('en-US')} output tokens, about ${usd(report.inputTokens, report.outputTokens)}.`);
+    return report;
+  } finally {
+    store.close();
+  }
+}
