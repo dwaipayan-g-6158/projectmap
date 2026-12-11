@@ -105,13 +105,22 @@ export function configFormatOf(relPath: string): ConfigFormat | null {
  * generated file's name; then YAML (config, though the code index has it too);
  * then any source file (the code index's); then prose, config, other.
  */
+/** A secret-shaped name, or a copy of one (`server.pem.bak`); an `.env.example` is not one. Used by both indexes' consumers. */
+export function isSecretPath(relPath: string): boolean {
+  const { base } = stem(relPath);
+  if (ENV_EXAMPLE.test(base)) return false;
+  if (SECRET_NAME.test(base) || SECRET_FILE.test(base)) return true;
+  const inner = innerName(base);
+  return inner !== null && (SECRET_NAME.test(inner) || SECRET_FILE.test(inner));
+}
+
 export function classifyDocFile(relPath: string, overrides?: Record<string, Language>, rootDir?: string): DocKind | null {
   const posix = relPath.replace(/\\/g, '/');
   // The index's own folder and git's are never project files.
   if (/(?:^|\/)\.(?:codegraph|git)(?:\/|$)/.test(posix)) return null;
   const { base, ext, stem: s } = stem(relPath);
   const env = ENV_EXAMPLE.test(base);
-  if (!env && (SECRET_NAME.test(base) || SECRET_FILE.test(base))) return null;
+  if (isSecretPath(relPath)) return null;
   if (LOCKFILE.test(base)) return null;
   if (SKIP_EXT.has(ext) || /\.min\.[a-z0-9]+$/i.test(base)) return null;
   if (isGeneratedFile(relPath.replace(/\\/g, '/'))) return null;
@@ -121,7 +130,6 @@ export function classifyDocFile(relPath: string, overrides?: Record<string, Lang
   // config file must never take the plain-text path under another name.
   const inner = innerName(base);
   if (inner !== null) {
-    if (SECRET_NAME.test(inner) || SECRET_FILE.test(inner)) return null;
     return CONFIG_BY_EXT[path.posix.extname(inner).toLowerCase()] ? 'config' : null;
   }
   const format = CONFIG_BY_EXT[ext];
