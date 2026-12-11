@@ -8,7 +8,9 @@
  * (`graph/project-map.ts`, `graph/entry-points.ts`), cut down to what one
  * screen of text can say: no dependents, no symbol pairs, no test ranking.
  * The section carries paths, counts and README headings only — never a line
- * of a file — so no config value can reach an answer through it (#383).
+ * of a file — so no config value can reach an answer through it (#383). An
+ * AI-written summary of a module (`codegraph summarize`, opt-in) is added,
+ * labelled, only while it still matches the module's files.
  */
 
 import * as fs from 'fs';
@@ -18,6 +20,8 @@ import { MAX_DEPTH, computeProjectMap, moduleIdFor, readMapFiles, resolveMapView
 import { rankEntryFiles } from '../graph/entry-points';
 import { normalizePath, validatePathWithinRoot } from '../utils';
 import { isProseQuery } from './explore-docs';
+import type { SummaryStore } from '../summaries/summary-store';
+import { SUMMARY_LABEL, summaryView, type SummaryView } from '../summaries/fresh';
 
 export const STRUCTURE_HEADER = '**Project structure**';
 export const STRUCTURE_MAX_CHARS = 1500;
@@ -94,11 +98,13 @@ export function buildStructureSection(
   cg: CodeGraph,
   projectRoot: string,
   docs: DocStore | null,
-  stats: { edgeCount: number; fileCount: number; nodesByKind?: Partial<Record<string, number>> }
+  stats: { edgeCount: number; fileCount: number; nodesByKind?: Partial<Record<string, number>> },
+  summaries: SummaryStore | null = null,
 ): string | null {
-  const key = JSON.stringify([projectRoot, cg.getLastIndexedAt() ?? 0, stats.edgeCount, stats.fileCount]);
+  const key = JSON.stringify([projectRoot, cg.getLastIndexedAt() ?? 0, stats.edgeCount, stats.fileCount, summaries?.version() ?? 0]);
   if (cache.has(key)) return cache.get(key)!;
-  const section = render(cg, projectRoot, docs, stats.nodesByKind?.route ?? 0);
+  const view = summaries ? summaryView(summaries, currentHashIn(cg, docs)) : null;
+  const section = render(cg, projectRoot, docs, stats.nodesByKind?.route ?? 0, view);
   if (cache.size >= CACHE_LIMIT) {
     const oldest = cache.keys().next();
     if (!oldest.done) cache.delete(oldest.value);
@@ -107,7 +113,23 @@ export function buildStructureSection(
   return section;
 }
 
-function render(cg: CodeGraph, projectRoot: string, docs: DocStore | null, routes: number): string | null {
+/** A file's indexed content hash, from the code index or the doc index. */
+export function currentHashIn(cg: CodeGraph, docs: DocStore | null): (filePath: string) => string | null {
+  return (p) => cg.getFile(p)?.contentHash ?? docs?.fileByPath(p)?.contentHash ?? null;
+}
+
+/** A summary cut for the section: its first sentence, at most this long. */
+const STRUCTURE_SUMMARY_CHARS = 160;
+
+function shortSummary(text: string): string {
+  const first = /^.+?[.!?](?=\s|$)/.exec(text)?.[0] ?? text;
+  if (first.length <= STRUCTURE_SUMMARY_CHARS) return first;
+  const cut = first.slice(0, STRUCTURE_SUMMARY_CHARS - 1);
+  const space = cut.lastIndexOf(' ');
+  return (space > 40 ? cut.slice(0, space) : cut) + '…';
+}
+
+function render(cg: CodeGraph, projectRoot: string, docs: DocStore | null, routes: number, summaries: SummaryView | null = null): string | null {
   const files = readMapFiles(cg);
   const view = resolveMapView(files, null, null);
   const depth = shallowestDepth(files, view.root, view.passThrough);
@@ -121,11 +143,14 @@ function render(cg: CodeGraph, projectRoot: string, docs: DocStore | null, route
   const top = program.slice().sort((a, b) => b.files - a.files || a.id.localeCompare(b.id)).slice(0, MAX_MODULES);
   // A language is worth naming only where the directories differ in it.
   const mixed = new Set(top.map(topLanguage)).size > 1;
+  const summaryAt = new Map<number, string>();
   for (const m of top) {
     const role = m.facade ? null : roleOf(docs, m.id);
     const language = mixed ? topLanguage(m) : null;
     const facts = `${m.files} file${m.files === 1 ? '' : 's'}${language ? `, ${language}` : ''}`;
     lines.push(`- ${labelOf.get(m.id)} — ${facts}${role ? ` — ${role}` : ''}`);
+    const summary = m.facade ? null : summaries?.dir(m.id);
+    if (summary) summaryAt.set(lines.length - 1, `  ${SUMMARY_LABEL} ${shortSummary(summary)}`);
   }
   if (program.length > top.length) lines.push(`- …and ${program.length - top.length} more`);
 
@@ -150,7 +175,26 @@ function render(cg: CodeGraph, projectRoot: string, docs: DocStore | null, route
     lines.push(`Circular imports: ${map.cycles.total} group${map.cycles.total === 1 ? '' : 's'}, e.g. ${example}${first.size > 3 ? ' …' : ''}`);
   }
 
-  return capAtLine(lines, STRUCTURE_MAX_CHARS);
+  return withSummaries(lines, summaryAt);
+}
+
+/**
+ * The section's lines, each summary after its module line while the whole
+ * still fits: a summary is left out before any of the section's own lines.
+ * With none, exactly the section as it was.
+ */
+function withSummaries(lines: string[], summaryAt: Map<number, string>): string {
+  const base = capAtLine(lines, STRUCTURE_MAX_CHARS);
+  if (summaryAt.size === 0) return base;
+  const kept = lines.slice(0, base.split('\n').length);
+  const added = new Set<number>();
+  for (const at of [...summaryAt.keys()].sort((a, b) => a - b)) {
+    if (at >= kept.length) break;
+    const trial = new Set(added).add(at);
+    const out = kept.flatMap((l, i) => (trial.has(i) ? [l, summaryAt.get(i)!] : [l]));
+    if (out.join('\n').length <= STRUCTURE_MAX_CHARS) added.add(at);
+  }
+  return kept.flatMap((l, i) => (added.has(i) ? [l, summaryAt.get(i)!] : [l])).join('\n');
 }
 
 /**

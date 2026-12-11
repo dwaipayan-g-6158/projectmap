@@ -4,10 +4,12 @@
  * interrupted run loses nothing it paid for. Never loaded by index, sync, the
  * watcher, the daemon or MCP.
  */
-import { createHash } from 'crypto';
 import * as path from 'path';
 import type { SummaryStore, SummaryRow } from './summary-store';
 import type { SummaryInput } from './select';
+import { parentDir, dirSourceHash, childName as nameOf, dirHashOf } from './fresh';
+
+export { parentDir, dirSourceHash };
 
 export interface SummaryClient {
   summarize(req: { system: string; user: string }): Promise<{ text: string | null; stopReason: string; inputTokens: number; outputTokens: number }>;
@@ -33,19 +35,7 @@ const EST_PROMPT_OVERHEAD = 100;
 const EST_PER_CHILD = 100;
 const MAX_SUMMARY_CHARS = 400;
 
-/** The directory a path sits in; '.' is the project root. */
-export function parentDir(p: string): string {
-  const d = path.posix.dirname(p);
-  return d === '' ? '.' : d;
-}
-
 const depth = (d: string) => (d === '.' ? 0 : d.split('/').length);
-
-/** A directory's hash: a sha1 of its children's sorted `name:hash` lines. */
-export function dirSourceHash(children: Array<{ name: string; hash: string }>): string {
-  const lines = children.map((c) => c.name + ':' + c.hash).sort();
-  return createHash('sha1').update(lines.join('\n')).digest('hex');
-}
 
 /** Untrusted model output as one plain line, capped. */
 export function sanitizeSummary(text: string): string {
@@ -82,8 +72,6 @@ function directoriesOf(paths: string[]): string[] {
 function childRows(dir: string, store: SummaryStore, files: Set<string>, dirs: Set<string>): SummaryRow[] {
   return store.all().filter((r) => r.target !== '.' && parentDir(r.target) === dir && (r.kind === 'file' ? files.has(r.target) : dirs.has(r.target)));
 }
-
-const nameOf = (r: SummaryRow) => path.posix.basename(r.target) + (r.kind === 'dir' ? '/' : '');
 
 export async function runSummaries(
   inputs: SummaryInput[], skippedNames: string[], store: SummaryStore, client: SummaryClient | null, opts: SummarizeOptions,
@@ -129,7 +117,7 @@ export async function runSummaries(
     for (const d of dirList.filter((x) => depth(x) === level)) {
       const kids = childRows(d, store, fileSet, dirSet);
       if (!kids.length) continue;
-      const hash = dirSourceHash(kids.map((r) => ({ name: nameOf(r), hash: r.sourceHash })));
+      const hash = dirHashOf(kids);
       if (!opts.force && store.get(d, 'dir')?.sourceHash === hash) { report.unchanged++; continue; }
       const skippedHere = skippedNames.filter((p) => parentDir(p) === d).map((p) => path.posix.basename(p));
       const user = [

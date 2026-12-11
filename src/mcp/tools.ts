@@ -169,7 +169,9 @@ import { PathRefusalError } from '../errors';
 import { fileDrift } from '../graph/file-drift';
 import { widenPartsToDocComments } from './doc-comment-span';
 import { DOCS_LEAN_MAX_ENTRIES, DOCS_MAX_ENTRIES, docsCap, extractDocFileMentions, findDocEntries, isProseQuery, renderDocFile, renderDocsBlock, type NamedDocFile } from './explore-docs';
-import { STRUCTURE_NO_CODE_NOTE, buildStructureSection, isStructureQuery, isStructureQueryIn } from './explore-structure';
+import { STRUCTURE_NO_CODE_NOTE, buildStructureSection, currentHashIn, isStructureQuery, isStructureQueryIn } from './explore-structure';
+import { SummaryStore } from '../summaries/summary-store';
+import { summaryView, type SummaryView } from '../summaries/fresh';
 import type { DocSectionRow, DocStore } from '../docs/doc-store';
 import { resolve as resolvePath, relative as relativePath, dirname } from 'path';
 
@@ -4752,9 +4754,35 @@ export class ToolHandler {
    * index without the doc tables, or no matching section: the answer as before.
    */
   private async exploreWithDocs(args: Record<string, unknown>): Promise<ToolResult> {
+    const summaries = this.openSummaries(args);
+    try {
+      return await this.exploreWithDocsAnd(args, summaries);
+    } finally {
+      summaries?.close();
+    }
+  }
+
+  /**
+   * The project's AI-written summaries (`codegraph summarize`), read-only, for
+   * a query that is not anchored on named symbols: an answer about named code
+   * never carries one. Null when there is no summaries file.
+   */
+  private openSummaries(args: Record<string, unknown>): SummaryStore | null {
+    if (typeof args.query !== 'string') return null;
+    try {
+      const cg = this.getCodeGraph(args.projectPath as string | undefined);
+      const store = SummaryStore.open(cg.getProjectRoot(), { readOnly: true });
+      if (store && namedSymbolAnchors(cg, args.query)) { store.close(); return null; }
+      return store;
+    } catch {
+      return null;
+    }
+  }
+
+  private async exploreWithDocsAnd(args: Record<string, unknown>, summaries: SummaryStore | null): Promise<ToolResult> {
     if (typeof args.query === 'string' && process.env.CODEGRAPH_EXPLORE_STRUCTURE !== '0' && isStructureQuery(args.query)) {
       try {
-        const answered = await this.exploreWithStructure(args, args.query);
+        const answered = await this.exploreWithStructure(args, args.query, summaries);
         if (answered) return answered;
       } catch { /* answer as before */ }
     }
@@ -4768,11 +4796,13 @@ export class ToolHandler {
     let tierCache: number | undefined;
     let tierOf: () => number = () => 0;
     let named: { files: NamedDocFile[]; strippedQuery: string } = { files: [], strippedQuery: args.query };
+    let view: SummaryView | null = null;
     try {
       const cg = this.getCodeGraph(args.projectPath as string | undefined);
       const docs = cg.getDocStore();
       if (docs.available()) {
         store = docs;
+        if (summaries) view = summaryView(summaries, currentHashIn(cg, docs));
         projectRoot = cg.getProjectRoot();
         tierOf = () => {
           if (tierCache === undefined) {
@@ -4796,7 +4826,7 @@ export class ToolHandler {
     if (entries.length === 0) return this.handleExplore(args);
     const result = await this.handleExplore(args);
     try {
-      return this.withDocsBlock(result, entries, projectRoot, tierOf, isProseQuery(args.query));
+      return this.withDocsBlock(result, entries, projectRoot, tierOf, isProseQuery(args.query), view);
     } catch {
       return result;
     }
@@ -4811,14 +4841,14 @@ export class ToolHandler {
    * headroom left under the hard ceiling, measured on the whole text. Null
    * when the project has no structure worth a section: answer as before.
    */
-  private async exploreWithStructure(args: Record<string, unknown>, query: string): Promise<ToolResult | null> {
+  private async exploreWithStructure(args: Record<string, unknown>, query: string, summaries: SummaryStore | null = null): Promise<ToolResult | null> {
     const cg = this.getCodeGraph(args.projectPath as string | undefined);
     if (!isStructureQueryIn(cg, query)) return null;
     const projectRoot = cg.getProjectRoot();
     const stats = cg.getStats();
     const docs = cg.getDocStore();
     const store = docs.available() ? docs : null;
-    const section = buildStructureSection(cg, projectRoot, store, stats);
+    const section = buildStructureSection(cg, projectRoot, store, stats, summaries);
     if (!section) return null;
     const tier = cappedExploreBudget(getExploreOutputBudget(stats.fileCount), process.env.CODEGRAPH_EXPLORE_MAX_CHARS).maxOutputChars;
     let result = await this.handleExplore(args, true, { heldToChars: tier - section.length - 2, stats });
@@ -4840,7 +4870,7 @@ export class ToolHandler {
     if (store && process.env.CODEGRAPH_EXPLORE_DOCS !== '0') {
       try {
         const entries = findDocEntries(store, query, DOCS_MAX_ENTRIES);
-        if (entries.length > 0) result = this.withDocsBlock(result, entries, projectRoot, () => tier, true);
+        if (entries.length > 0) result = this.withDocsBlock(result, entries, projectRoot, () => tier, true, summaries ? summaryView(summaries, currentHashIn(cg, store)) : null);
       } catch { /* keep the answer */ }
     }
     return result;
@@ -4897,7 +4927,7 @@ export class ToolHandler {
    * may also spend the headroom every answer keeps under its hard ceiling. The
    * code is never cut for it.
    */
-  private withDocsBlock(result: ToolResult, entries: DocSectionRow[], projectRoot: string, tierChars: () => number, prose: boolean): ToolResult {
+  private withDocsBlock(result: ToolResult, entries: DocSectionRow[], projectRoot: string, tierChars: () => number, prose: boolean, summaries: SummaryView | null = null): ToolResult {
     const first = result.content?.[0];
     if (result.isError || !first || typeof first.text !== 'string') return result;
     const text = first.text;
@@ -4906,7 +4936,7 @@ export class ToolHandler {
     const limit = prose ? Math.min(Math.round(budgetChars * 1.5), 25000) : budgetChars;
     const room = Math.min(docsCap(budgetChars), limit - text.length);
     if (room <= 0) return result;
-    const block = renderDocsBlock(entries, projectRoot, room, budgetChars < LEAN_FRAME_BELOW_CHARS ? DOCS_LEAN_MAX_ENTRIES : DOCS_MAX_ENTRIES);
+    const block = renderDocsBlock(entries, projectRoot, room, budgetChars < LEAN_FRAME_BELOW_CHARS ? DOCS_LEAN_MAX_ENTRIES : DOCS_MAX_ENTRIES, summaries);
     if (!block) return result;
     let next: string;
     const source = text.indexOf('\n**Source Code**');

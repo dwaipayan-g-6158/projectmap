@@ -11,6 +11,7 @@ import { DOC_MAX_BYTES, isProseDocPath, isReferenceDoc, looksKeyValue } from '..
 import { mentionTail, splitDocSections } from '../docs/doc-sections';
 import type { DocSectionRow, DocStore } from '../docs/doc-store';
 import { validatePathWithinRoot } from '../utils';
+import { SUMMARY_LABEL, type SummaryView } from '../summaries/fresh';
 
 export const DOCS_HEADER = '**Docs (project documentation that mentions what you asked about)**';
 /** Most entries in a full answer; a lean answer (under 18,000 characters) takes two. */
@@ -144,14 +145,26 @@ function excerptOf(sec: CurrentSection): string[] {
 }
 
 /** The Docs block, at most `room` characters and `maxEntries` entries; '' when nothing fits. */
-export function renderDocsBlock(entries: DocSectionRow[], projectRoot: string, room: number, maxEntries: number): string {
+export function renderDocsBlock(entries: DocSectionRow[], projectRoot: string, room: number, maxEntries: number, summaries: SummaryView | null = null): string {
   const parts: string[] = [];
+  const summarized = new Set<string>();
   let used = DOCS_HEADER.length + 3;
+  // A file's AI-written summary, labelled, on its first entry only, while it matches the file.
+  const summaryOf = (row: DocSectionRow): string | null => {
+    if (!summaries || summarized.has(row.filePath)) return null;
+    const text = summaries.file(row.filePath, row.contentHash);
+    return text ? '  ' + SUMMARY_LABEL + ' ' + text : null;
+  };
   for (const row of entries) {
     if (parts.length >= maxEntries) break;
     if (row.kind === 'config') {
-      const entry = configEntry(row);
+      const plain = configEntry(row);
+      const summary = summaryOf(row);
+      const nl = plain.indexOf('\n');
+      const withSummary = summary ? (nl < 0 ? plain + '\n' + summary : plain.slice(0, nl) + '\n' + summary + plain.slice(nl)) : plain;
+      const entry = used + withSummary.length + 1 <= room ? withSummary : plain;
       if (used + entry.length + 1 > room) break;
+      if (entry !== plain) summarized.add(row.filePath);
       parts.push(entry);
       used += entry.length + 1;
       continue;
@@ -160,13 +173,18 @@ export function renderDocsBlock(entries: DocSectionRow[], projectRoot: string, r
     if (!sec) continue;
     const label = sec.headingPath || path.posix.basename(row.filePath);
     const head = '- `' + label + '` — `' + row.filePath + ':' + sec.startLine + '-' + sec.endLine + '`';
+    let summary = summaryOf(row);
     let excerpt = excerptOf(sec);
-    let entry = [head, ...excerpt].join('\n');
-    while (used + entry.length + 1 > room && excerpt.length > 0) {
-      excerpt = excerpt.slice(0, -1);
-      entry = [head, ...excerpt].join('\n');
+    const build = () => [head, ...(summary ? [summary] : []), ...excerpt].join('\n');
+    let entry = build();
+    // Over the room, the summary goes before any line of the section's own text.
+    while (used + entry.length + 1 > room && (summary || excerpt.length > 0)) {
+      if (summary) summary = null;
+      else excerpt = excerpt.slice(0, -1);
+      entry = build();
     }
     if (used + entry.length + 1 > room) break;
+    if (summary) summarized.add(row.filePath);
     parts.push(entry);
     used += entry.length + 1;
   }
