@@ -56,7 +56,26 @@ const SKIP_EXT = new Set([
   '.wasm', '.class', '.so', '.dll', '.dylib', '.exe', '.o', '.a', '.lib', '.obj', '.bin', '.dat', '.db', '.sqlite', '.pyc',
   '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.odt',
   '.map',
+  // Database, journal and editor swap files: binary or churned on every write.
+  '.sqlite3', '.db-wal', '.db-shm', '.db-journal', '.sqlite-wal', '.sqlite-shm', '.swp', '.swo', '.log',
 ]);
+
+/**
+ * The only extensions read as plain text ('other'). Anything else that is not
+ * prose, config or code is left out: a config format with no reader of its own
+ * (\`.cnf\`, \`web.config\`, \`.hcl\`, \`.plist\`) must never take the text path.
+ */
+const OTHER_EXT = new Set(['.sql', '.csv', '.tsv', '.http', '.rest']);
+
+/** A copy, backup or template of another file: read as the file it copies, or not at all. */
+const COPY_SUFFIX = /(?:\.(?:example|sample|dist|orig|bak|old|backup|tpl|template|j2|jinja2?|default)|~)$/i;
+
+/** The name a copy stands for: \`app.json.example\` → \`app.json\`; null when it is not a copy. */
+function innerName(base: string): string | null {
+  let inner = base;
+  while (COPY_SUFFIX.test(inner)) inner = inner.replace(COPY_SUFFIX, '');
+  return inner === base || inner === '' ? null : inner;
+}
 
 const CONFIG_BY_EXT: Record<string, ConfigFormat> = {
   '.json': 'json', '.jsonc': 'json', '.json5': 'json',
@@ -75,6 +94,8 @@ function stem(relPath: string): { base: string; ext: string; stem: string } {
 export function configFormatOf(relPath: string): ConfigFormat | null {
   const { base, ext } = stem(relPath);
   if (ENV_EXAMPLE.test(base)) return 'env';
+  const inner = innerName(base);
+  if (inner !== null) return CONFIG_BY_EXT[path.posix.extname(inner).toLowerCase()] ?? null;
   return CONFIG_BY_EXT[ext] ?? null;
 }
 
@@ -95,6 +116,14 @@ export function classifyDocFile(relPath: string, overrides?: Record<string, Lang
   if (SKIP_EXT.has(ext) || /\.min\.[a-z0-9]+$/i.test(base)) return null;
   if (isGeneratedFile(relPath.replace(/\\/g, '/'))) return null;
   if (env) return 'config';
+  // A copy (`app.json.example`, `settings.yml.bak`) is its inner file: config
+  // read as keys only when that is a config format, never read otherwise — a
+  // config file must never take the plain-text path under another name.
+  const inner = innerName(base);
+  if (inner !== null) {
+    if (SECRET_NAME.test(inner) || SECRET_FILE.test(inner)) return null;
+    return CONFIG_BY_EXT[path.posix.extname(inner).toLowerCase()] ? 'config' : null;
+  }
   const format = CONFIG_BY_EXT[ext];
   if (format === 'yaml') return 'config';
   if (isSourceFile(relPath, overrides, rootDir)) return null;
@@ -106,7 +135,7 @@ export function classifyDocFile(relPath: string, overrides?: Record<string, Lang
   // extension is as likely a directory as a file.
   if (base.startsWith('.')) return null;
   if (ext === '') return BUILD_FILE_NAMES.has(base.toLowerCase()) ? 'other' : null;
-  return 'other';
+  return OTHER_EXT.has(ext) ? 'other' : null;
 }
 
 export function isDocumentFile(relPath: string, overrides?: Record<string, Language>, rootDir?: string): boolean {
@@ -133,4 +162,21 @@ export function looksBinary(buf: Buffer): boolean {
   const n = Math.min(buf.length, 8192);
   for (let i = 0; i < n; i++) if (buf[i] === 0) return true;
   return false;
+}
+
+/**
+ * A file of mostly `key = value` / `KEY: value` / `"key":` / `export KEY=`
+ * lines: config-shaped, so its lines may be secrets. Never quoted as text —
+ * checked when a text file is indexed and again when one is opened to answer.
+ */
+export function looksKeyValue(text: string): boolean {
+  let lines = 0;
+  let pairs = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === '' || line.startsWith('#') || line.startsWith(';') || line.startsWith('//')) continue;
+    lines++;
+    if (/^(?:export\s+)?(?:"[^"]*"|'[^']*'|[\w.$-]+)\s*[:=]/.test(line)) pairs++;
+  }
+  return lines > 0 && pairs * 2 >= lines;
 }

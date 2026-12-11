@@ -75,7 +75,7 @@ describe('classifyDocFile (every file)', () => {
   });
 
   it('reads any other text file as other', () => {
-    for (const p of ['schema.sql', 'data.csv', 'notes.log', 'Makefile', 'Procfile', 'requests.http']) {
+    for (const p of ['schema.sql', 'data.csv', 'data.tsv', 'Makefile', 'Procfile', 'requests.http']) {
       expect(classifyDocFile(p), p).toBe('other');
     }
   });
@@ -112,5 +112,28 @@ describe('classifyDocFile (every file)', () => {
     expect(isProseDocPath('LICENSE')).toBe(true);
     expect(isProseDocPath('a.json')).toBe(false);
     expect(isProseDocPath('schema.sql')).toBe(false);
+  });
+});
+
+describe('classifyDocFile (renamed and unknown config)', () => {
+  it('reads a config file behind a backup or template suffix as config, by its inner name', () => {
+    for (const p of ['config/app.json.example', 'config/settings.yml.bak', 'parameters.yml.dist', 'settings.toml.orig', 'values.yaml.tpl', 'docker-compose.yml.j2', 'x.ini.bak', 'settings.cfg.old', 'foo.yaml.backup', 'appsettings.json.template', 'app.json.default', 'app.json~']) {
+      expect(classifyDocFile(p), p).toBe('config');
+    }
+    expect(configFormatOf('config/app.json.example')).toBe('json');
+    expect(configFormatOf('settings.yml.bak')).toBe('yaml');
+    expect(configFormatOf('settings.toml.orig')).toBe('toml');
+  });
+
+  it('never reads a secret, source file or unknown config format behind a suffix, or a format with no reader', () => {
+    for (const p of ['.env.local.bak', 'credentials.json.example', 'deploy/env.sh.example', 'app.py.bak', 'application.properties.bak', 'my.cnf', 'web.config', 'Info.plist', 'client.ovpn', 'main.hcl', 'main.tf', 'a.jsonl', 'a.ndjson', 'config.yml.swp']) {
+      expect(classifyDocFile(p), p).toBeNull();
+    }
+  });
+
+  it('reads as other only the allowed text kinds; database, swap, log and coverage files never', () => {
+    for (const p of ['db.sqlite3', 'db/development.sqlite3', 'app.db-wal', 'app.db-shm', 'x.sqlite3-journal', '.main.ts.swp', 'a.swo', 'server.log', 'npm-debug.log', 'coverage/lcov.info', 'notes.unknownext', 'README.weird']) {
+      expect(classifyDocFile(p), p).toBeNull();
+    }
   });
 });

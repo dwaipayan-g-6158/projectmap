@@ -7,7 +7,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
-import { DOC_MAX_BYTES, isProseDocPath, isReferenceDoc } from '../docs/doc-files';
+import { DOC_MAX_BYTES, isProseDocPath, isReferenceDoc, looksKeyValue } from '../docs/doc-files';
 import { mentionTail, splitDocSections } from '../docs/doc-sections';
 import type { DocSectionRow, DocStore } from '../docs/doc-store';
 import { validatePathWithinRoot } from '../utils';
@@ -112,6 +112,8 @@ function currentSection(projectRoot: string, row: DocSectionRow): CurrentSection
   } catch {
     return null;
   }
+  // A text file edited into key = value lines since it was indexed is not quoted.
+  if (row.kind === 'other' && looksKeyValue(text)) return null;
   const lines = text.split(/\r?\n/);
   if (createHash('sha256').update(text).digest('hex') === row.contentHash) {
     return { headingPath: row.headingPath, startLine: row.startLine, endLine: row.endLine, lines };
@@ -249,6 +251,7 @@ export function renderDocFile(projectRoot: string, file: NamedDocFile, kind: str
   } catch {
     return '';
   }
+  if (kind === 'other' && looksKeyValue(text)) return '';
   const lines = text.split(/\r?\n/);
   if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
   const first = Math.min(Math.max(file.start ?? 1, 1), lines.length);

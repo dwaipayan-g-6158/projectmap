@@ -36,6 +36,11 @@ beforeAll(async () => {
   put('setup.cfg', '[tool]\npassword = hunter2\n');
   put('.env.example', 'DB_PASSWORD=hunter2\n');
   put('README.md', '# Shop\n\n## Invoices\nInvoices are rounded before they are stored.\n\n## Hosting\nPass the `host` flag to choose a server.\n');
+  put('config/app.json.example', '{\n  "database": { "host": "db", "password": "hunter2" }\n}\n');
+  put('config/settings.yml.bak', 'billing:\n  description: |\n    Billing settings.\n    Edit with care.\n  password: hunter2\n');
+  put('my.cnf', '[client]\npassword=hunter2\n');
+  put('deploy/env.sh.example', '#!/bin/sh\n# Stripe\nexport STRIPE_SECRET=hunter2\n');
+  put('data/notes.sql', '-- ledger notes\nSELECT 1;\n');
   put('data/invoices.csv', 'id,total\n1,10\nInvoices are rounded here too\n');
   cg = await CodeGraph.init(dir, { index: true });
 });
@@ -55,6 +60,23 @@ describe('no value in any answer', () => {
 
   it.each(['config/app.json', 'Cargo.toml', '.env.example', 'deploy/app.yml', 'src/main/resources/application.yml'])('codegraph_node %s', async (file) => {
     expect(await run('codegraph_node', { file })).not.toContain(SECRET);
+  });
+});
+
+describe('renamed and unknown config files', () => {
+  it.each(['database password', 'config/app.json.example', 'billing password', 'config/settings.yml.bak', 'client password', 'my.cnf', 'STRIPE_SECRET', 'deploy/env.sh.example'])('explore %s shows no value', async (q) => {
+    expect(await explore(q)).not.toContain(SECRET);
+  });
+  it.each(['config/app.json.example', 'config/settings.yml.bak', 'my.cnf', 'deploy/env.sh.example'])('codegraph_node %s shows no value', async (file) => {
+    expect(await run('codegraph_node', { file })).not.toContain(SECRET);
+  });
+
+  it('a text file edited into key = value lines since it was indexed is not quoted', async () => {
+    expect(await explore('ledger notes')).toContain('data/notes.sql');
+    put('data/notes.sql', '-- ledger notes\npassword = hunter2\nuser = admin\n');
+    const out = await explore('ledger notes');
+    expect(out).not.toContain(SECRET);
+    expect(await run('codegraph_node', { file: 'data/notes.sql' })).not.toContain(SECRET);
   });
 });
 

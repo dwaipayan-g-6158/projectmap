@@ -10,27 +10,11 @@ import { loadExtensionOverrides } from '../project-config';
 import { readRegularFileSync } from '../file-limits';
 import { validatePathWithinRoot } from '../utils';
 import { createYielder } from '../resolution/cooperative-yield';
-import { DOC_MAX_BYTES, classifyDocFile, configFormatOf, isDocumentFile, looksBinary } from './doc-files';
+import { DOC_MAX_BYTES, classifyDocFile, configFormatOf, isDocumentFile, looksBinary, looksKeyValue } from './doc-files';
 import { splitConfigKeys } from './config-keys';
 import { detectGeneratedFile } from '../extraction/generated-detection';
 import type { DocSection } from './doc-sections';
 
-/**
- * A file of mostly `key = value` / `KEY: value` lines, in a format with no
- * reader of its own (`settings.conf`, `deploy.props`): config-shaped, so its
- * lines may be secrets. It is skipped rather than read as text.
- */
-export function looksKeyValue(text: string): boolean {
-  let lines = 0;
-  let pairs = 0;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (line === '' || line.startsWith('#') || line.startsWith(';') || line.startsWith('//')) continue;
-    lines++;
-    if (/^[\w.$-]+\s*[:=]/.test(line)) pairs++;
-  }
-  return lines > 0 && pairs * 2 > lines;
-}
 import { splitDocSections } from './doc-sections';
 import type { DocStore } from './doc-store';
 
