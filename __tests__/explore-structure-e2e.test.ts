@@ -142,3 +142,30 @@ describe('a structure query on a project past the first tier', () => {
     expect(out.length).toBeLessThanOrEqual(ceilingFor(cg));
   });
 });
+
+describe('a structure query whose words match no code', () => {
+  let dir: string;
+  let cg: CodeGraph;
+  beforeAll(async () => {
+    resetStructureCache();
+    dir = project({
+      'src/api/handler.ts': "import { readRow } from '../db/store';\nexport function handle() { return readRow(); }\n",
+      'src/db/store.ts': 'export function readRow() { return 1; }\n',
+      'README.md': '# Shop\n\n## Where to start\nStart with the handler, then the store.\n',
+    });
+    cg = await CodeGraph.init(dir, { index: true });
+  });
+  afterAll(() => {
+    cg.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('answers with the section, not with No relevant code found, and keeps the Docs block', async () => {
+    const off = await explore(cg, 'where do I start', OFF);
+    expect(off).toContain('No relevant code found');
+    const out = await explore(cg, 'where do I start');
+    expect(out).toContain('**Project structure**');
+    expect(out).not.toContain('No relevant code found');
+    expect(out).toContain('README.md');
+  });
+});

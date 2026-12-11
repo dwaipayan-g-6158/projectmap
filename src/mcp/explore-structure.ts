@@ -21,6 +21,8 @@ import { isProseQuery } from './explore-docs';
 
 export const STRUCTURE_HEADER = '**Project structure**';
 export const STRUCTURE_MAX_CHARS = 1500;
+/** Closes a structure answer whose question matched no code by its words. */
+export const STRUCTURE_NO_CODE_NOTE = "No code matched the question's words; name a directory or file above in codegraph_explore to read it.";
 
 const MAX_MODULES = 8;
 const MAX_LINKS = 8;
@@ -33,12 +35,18 @@ const README_NAMES = ['README.md', 'README.markdown', 'README.rst', 'README.adoc
  * query with nothing written like code; anything else is answered as before.
  */
 const STRUCTURE_PHRASES = [
-  'architecture', 'structure', 'structured', 'overview', 'layout',
+  'architecture', 'overview', 'big picture', 'high level', 'high-level', 'main parts',
   'organized', 'organised', 'organization', 'organisation',
-  'big picture', 'high level', 'high-level', 'main parts',
-  'where do i start', 'where to start', 'entry point', 'entry points',
-  'what does this project do', 'project do',
+  'where do i start', 'where to start', 'what does this project do', 'project do',
 ];
+
+/**
+ * Words that ask about the project's layout only when the question is about
+ * the whole project: "the structure of the config file" is a question about
+ * one file, "how is this project structured" about all of it.
+ */
+const WEAK_PHRASES = ['structure', 'structured', 'layout', 'entry point', 'entry points'];
+const WHOLE_PROJECT = ['project', 'repo', 'repository', 'codebase', 'code base', 'app', 'application', 'system', 'this code'];
 
 /**
  * True for a question in words about how the project is laid out, before the
@@ -47,7 +55,9 @@ const STRUCTURE_PHRASES = [
 export function isStructureQuery(query: string): boolean {
   if (!isProseQuery(query)) return false;
   const text = ` ${query.toLowerCase().replace(/[^\p{L}\p{N}\s-]+/gu, ' ').replace(/\s+/g, ' ').trim()} `;
-  return STRUCTURE_PHRASES.some((phrase) => text.includes(` ${phrase} `));
+  const has = (phrase: string) => text.includes(` ${phrase} `);
+  if (STRUCTURE_PHRASES.some(has)) return true;
+  return WEAK_PHRASES.some(has) && WHOLE_PROJECT.some(has);
 }
 
 /** A word with a capital, a digit, `_` or `$`: how explore tells a name from a word. */

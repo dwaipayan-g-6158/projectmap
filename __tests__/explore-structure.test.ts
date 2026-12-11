@@ -44,6 +44,14 @@ describe('isStructureQuery', () => {
     'is true for %s',
     (q) => expect(isStructureQuery(q)).toBe(true)
   );
+  it.each(['how is this project structured', 'project layout', 'entry points of the app', 'what is the structure of this codebase'])(
+    'is true for a structure word about the whole project: %s',
+    (q) => expect(isStructureQuery(q)).toBe(true)
+  );
+  it.each(['structure of the config file', 'how is the layout of the request structured', 'what is the entry point for the request handler'])(
+    'is false for a structure word about one thing: %s',
+    (q) => expect(isStructureQuery(q)).toBe(false)
+  );
   it.each(['why is there a daemon', 'overview of parseConfig and loadEnv', 'README.md overview', 'src/app.ts layout', 'how does indexing work'])(
     'is false for %s',
     (q) => expect(isStructureQuery(q)).toBe(false)

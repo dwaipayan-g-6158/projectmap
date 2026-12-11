@@ -169,7 +169,7 @@ import { PathRefusalError } from '../errors';
 import { fileDrift } from '../graph/file-drift';
 import { widenPartsToDocComments } from './doc-comment-span';
 import { DOCS_LEAN_MAX_ENTRIES, DOCS_MAX_ENTRIES, docsCap, extractDocFileMentions, findDocEntries, isProseQuery, renderDocFile, renderDocsBlock, type NamedDocFile } from './explore-docs';
-import { buildStructureSection, isStructureQuery, isStructureQueryIn } from './explore-structure';
+import { STRUCTURE_NO_CODE_NOTE, buildStructureSection, isStructureQuery, isStructureQueryIn } from './explore-structure';
 import type { DocSectionRow, DocStore } from '../docs/doc-store';
 import { resolve as resolvePath, relative as relativePath, dirname } from 'path';
 
@@ -4826,9 +4826,13 @@ export class ToolHandler {
     if (result.isError || !first || typeof first.text !== 'string') return result;
     const text = first.text;
     const nl = text.indexOf('\n');
-    const next = text.startsWith('**Exploration:') && nl >= 0
-      ? text.slice(0, nl) + '\n\n' + section + text.slice(nl)
-      : section + '\n\n' + text;
+    // When no code matched the question's words the section is the answer:
+    // a "No relevant code found … retry" after it would read as a failure.
+    const next = text.startsWith('No relevant code found')
+      ? section + '\n\n' + STRUCTURE_NO_CODE_NOTE
+      : text.startsWith('**Exploration:') && nl >= 0
+        ? text.slice(0, nl) + '\n\n' + section + text.slice(nl)
+        : section + '\n\n' + text;
     const emission = result[EXPLORE_EMISSION_KEY];
     const out: ToolResult = { ...result, content: [{ ...first, text: next }, ...(result.content ?? []).slice(1)] };
     if (emission) out[EXPLORE_EMISSION_KEY] = { ...emission, responseBytes: next.length };
