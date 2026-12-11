@@ -103,6 +103,20 @@ describe('runSummaries', () => {
     expect(rest.calls).toHaveLength(4);
   });
 
+  it('plans the directories a removed file changes, and the run makes exactly those calls', async () => {
+    const s = store();
+    await runSummaries(INPUTS(), [], s, fake().client, OPTS);
+    const fewer = [input('src/a.ts'), input('README.md')];
+    const plan = await runSummaries(fewer, [], s, null, { ...OPTS, dryRun: true });
+    expect(plan.planned).toMatchObject({ files: 0, dirs: 2 });
+    const next = fake();
+    const r = await runSummaries(fewer, [], s, next.client, OPTS);
+    expect(next.calls.map((u) => u.split('\n')[0])).toEqual(['Directory: src', 'Directory: .']);
+    expect(r.written).toBe(2);
+    const idle = await runSummaries(fewer, [], s, null, { ...OPTS, dryRun: true });
+    expect(idle.planned).toMatchObject({ files: 0, dirs: 0 });
+  });
+
   it('forgets summaries of files that are gone', async () => {
     const s = store();
     await runSummaries(INPUTS(), [], s, fake().client, OPTS);

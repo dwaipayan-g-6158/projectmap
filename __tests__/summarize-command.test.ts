@@ -58,6 +58,14 @@ describe('summarizeCommand', () => {
     expect(out).toContain('$');
   });
 
+  it('does not quote Haiku prices for another model', async () => {
+    const d = deps({ env: {} });
+    await summarizeCommand(dir, { dryRun: true, model: 'claude-opus-5-5' }, d.deps);
+    const out = d.lines.join('\n');
+    expect(out).not.toContain('$');
+    expect(out).toMatch(/cost .*unknown/i);
+  });
+
   it('refuses without --yes when it cannot ask', async () => {
     const d = deps({ isTTY: false });
     expect(await summarizeCommand(dir, {}, d.deps)).toBeNull();

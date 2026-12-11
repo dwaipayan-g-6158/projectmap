@@ -24,6 +24,13 @@ const SECRET_TEXT: RegExp[] = [
   /\bxox[abprs]-[A-Za-z0-9-]{8,}/,
   /\bAKIA[0-9A-Z]{16}\b/,
   /(?:password|passwd|secret|token|api[_-]?key)\w*["']?\s*[:=]\s*["'][^"'\s]{8,}["']/i,
+  // Unquoted (`export DB_PASSWORD=…`, `ENV API_KEY=…`): a bare value, not a call or a lookup.
+  /(?:password|passwd|secret|token|api[_-]?key)\w*\s*[:=]\s*[A-Za-z0-9_\-+/=]{12,}(?=\s|$|[;,])/im,
+  // A Terraform variable named like a secret, with a default.
+  /variable\s+"[^"]*(?:password|passwd|secret|token|api[_-]?key)[^"]*"\s*\{[^}]*\bdefault\s*=\s*"[^"]{8,}"/i,
+  // Credentials in a URL, and a JWT.
+  /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]{3,}@/i,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
 ];
 
 export function looksSecret(text: string): boolean {

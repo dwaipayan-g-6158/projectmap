@@ -91,6 +91,13 @@ describe('looksSecret', () => {
     expect(looksSecret("const dbPassword = 'correcthorse'")).toBe(true);
     expect(looksSecret('function readPassword(prompt) { return ask(prompt); }')).toBe(false);
     expect(looksSecret('token: "short"')).toBe(false);
+    expect(looksSecret('export DB_PASSWORD=hunter2hunter2')).toBe(true);
+    expect(looksSecret('ENV API_KEY=abcd1234efgh5678')).toBe(true);
+    expect(looksSecret('variable "db_password" {\n  type = string\n  default = "s3cr3tvalue"\n}')).toBe(true);
+    expect(looksSecret('DATABASE_URL = postgres://app:pa55word@db.internal/app')).toBe(true);
+    expect(looksSecret('auth = eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U')).toBe(true);
+    expect(looksSecret('const token = getTokenFromHeader(request);')).toBe(false);
+    expect(looksSecret('password = os.environ["DB_PASSWORD"]')).toBe(false);
   });
 });
 

@@ -86,14 +86,25 @@ export async function runSummaries(
   report.planned.files = plannedFiles.length;
   for (const f of plannedFiles) report.planned.estInputTokens += f.estTokens + EST_PROMPT_OVERHEAD;
 
-  // A directory is planned (for the estimate) when it has no summary, or a file under it changed.
-  const changedUnder = (d: string) => plannedFiles.some((f) => d === '.' || f.path.startsWith(d + '/'));
+  // Directories are planned as the run decides them, deepest first: a child that
+  // will be written changes its directory; otherwise the directory's stored hash
+  // is compared with its children's rows as they stand (a file gone, or no
+  // longer sent, changes it too).
+  const plannedPaths = new Set(plannedFiles.map((f) => f.path));
+  const willWrite = new Set<string>();
   for (const d of dirList) {
-    if (opts.force || !store.get(d, 'dir') || changedUnder(d)) {
-      report.planned.dirs++;
-      const kids = [...fileSet].filter((p) => parentDir(p) === d).length + dirList.filter((x) => x !== '.' && x !== d && parentDir(x) === d).length;
-      report.planned.estInputTokens += EST_PROMPT_OVERHEAD + EST_PER_CHILD * kids;
+    const fileKids = [...fileSet].filter((p) => parentDir(p) === d);
+    const dirKids = dirList.filter((x) => x !== '.' && x !== d && parentDir(x) === d);
+    let planned = opts.force || fileKids.some((p) => plannedPaths.has(p)) || dirKids.some((x) => willWrite.has(x));
+    if (!planned) {
+      const rows = [...fileKids.map((p) => store.get(p, 'file')), ...dirKids.map((x) => store.get(x, 'dir'))].filter((r): r is SummaryRow => r !== null);
+      if (rows.length === 0) continue;
+      planned = store.get(d, 'dir')?.sourceHash !== dirHashOf(rows);
     }
+    if (!planned) continue;
+    willWrite.add(d);
+    report.planned.dirs++;
+    report.planned.estInputTokens += EST_PROMPT_OVERHEAD + EST_PER_CHILD * (fileKids.length + dirKids.length);
   }
   report.planned.estOutputTokens = EST_OUTPUT_PER_ITEM * (report.planned.files + report.planned.dirs);
   if (opts.dryRun || !client) return report;

@@ -9,8 +9,8 @@ import { SummaryStore } from './summary-store';
 import { runSummaries, type SummarizeReport, type SummaryClient } from './summarize';
 
 export const DEFAULT_SUMMARY_MODEL = 'claude-haiku-5-5';
-/** Claude Haiku 5.5, per million tokens, for prompts under 100K tokens (every prompt here is). */
-const USD_PER_MTOK = { input: 0.10, output: 0.50 };
+/** Claude Haiku 5.5, per million tokens, for prompts under 100K tokens (every prompt here is). Other models are not priced. */
+const USD_PER_MTOK: Record<string, { input: number; output: number }> = { [DEFAULT_SUMMARY_MODEL]: { input: 0.10, output: 0.50 } };
 
 /** Skipped files named (by name only) in their directory's prompt; secret-shaped ones are never named. */
 const NAMED_WHEN_SKIPPED = new Set<SkippedFile['reason']>(['not-sent-kind', 'generated', 'too-large']);
@@ -23,7 +23,11 @@ export interface SummarizeCommandDeps {
   print: (line: string) => void;
 }
 
-const usd = (input: number, output: number) => '$' + ((input * USD_PER_MTOK.input + output * USD_PER_MTOK.output) / 1e6).toFixed(4);
+function costOf(model: string, input: number, output: number, est: boolean): string {
+  const rate = USD_PER_MTOK[model];
+  if (!rate) return `cost unknown for ${model} (only ${DEFAULT_SUMMARY_MODEL} is priced here)`;
+  return 'about $' + ((input * rate.input + output * rate.output) / 1e6).toFixed(4) + (est ? ' (est.)' : '');
+}
 
 export async function summarizeCommand(
   root: string, opts: { dryRun?: boolean; yes?: boolean; force?: boolean; model?: string }, deps: SummarizeCommandDeps,
@@ -60,7 +64,7 @@ export async function summarizeCommand(
     const byReason = new Map<string, number>();
     for (const s of skipped) byReason.set(s.reason, (byReason.get(s.reason) ?? 0) + 1);
     if (byReason.size) print('Not sent: ' + [...byReason].map(([r, n]) => `${n} ${r}`).join(', ') + '.');
-    print(`About ${p.estInputTokens.toLocaleString('en-US')} input and ${p.estOutputTokens.toLocaleString('en-US')} output tokens (est.), about ${usd(p.estInputTokens, p.estOutputTokens)} (est.).`);
+    print(`About ${p.estInputTokens.toLocaleString('en-US')} input and ${p.estOutputTokens.toLocaleString('en-US')} output tokens (est.); ${costOf(model, p.estInputTokens, p.estOutputTokens, true)}.`);
     if (opts.dryRun) {
       if (skipped.length) for (const s of skipped) print(`  skipped ${s.path} (${s.reason})`);
       return plan;
@@ -68,7 +72,7 @@ export async function summarizeCommand(
     if (p.files + p.dirs === 0) { print('Nothing to summarize: every summary is up to date.'); return plan; }
     if (!opts.yes) {
       if (!deps.isTTY) { print('Not run: this sends file text to Anthropic and costs money. Run again with --yes to confirm.'); return null; }
-      if (!(await deps.confirm(`Send ${p.files + p.dirs} request(s) to Anthropic, about ${usd(p.estInputTokens, p.estOutputTokens)} (est.)?`))) {
+      if (!(await deps.confirm(`Send ${p.files + p.dirs} request(s) to Anthropic (${costOf(model, p.estInputTokens, p.estOutputTokens, true)})?`))) {
         print('Cancelled; nothing was sent.');
         return null;
       }
@@ -77,7 +81,7 @@ export async function summarizeCommand(
     const report = await runSummaries(inputs, named, store, client, { ...runOpts, dryRun: false });
     print(`Written: ${report.written}; unchanged: ${report.unchanged}; failed: ${report.failed.length}.`);
     for (const f of report.failed) print(`  no summary for ${f.target} (${f.stopReason})`);
-    print(`Used ${report.inputTokens.toLocaleString('en-US')} input and ${report.outputTokens.toLocaleString('en-US')} output tokens, about ${usd(report.inputTokens, report.outputTokens)}.`);
+    print(`Used ${report.inputTokens.toLocaleString('en-US')} input and ${report.outputTokens.toLocaleString('en-US')} output tokens; ${costOf(model, report.inputTokens, report.outputTokens, false)}.`);
     return report;
   } finally {
     store.close();
