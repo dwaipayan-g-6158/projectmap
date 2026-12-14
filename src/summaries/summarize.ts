@@ -30,6 +30,9 @@ export const SUMMARY_SYSTEM_PROMPT =
   'Use only the text you are given; if it does not say, describe only what it shows. ' +
   'Write plain prose: no markdown, no lists, no headings, no code.';
 
+/** Last line of a directory's request: with dozens of entries a model otherwise describes the first. */
+const DIRECTORY_INSTRUCTION = 'Describe the directory as a whole. Do not describe any single entry on its own.';
+
 const KIND_LABEL: Record<SummaryInput['sourceKind'], string> = {
   code: 'code', prose: 'prose', config: 'config (key names only)',
   outline: 'code, too large to send: an outline of its symbols',
@@ -140,6 +143,7 @@ export async function runSummaries(
         `Directory: ${d}`,
         ...kids.map((r) => `- ${nameOf(r)}: ${r.text}`),
         ...(skippedHere.length ? [`Also here, not summarized: ${skippedHere.join(', ')}`] : []),
+        DIRECTORY_INSTRUCTION,
       ].join('\n');
       todo.push({ d, hash, user });
     }

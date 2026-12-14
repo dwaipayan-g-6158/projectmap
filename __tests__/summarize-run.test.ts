@@ -51,6 +51,16 @@ describe('runSummaries', () => {
     expect(SUMMARY_SYSTEM_PROMPT).toMatch(/under 300 characters/);
   });
 
+  it('asks for a directory as a whole, so a big folder is not described by its first entry', async () => {
+    const s = store();
+    const { client, calls } = fake();
+    await runSummaries(INPUTS(), [], s, client, OPTS);
+    const dirPrompts = calls.filter((u) => u.startsWith('Directory: '));
+    expect(dirPrompts.length).toBeGreaterThan(0);
+    for (const u of dirPrompts) expect(u).toMatch(/Describe the directory as a whole/);
+    for (const u of calls.filter((c) => c.startsWith('Path: '))) expect(u).not.toMatch(/as a whole/);
+  });
+
   it('tells the model an outline is an outline', async () => {
     const s = store();
     const { client, calls } = fake();
