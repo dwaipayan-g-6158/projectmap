@@ -164,7 +164,7 @@ Most commands take `-p, --path <path>` to point at a project other than the curr
 | `projectmap affected [files...]` | Which test files a set of changed files can break. `--stdin` reads the file list, `-d` sets the depth (default 5), `-q` prints paths only, `--cross-tier` also follows a client's HTTP call to its server route, a queue job to its consumer, and an event to its handler. |
 | `projectmap cycles [path]` | Lists circular imports between files. It exits 1 when it finds any, so it works in CI. |
 
-`callers`, `callees`, `impact` and `implementations` also take `-f <path>` to pick between two symbols with the same name, and `-l` to cap the results.
+`callers`, `callees`, `impact` and `implementations` also take `-f <path>` to pick between two symbols with the same name. `callers` and `callees` also take `-l` to cap the results.
 
 A typical use of `affected` before a commit:
 
@@ -265,12 +265,12 @@ npm run build
 
 `npm link` keeps pointing at that folder, so nothing else changes. After an update, `projectmap status` tells you when a project's map was built by an older version. Run `projectmap index` there.
 
-**Remove it:**
+**Remove it**, in this order, because `projectmap uninstall` removes the `projectmap` command that `uninit` needs:
 
 ```bash
-projectmap uninstall        # from your agents, and the CLI
 projectmap uninit           # in each project, to delete its .projectmap/
 claude plugin uninstall projectmap@projectmap
+projectmap uninstall        # from your agents, and the command itself (--keep-cli leaves the command)
 ```
 
 ---
