@@ -36,6 +36,16 @@ projectmap --version
 
 The repository is private, so Git uses your own sign-in. If the clone is refused, run `gh auth login` and then `gh auth setup-git` once.
 
+### Optional: build the fast parser
+
+ProjectMap parses with a native Rust kernel when one is present and falls back to a slower built-in parser when it is not. The map is the same either way; only indexing speed differs. A fresh clone has no kernel, because the compiled file is not stored in Git. On a large project it is worth building. Install Rust from [rustup.rs](https://rustup.rs) (on Windows it also asks for the Visual Studio C++ build tools), then run this in the repository folder (in Git Bash on Windows):
+
+```bash
+bash scripts/build-kernel.sh
+```
+
+It takes about 4 minutes and writes `projectmap-kernel.node` under `projectmap-kernel/prebuilds/`. Run it again after a `git pull` that changes the `projectmap-kernel/` folder. If indexing stays slow, set `PROJECTMAP_KERNEL_DEBUG=1` to see why a kernel did not load.
+
 ### As a Claude Code plugin
 
 The plugin connects Claude Code to ProjectMap and adds the slash commands in [section 3](#3-use-it-from-claude-code). It does not contain the program itself, so do the command line install above first. In Claude Code:
@@ -217,6 +227,8 @@ By default the map skips dependency and build folders (`node_modules`, `dist`, `
 | `PROJECTMAP_SUMMARIES_MODEL` | The model `summarize` uses, instead of its default. |
 | `PROJECTMAP_EXPLORE_MAX_CHARS` | Caps how long an `explore` answer is built to be (never below 6,000 characters). Useful if your agent pays for every character of context. |
 | `PROJECTMAP_TELEMETRY=0` or `DO_NOT_TRACK=1` | Turns usage statistics off. |
+| `PROJECTMAP_KERNEL=0` | Turns the native parser off, so indexing uses the built-in one. |
+| `PROJECTMAP_KERNEL_DEBUG=1` | Prints why the native parser did not load. |
 | `PROJECTMAP_UI=1` | Shows the unreleased `ui` viewer command. |
 
 How to set one:
@@ -274,7 +286,7 @@ claude plugin uninstall projectmap@projectmap
 | "Not indexed" or an empty answer | Same: `projectmap init` in that project, or `/projectmap:init`. |
 | Indexing says it is locked | Another run is active. If none is, `projectmap unlock`. |
 | Results look out of date | `projectmap sync`. If still wrong, `projectmap index`. |
-| Indexing is slow | Check that big build folders are ignored: add them to `.gitignore` or to `exclude`. |
+| Indexing is slow | Check that big build folders are ignored: add them to `.gitignore` or to `exclude`. Then build the fast parser ([section 1](#1-install)). |
 | Windows and WSL on one checkout | Do not share one `.projectmap/` between them. Index separately in each. |
 
 Still stuck? `projectmap status --json` and `projectmap --version` are what to include in a bug report.
