@@ -1658,7 +1658,7 @@ describe('Installer — the Codex table is found however it is written (#2562)',
     ['spaces around the dot', '[mcp_servers . projectmap]', OLD_BODY],
     ['a quoted key', '[mcp_servers."projectmap"]', OLD_BODY],
     ['a literal-quoted key', "['mcp_servers'.projectmap]", OLD_BODY],
-    ['an escape in a quoted key', `[mcp_servers."code${BS}u0067raph"]`, OLD_BODY],
+    ['an escape in a quoted key', `[mcp_servers."project${BS}u006dap"]`, OLD_BODY],
     ['a comment after it', '[mcp_servers.projectmap] # added by hand', OLD_BODY],
   ])('a header written with %s is replaced in place, once, and removed', (_form, header, body) => {
     const input = `${top}\n\n[mcp_servers]\n\n${header}\n${body}\n\n${other}\n`;

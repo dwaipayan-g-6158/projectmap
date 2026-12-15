@@ -156,7 +156,7 @@ describe('FileLock stale takeover (#2979)', () => {
     lock.acquire();
     try {
       expect(fs.readFileSync(lockPath, 'utf8')).toBe(String(process.pid));
-      expect(fs.readdirSync(dir).sort()).toEqual(['projectmap.lock', 'markers']);
+      expect(fs.readdirSync(dir).sort()).toEqual(['markers', 'projectmap.lock']);
     } finally {
       lock.release();
     }
@@ -205,7 +205,7 @@ describe('FileLock stale takeover (#2979)', () => {
   it('leaves nothing but the lock file while held, and nothing after release', () => {
     const lock = new FileLock(lockPath);
     lock.acquire();
-    expect(fs.readdirSync(dir).sort()).toEqual(['projectmap.lock', 'markers']);
+    expect(fs.readdirSync(dir).sort()).toEqual(['markers', 'projectmap.lock']);
     lock.release();
     expect(fs.readdirSync(dir)).toEqual(['markers']);
   });
