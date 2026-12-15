@@ -95,7 +95,7 @@ Open a new terminal, then continue with step 2. To pick up later changes, run `g
 /plugin install projectmap@projectmap
 ```
 
-The plugin also adds slash commands that run the CLI in your current project: `/projectmap:init`, `/projectmap:status`, `/projectmap:sync`, `/projectmap:index`, `/projectmap:explore <question>`, `/projectmap:callers <symbol>` and `/projectmap:impact <symbol>`. Only you can run them; Claude keeps using `projectmap_explore` for questions.
+The plugin also adds slash commands that run the CLI in your current project: `/projectmap:init`, `/projectmap:status`, `/projectmap:sync`, `/projectmap:index`, `/projectmap:explore <question>`, `/projectmap:callers <symbol>` and `/projectmap:impact <symbol>` and `/projectmap:summarize` (a free dry-run cost preview). Only you can run them; Claude keeps using `projectmap_explore` for questions.
 
 <sub>A private repository is cloned with your own Git credentials: run `gh auth login` and `gh auth setup-git` once.</sub>
 

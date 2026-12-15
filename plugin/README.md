@@ -22,5 +22,6 @@ They run the `projectmap` CLI in the folder Claude Code was started in, and only
 | `/projectmap:explore <question>` | `projectmap explore`: source, call paths and dependents |
 | `/projectmap:callers <symbol>` | `projectmap callers` |
 | `/projectmap:impact <symbol>` | `projectmap impact` |
+| `/projectmap:summarize` | `projectmap summarize --dry-run`: the free preview of what the optional AI summaries would cost. It never runs the real summarize, which sends file text to a model |
 
 Use this plugin or `projectmap install`, not both: each registers the same MCP server, and you would run two.
