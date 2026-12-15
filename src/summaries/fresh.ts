@@ -8,6 +8,9 @@ import type { SummaryRow, SummaryStore } from './summary-store';
 
 export const SUMMARY_LABEL = 'Summary (AI-generated, may be wrong):';
 
+/** The sha256 of a text, in hex: the index's content hash, without loading the engine. */
+export const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
+
 /** The directory a path sits in; '.' is the project root. */
 export function parentDir(p: string): string {
   const d = path.posix.dirname(p);

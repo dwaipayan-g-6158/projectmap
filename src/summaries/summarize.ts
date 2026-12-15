@@ -7,7 +7,7 @@
 import * as path from 'path';
 import type { SummaryStore, SummaryRow } from './summary-store';
 import type { SummaryInput } from './select';
-import { parentDir, dirSourceHash, childName as nameOf, dirHashOf } from './fresh';
+import { parentDir, dirSourceHash, childName as nameOf, dirHashOf, sha256Hex } from './fresh';
 
 export { parentDir, dirSourceHash };
 
@@ -79,6 +79,38 @@ function directoriesOf(paths: string[]): string[] {
 /** The children (files, then directories) whose rows a directory is built from. */
 function childRows(dir: string, store: SummaryStore, files: Set<string>, dirs: Set<string>): SummaryRow[] {
   return store.all().filter((r) => r.target !== '.' && parentDir(r.target) === dir && (r.kind === 'file' ? files.has(r.target) : dirs.has(r.target)));
+}
+
+export interface LineEndingReconcile {
+  /** Files whose stored summary was (or, without `write`, would be) re-stamped. */
+  files: string[];
+  /** Directories re-stamped for them, deepest first. */
+  dirs: string[];
+}
+
+/**
+ * A line-ending flip (CRLF <-> LF) changes a file's hash and not what it says.
+ * A stored file summary whose text matches the file once its line endings are
+ * made all LF or all CRLF takes the index's new hash instead of being written
+ * again. Only when the index and the disk agree (`sourceHash` is the hash of
+ * `text`), and only for text that is the file's own: code and prose, never the
+ * keys of a config file or the outline of a large one. Sends nothing.
+ */
+export function reconcileLineEndings(inputs: SummaryInput[], store: SummaryStore, opts: { write: boolean }): LineEndingReconcile {
+  const files: string[] = [];
+  const restamped: SummaryRow[] = [];
+  for (const i of inputs) {
+    if (i.sourceKind !== 'code' && i.sourceKind !== 'prose') continue;
+    const stored = store.get(i.path, 'file');
+    if (!stored || stored.sourceHash === i.sourceHash || sha256Hex(i.text) !== i.sourceHash) continue;
+    const sameText = sha256Hex(i.text.replace(/\r\n/g, '\n')) === stored.sourceHash
+      || sha256Hex(i.text.replace(/\r?\n/g, '\r\n')) === stored.sourceHash;
+    if (!sameText) continue;
+    files.push(i.path);
+    restamped.push({ ...stored, sourceHash: i.sourceHash });
+  }
+  if (opts.write) for (const r of restamped) store.put(r);
+  return { files, dirs: [] };
 }
 
 export async function runSummaries(
