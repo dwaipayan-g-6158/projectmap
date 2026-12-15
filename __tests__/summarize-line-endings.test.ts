@@ -176,6 +176,17 @@ describe('reconcileLineEndings and the directories above', () => {
     expect(s.get('src/gone.ts', 'file')).toEqual(gone);
   });
 
+  it('writes all or nothing: an interrupted re-stamp leaves every row as it was', async () => {
+    const s = await firstRun();
+    const before = s.all();
+    const put = s.put.bind(s);
+    let writes = 0;
+    s.put = (r) => { if (++writes === 3) throw new Error('interrupted'); put(r); };
+    expect(() => reconcileLineEndings(inputsOf(TEXTS, true), s, { write: true })).toThrow('interrupted');
+    s.put = put;
+    expect(s.all()).toEqual(before);
+  });
+
   it('with write: false the directories are reported and no row changes', async () => {
     const s = await firstRun();
     const before = s.all();

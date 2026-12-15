@@ -91,5 +91,10 @@ export class SummaryStore {
     this.db.prepare("INSERT INTO summaries_meta (k, v) VALUES ('version', 1) ON CONFLICT(k) DO UPDATE SET v = v + 1").run();
   }
 
+  /** Run `work` as one commit: every write in it lands, or none does. */
+  transaction<T>(work: () => T): T {
+    return this.db.transaction(work)();
+  }
+
   close(): void { this.db.close(); }
 }

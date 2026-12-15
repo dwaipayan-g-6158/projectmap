@@ -133,7 +133,8 @@ export function reconcileLineEndings(inputs: SummaryInput[], store: SummaryStore
       newHash.set(key(row), now);
     }
   }
-  if (opts.write) for (const r of changed) store.put({ ...r, sourceHash: newHash.get(key(r))! });
+  // One commit: an interrupted re-stamp that kept the files but lost the directories would send every directory to the model.
+  if (opts.write) store.transaction(() => { for (const r of changed) store.put({ ...r, sourceHash: newHash.get(key(r))! }); });
   return { files, dirs };
 }
 
