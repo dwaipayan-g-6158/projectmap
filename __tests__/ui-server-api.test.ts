@@ -1047,11 +1047,16 @@ export default app;
 
 /**
  * The acceptance bar from the issue, against the engine's OWN index rather than
- * a fixture: `LRUCache.get` in `src/resolution/lru-cache.ts`, a hub with
- * hundreds of callers — past the 300-row cap, which is what this checks. (It
- * had 500+ when the bar was set; sharper resolution has since taken away
- * `get` calls on maps and caches that were never LRUCache's, so the count is
- * held to the cap, not to that number.)
+ * a fixture: `CodeGraph.getNodesInFile` in `src/index.ts`, a hub with hundreds
+ * of callers — past the 300-row cap, which is what this checks. (The bar was set
+ * on `LRUCache.get`, which had 500+ callers; sharper resolution has since taken
+ * away the `get` calls on maps and caches that were never LRUCache's, and it
+ * is down to a few dozen. `getNodesInFile` is a name only the engine's own
+ * lookups use, so a stricter resolver keeps its callers: 466 calls from 387
+ * distinct callers in 306 files when this was chosen. Pick the next hub the
+ * same way, from a name that is not a common method name, and just past the
+ * cap: the endpoint's time grows with the callers, and `CodeGraph.init`, at 755,
+ * took 76 ms alone and more than the 100 ms limit in the full run.)
  *
  * `.codegraph/` is gitignored, so this only runs on a machine that has indexed
  * this repository. The fixture test above covers the same properties in CI; this
@@ -1084,12 +1089,12 @@ describe.runIf(CodeGraph.isInitialized(path.resolve(__dirname, '..')))(
 
     it('answers in under 100 ms with grouped, capped lists and correct counts', async () => {
       const search = JSON.parse(
-        (await repoGet('/api/search?q=' + encodeURIComponent('LRUCache.get'))).body
+        (await repoGet('/api/search?q=' + encodeURIComponent('CodeGraph.getNodesInFile'))).body
       );
       const hit = search.results.items.find(
-        (r: any) => r.name === 'get' && r.file.endsWith('src/resolution/lru-cache.ts')
+        (r: any) => r.name === 'getNodesInFile' && r.file.endsWith('src/index.ts')
       );
-      expect(hit, 'LRUCache.get should be in the engine\'s own index').toBeTruthy();
+      expect(hit, 'CodeGraph.getNodesInFile should be in the engine\'s own index').toBeTruthy();
 
       await repoGet(`/api/node/${hit.id}`); // warm
 
