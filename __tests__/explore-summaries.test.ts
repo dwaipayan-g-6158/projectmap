@@ -10,7 +10,8 @@ import * as os from 'os';
 import CodeGraph from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 import { SummaryStore, SUMMARIES_FILE } from '../src/summaries/summary-store';
-import { dirSourceHash } from '../src/summaries/summarize';
+import { dirSourceHash, reconcileLineEndings } from '../src/summaries/summarize';
+import { selectSummaryInputs } from '../src/summaries/select';
 import { getCodeGraphDir } from '../src/directory';
 
 let dir: string;
@@ -92,6 +93,19 @@ describe('summaries in explore', () => {
     const out = await explore(ANCHORED_Q);
     expect(out).not.toContain('AI-generated');
     expect(out).toBe(baseAnchored);
+  });
+
+  it('after a line-ending flip and a re-stamp, the summaries show again', async () => {
+    for (const rel of ['README.md', 'src/billing/charge.ts']) {
+      const f = path.join(dir, rel);
+      fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/\r?\n/g, '\r\n'));
+    }
+    await cg.sync();
+    expect(await explore(DOCS_Q)).not.toContain('Explains what the shop does.');
+    expect(await explore(STRUCTURE_Q)).not.toContain('Takes and returns customer money.');
+    withStore((s) => { reconcileLineEndings(selectSummaryInputs(cg, cg.getDocStore(), dir).inputs, s, { write: true }); });
+    expect(await explore(DOCS_Q)).toContain(LABEL + ' Explains what the shop does.');
+    expect(await explore(STRUCTURE_Q)).toContain('Takes and returns customer money.');
   });
 
   it('hides a summary once its file changes', async () => {

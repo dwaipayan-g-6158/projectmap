@@ -8,6 +8,7 @@ import * as os from 'os';
 import CodeGraph from '../src/index';
 import { summarizeCommand } from '../src/summaries/command';
 import type { SummaryClient } from '../src/summaries/summarize';
+import { SummaryStore } from '../src/summaries/summary-store';
 
 let dir: string;
 
@@ -139,5 +140,72 @@ describe('summarizeCommand', () => {
       expect(await summarizeCommand(bare, { yes: true }, d.deps)).toBeNull();
       expect(d.lines.join('\n')).toContain('codegraph init');
     } finally { fs.rmSync(bare, { recursive: true, force: true }); }
+  });
+});
+
+
+describe('summarizeCommand after a line-ending flip', () => {
+  let proj: string;
+  const FILES: Record<string, string> = { 'src/a.ts': 'export function a() { return 1; }\n', 'README.md': '# Demo\nA demo project.\n' };
+  const writeAll = (crlf: boolean) => {
+    for (const [p, t] of Object.entries(FILES)) fs.writeFileSync(path.join(proj, p), crlf ? t.replace(/\n/g, '\r\n') : t);
+  };
+  /** Rewrite every file's line endings, then sync the index, as a checkout would leave it. */
+  async function flip(crlf: boolean) {
+    writeAll(crlf);
+    const cg = CodeGraph.openSync(proj);
+    try { await cg.sync(); } finally { cg.close(); }
+  }
+  const rows = () => {
+    const s = SummaryStore.open(proj, { readOnly: true })!;
+    try { return s.all(); } finally { s.close(); }
+  };
+  const RESTAMPED = 'Re-stamped 2 file(s) and 2 directory(ies): only their line endings changed, no model call.';
+
+  beforeAll(async () => {
+    proj = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-summarize-flip-'));
+    fs.mkdirSync(path.join(proj, 'src'));
+    writeAll(false);
+    const cg = CodeGraph.initSync(proj);
+    await cg.indexAll();
+    cg.close();
+    const d = deps();
+    await summarizeCommand(proj, { yes: true }, d.deps);
+    expect(d.calls()).toBe(4); // a.ts, README.md, src, .
+  }, 120_000);
+  afterAll(() => { if (proj && fs.existsSync(proj)) fs.rmSync(proj, { recursive: true, force: true }); });
+
+  it('a flip is re-stamped with no model call', async () => {
+    await flip(true);
+    const d = deps();
+    await summarizeCommand(proj, { yes: true }, d.deps);
+    expect(d.calls()).toBe(0);
+    expect(d.made()).toBe(0);
+    const out = d.lines.join('\n');
+    expect(out).toContain(RESTAMPED);
+    expect(out).toContain('Nothing to summarize: every summary is up to date.');
+  });
+
+  it('a second run has nothing to re-stamp', async () => {
+    const d = deps();
+    await summarizeCommand(proj, { yes: true }, d.deps);
+    expect(d.lines.join('\n')).not.toContain('Re-stamped');
+    expect(d.calls()).toBe(0);
+  });
+
+  it('--dry-run says what a real run would re-stamp, and writes nothing', async () => {
+    await flip(false);
+    const before = rows();
+    const d = deps({ env: {} });
+    await summarizeCommand(proj, { dryRun: true }, d.deps);
+    expect(d.lines.join('\n')).toMatch(/2 file\(s\) differ from their summary only in line endings/);
+    expect(rows()).toEqual(before);
+  });
+
+  it('--force does not re-stamp, it summarizes everything again', async () => {
+    const d = deps();
+    await summarizeCommand(proj, { force: true, yes: true }, d.deps);
+    expect(d.calls()).toBe(4);
+    expect(d.lines.join('\n')).not.toContain('Re-stamped');
   });
 });

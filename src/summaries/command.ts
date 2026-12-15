@@ -7,7 +7,7 @@ import { isInitialized } from '../directory';
 import { loadSummariesExcludePatterns } from '../project-config';
 import { selectSummaryInputs, type SkippedFile } from './select';
 import { SummaryStore } from './summary-store';
-import { runSummaries, type SummarizeReport, type SummaryClient } from './summarize';
+import { runSummaries, reconcileLineEndings, type LineEndingReconcile, type SummarizeReport, type SummaryClient } from './summarize';
 
 export const DEFAULT_SUMMARY_MODEL = 'claude-haiku-5-5';
 /** How the model is reached: the API (billed per token), or Claude Code's print mode (the user's Claude plan). */
@@ -69,6 +69,11 @@ export async function summarizeCommand(
   const { inputs, skipped } = selection;
   const store = SummaryStore.open(root, { readOnly: false })!;
   try {
+    // A line-ending flip changes a hash and not what a file says: re-stamp, never ask the model. Local; sends nothing.
+    const restamp: LineEndingReconcile = opts.force ? { files: [], dirs: [] } : reconcileLineEndings(inputs, store, { write: !opts.dryRun });
+    if (!opts.dryRun && restamp.files.length > 0) {
+      print(`Re-stamped ${restamp.files.length} file(s) and ${restamp.dirs.length} directory(ies): only their line endings changed, no model call.`);
+    }
     const runOpts = { model, force: !!opts.force, concurrency: 4 };
     const named = skipped.filter((s) => NAMED_WHEN_SKIPPED.has(s.reason)).map((s) => s.path);
     const plan = await runSummaries(inputs, named, store, null, { ...runOpts, dryRun: true });
@@ -79,6 +84,9 @@ export async function summarizeCommand(
     for (const s of skipped) byReason.set(s.reason, (byReason.get(s.reason) ?? 0) + 1);
     if (byReason.size) print('Not sent: ' + [...byReason].map(([r, n]) => `${n} ${r}${r === 'excluded' ? ' (codegraph.json summaries.exclude)' : ''}`).join(', ') + '.');
     print(`About ${p.estInputTokens.toLocaleString('en-US')} input and ${p.estOutputTokens.toLocaleString('en-US')} output tokens (est.); ${cost(p.estInputTokens, p.estOutputTokens, true)}.`);
+    if (opts.dryRun && restamp.files.length > 0) {
+      print(`${restamp.files.length} file(s) differ from their summary only in line endings; a real run re-stamps them with no model call, so it plans fewer than the figures above.`);
+    }
     if (opts.dryRun) {
       for (const s of skipped) if (s.reason !== 'excluded') print(`  skipped ${s.path} (${s.reason})`);
       return plan;
