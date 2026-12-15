@@ -97,8 +97,11 @@ export interface LineEndingReconcile {
  * keys of a config file or the outline of a large one. Sends nothing.
  */
 export function reconcileLineEndings(inputs: SummaryInput[], store: SummaryStore, opts: { write: boolean }): LineEndingReconcile {
+  const key = (r: SummaryRow) => r.kind + '\0' + r.target;
   const files: string[] = [];
-  const restamped: SummaryRow[] = [];
+  const dirs: string[] = [];
+  const changed: SummaryRow[] = [];
+  const newHash = new Map<string, string>();
   for (const i of inputs) {
     if (i.sourceKind !== 'code' && i.sourceKind !== 'prose') continue;
     const stored = store.get(i.path, 'file');
@@ -107,10 +110,31 @@ export function reconcileLineEndings(inputs: SummaryInput[], store: SummaryStore
       || sha256Hex(i.text.replace(/\r?\n/g, '\r\n')) === stored.sourceHash;
     if (!sameText) continue;
     files.push(i.path);
-    restamped.push({ ...stored, sourceHash: i.sourceHash });
+    changed.push(stored);
+    newHash.set(key(stored), i.sourceHash);
   }
-  if (opts.write) for (const r of restamped) store.put(r);
-  return { files, dirs: [] };
+
+  // A directory that was fresh until the flip follows its children's new hashes;
+  // one that was already stale, or has a child that really changed, is left to the run.
+  if (files.length > 0) {
+    const fileSet = new Set(inputs.map((i) => i.path));
+    const dirList = directoriesOf([...fileSet]);
+    const dirSet = new Set(dirList);
+    for (const d of dirList) {
+      const row = store.get(d, 'dir');
+      if (!row) continue;
+      const kids = childRows(d, store, fileSet, dirSet);
+      const hashWith = (hashOf: (r: SummaryRow) => string) => dirSourceHash(kids.map((r) => ({ name: nameOf(r), hash: hashOf(r) })));
+      const was = hashWith((r) => r.sourceHash);
+      const now = hashWith((r) => newHash.get(key(r)) ?? r.sourceHash);
+      if (row.sourceHash !== was || now === was) continue;
+      dirs.push(d);
+      changed.push(row);
+      newHash.set(key(row), now);
+    }
+  }
+  if (opts.write) for (const r of changed) store.put({ ...r, sourceHash: newHash.get(key(r))! });
+  return { files, dirs };
 }
 
 export async function runSummaries(

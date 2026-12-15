@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { SummaryStore, type SummaryRow } from '../src/summaries/summary-store';
-import { reconcileLineEndings } from '../src/summaries/summarize';
+import { reconcileLineEndings, runSummaries, type SummaryClient, type SummarizeOptions } from '../src/summaries/summarize';
 import { sha256Hex } from '../src/summaries/fresh';
 import { hashContent } from '../src/extraction';
 import type { SummaryInput } from '../src/summaries/select';
@@ -33,6 +33,29 @@ const real = (p: string, text: string, kind: SummaryInput['sourceKind'] = 'code'
   ({ path: p, sourceKind: kind, sourceHash: sha256Hex(text), text, estTokens: 1 });
 const row = (target: string, hash: string): SummaryRow =>
   ({ target, kind: 'file', text: 'Stored words.', sourceHash: hash, model: 'm', createdAt: 1 });
+
+function fake() {
+  const calls: string[] = [];
+  const client: SummaryClient = {
+    async summarize({ user }) {
+      calls.push(user);
+      return { text: 'It does things.', stopReason: 'end_turn', inputTokens: 10, outputTokens: 5 };
+    },
+  };
+  return { client, calls };
+}
+const OPTS: SummarizeOptions = { model: 'claude-haiku-5-5', dryRun: false, force: false, concurrency: 1 };
+const firstLines = (calls: string[]) => calls.map((u) => u.split('\n')[0]);
+
+const TEXTS: Record<string, string> = { 'src/a.ts': LF, 'src/lib/b.ts': LF + 'export const c = 3;\n', 'README.md': '# Demo\nA demo.\n' };
+const inputsOf = (texts: Record<string, string>, crlf: boolean) =>
+  Object.entries(texts).map(([p, t]) => real(p, crlf ? t.replace(/\n/g, '\r\n') : t, p.endsWith('.md') ? 'prose' : 'code'));
+/** A store holding the six rows a first run writes for TEXTS, with LF endings. */
+async function firstRun(): Promise<SummaryStore> {
+  const s = store();
+  await runSummaries(inputsOf(TEXTS, false), [], s, fake().client, OPTS);
+  return s;
+}
 
 describe('reconcileLineEndings', () => {
   it('re-stamps a file that only changed from LF to CRLF', () => {
@@ -107,6 +130,59 @@ describe('reconcileLineEndings', () => {
     const inputs = [real('src/a.ts', CRLF)];
     expect(reconcileLineEndings(inputs, s, { write: true }).files).toEqual(['src/a.ts']);
     expect(reconcileLineEndings(inputs, s, { write: true }).files).toEqual([]);
+  });
+});
+
+describe('reconcileLineEndings and the directories above', () => {
+  it('re-stamps the directories above flipped files, and the next run makes no call', async () => {
+    const s = await firstRun();
+    const texts = s.all().map((r) => r.text);
+    const flipped = inputsOf(TEXTS, true);
+    const r = reconcileLineEndings(flipped, s, { write: true });
+    expect(r.files).toHaveLength(3);
+    expect(r.dirs).toEqual(['src/lib', 'src', '.']);
+    const again = fake();
+    await runSummaries(flipped, [], s, again.client, OPTS);
+    expect(again.calls).toHaveLength(0);
+    expect(s.all().map((x) => x.text)).toEqual(texts);
+  });
+
+  it('a directory already stale before the flip is still summarized', async () => {
+    const s = await firstRun();
+    s.put({ ...s.get('src/lib', 'dir')!, sourceHash: 'old' });
+    const flipped = inputsOf(TEXTS, true);
+    // src/lib and src stay as they were; '.' was fresh against its children's rows as stored, and the run rewrites it anyway.
+    expect(reconcileLineEndings(flipped, s, { write: true }).dirs).toEqual(['.']);
+    const next = fake();
+    await runSummaries(flipped, [], s, next.client, OPTS);
+    expect(firstLines(next.calls)).toEqual(['Directory: src/lib', 'Directory: src', 'Directory: .']);
+  });
+
+  it('a really changed file keeps its directories to be summarized', async () => {
+    const s = await firstRun();
+    const flipped = inputsOf({ ...TEXTS, 'src/lib/b.ts': TEXTS['src/lib/b.ts'] + 'export const d = 4;\n' }, true);
+    expect(reconcileLineEndings(flipped, s, { write: true }).files).toEqual(['src/a.ts', 'README.md']);
+    const next = fake();
+    await runSummaries(flipped, [], s, next.client, OPTS);
+    expect(firstLines(next.calls)).toEqual(['Path: src/lib/b.ts', 'Directory: src/lib', 'Directory: src', 'Directory: .']);
+  });
+
+  it('a stored row for a file no longer in the run does not block its directory', async () => {
+    const s = await firstRun();
+    const gone = row('src/gone.ts', 'x');
+    s.put(gone);
+    const r = reconcileLineEndings(inputsOf(TEXTS, true), s, { write: true });
+    expect(r.dirs).toContain('src');
+    expect(s.get('src/gone.ts', 'file')).toEqual(gone);
+  });
+
+  it('with write: false the directories are reported and no row changes', async () => {
+    const s = await firstRun();
+    const before = s.all();
+    const r = reconcileLineEndings(inputsOf(TEXTS, true), s, { write: false });
+    expect(r.files).toHaveLength(3);
+    expect(r.dirs).toEqual(['src/lib', 'src', '.']);
+    expect(s.all()).toEqual(before);
   });
 });
 
