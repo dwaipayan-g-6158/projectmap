@@ -9,6 +9,8 @@ It does not contain the engine. Install the `projectmap` command first (see the 
 /plugin install projectmap@projectmap
 ```
 
+Every command and setting is on one page: [GET-STARTED.md](../GET-STARTED.md).
+
 ## Slash commands
 
 They run the `projectmap` CLI in the folder Claude Code was started in, and only you can run them (Claude keeps using `projectmap_explore` for questions).

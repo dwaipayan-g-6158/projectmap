@@ -74,6 +74,8 @@ Already installed? Run `projectmap upgrade`
 
 ## Get Started
 
+New here? **[GET-STARTED.md](GET-STARTED.md)** walks through install, your first five minutes, the Claude Code slash commands, every CLI command, every setting and troubleshooting on one page.
+
 ### 1. Install the CLI
 
 **From this repository** (this fork is not published to npm or as release installers yet; you need Git and Node 22.12 or newer):
