@@ -76,6 +76,30 @@ Already installed? Run `projectmap upgrade`
 
 ### 1. Install the CLI
 
+**From this repository** (this fork is not published to npm or as release installers yet; you need Git and Node 22.12 or newer):
+
+```bash
+git clone https://github.com/dwaipayan-g-6158/projectmap.git
+cd projectmap
+npm ci
+npm run build
+npm link        # puts `projectmap` on your PATH
+```
+
+Open a new terminal, then continue with step 2. To pick up later changes, run `git pull`, `npm ci` and `npm run build` again.
+
+**As a Claude Code plugin** (registers the MCP server only, so it still needs the `projectmap` command from above; use it *or* `projectmap install`, not both):
+
+```
+/plugin marketplace add dwaipayan-g-6158/projectmap
+/plugin install projectmap@projectmap
+```
+
+<sub>A private repository is cloned with your own Git credentials: run `gh auth login` and `gh auth setup-git` once.</sub>
+
+<sub>The `curl`, `irm` and `npm i -g` commands below need a published release and do not work for this fork yet.</sub>
+
+
 **No Node.js required** — one command grabs the right build for your OS:
 
 ```bash

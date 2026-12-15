@@ -1,0 +1,16 @@
+{
+  "name": "projectmap",
+  "description": "Connects Claude Code to the ProjectMap MCP server. Needs the projectmap command on your PATH (see the repository README).",
+  "author": {
+    "name": "dwaipayan-g-6158"
+  },
+  "homepage": "https://github.com/dwaipayan-g-6158/projectmap",
+  "repository": "https://github.com/dwaipayan-g-6158/projectmap",
+  "license": "MIT",
+  "keywords": [
+    "code-graph",
+    "mcp",
+    "code-intelligence",
+    "tree-sitter"
+  ]
+}

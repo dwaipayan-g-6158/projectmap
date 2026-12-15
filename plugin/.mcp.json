@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "projectmap": {
+      "type": "stdio",
+      "command": "projectmap",
+      "args": [
+        "serve",
+        "--mcp"
+      ],
+      "alwaysLoad": true
+    }
+  }
+}

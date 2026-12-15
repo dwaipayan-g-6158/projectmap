@@ -1,0 +1,14 @@
+{
+  "name": "projectmap",
+  "description": "ProjectMap: a local code knowledge graph for AI coding agents, served over MCP.",
+  "owner": {
+    "name": "dwaipayan-g-6158"
+  },
+  "plugins": [
+    {
+      "name": "projectmap",
+      "source": "./plugin",
+      "description": "Connects Claude Code to the ProjectMap MCP server (projectmap_explore and friends). Needs the projectmap command on your PATH."
+    }
+  ]
+}
