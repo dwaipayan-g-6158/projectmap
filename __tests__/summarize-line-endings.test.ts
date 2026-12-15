@@ -161,9 +161,13 @@ describe('reconcileLineEndings and the directories above', () => {
   it('a really changed file keeps its directories to be summarized', async () => {
     const s = await firstRun();
     const flipped = inputsOf({ ...TEXTS, 'src/lib/b.ts': TEXTS['src/lib/b.ts'] + 'export const d = 4;\n' }, true);
-    expect(reconcileLineEndings(flipped, s, { write: true }).files).toEqual(['src/a.ts', 'README.md']);
+    const r = reconcileLineEndings(flipped, s, { write: true });
+    expect(r.files).toEqual(['src/a.ts', 'README.md']);
+    // src/lib holds only the edited file, so it is left alone; src and '.' follow the flipped files and are stamped here...
+    expect(r.dirs).toEqual(['src', '.']);
     const next = fake();
     await runSummaries(flipped, [], s, next.client, OPTS);
+    // ...and the run rewrites all three anyway, because a child of each really changed.
     expect(firstLines(next.calls)).toEqual(['Path: src/lib/b.ts', 'Directory: src/lib', 'Directory: src', 'Directory: .']);
   });
 

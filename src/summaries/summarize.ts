@@ -114,8 +114,9 @@ export function reconcileLineEndings(inputs: SummaryInput[], store: SummaryStore
     newHash.set(key(stored), i.sourceHash);
   }
 
-  // A directory that was fresh until the flip follows its children's new hashes;
-  // one that was already stale, or has a child that really changed, is left to the run.
+  // A directory that was fresh against its children's rows as stored follows their new hashes.
+  // If a child also really changed, the run still plans and rewrites the directory, so this stamp
+  // is overwritten; one that was already stale is left to the run.
   if (files.length > 0) {
     const fileSet = new Set(inputs.map((i) => i.path));
     const dirList = directoriesOf([...fileSet]);

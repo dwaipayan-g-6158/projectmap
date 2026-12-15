@@ -72,7 +72,7 @@ export async function summarizeCommand(
     // A line-ending flip changes a hash and not what a file says: re-stamp, never ask the model. Local; sends nothing.
     const restamp: LineEndingReconcile = opts.force ? { files: [], dirs: [] } : reconcileLineEndings(inputs, store, { write: !opts.dryRun });
     if (!opts.dryRun && restamp.files.length > 0) {
-      print(`Re-stamped ${restamp.files.length} file(s) and ${restamp.dirs.length} directory(ies): only their line endings changed, no model call.`);
+      print(`Re-stamped ${restamp.files.length} file(s) and ${restamp.dirs.length} directory(ies), no model call: the files changed only in line endings. A directory with another change is still summarized below.`);
     }
     const runOpts = { model, force: !!opts.force, concurrency: 4 };
     const named = skipped.filter((s) => NAMED_WHEN_SKIPPED.has(s.reason)).map((s) => s.path);

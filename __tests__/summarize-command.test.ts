@@ -160,7 +160,7 @@ describe('summarizeCommand after a line-ending flip', () => {
     const s = SummaryStore.open(proj, { readOnly: true })!;
     try { return s.all(); } finally { s.close(); }
   };
-  const RESTAMPED = 'Re-stamped 2 file(s) and 2 directory(ies): only their line endings changed, no model call.';
+  const RESTAMPED = 'Re-stamped 2 file(s) and 2 directory(ies), no model call: the files changed only in line endings. A directory with another change is still summarized below.';
 
   beforeAll(async () => {
     proj = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-summarize-flip-'));
@@ -175,6 +175,7 @@ describe('summarizeCommand after a line-ending flip', () => {
   }, 120_000);
   afterAll(() => { if (proj && fs.existsSync(proj)) fs.rmSync(proj, { recursive: true, force: true }); });
 
+  // These four run in order: each starts from the rows the one before it left, so run the whole describe, not one test with -t.
   it('a flip is re-stamped with no model call', async () => {
     await flip(true);
     const d = deps();
