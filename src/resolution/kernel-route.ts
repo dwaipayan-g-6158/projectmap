@@ -1,6 +1,6 @@
 /**
  * The route from a resolution function to its port in the native kernel
- * (codegraph-kernel/src/resolve; docs/design/kernel-resolution.md).
+ * (projectmap-kernel/src/resolve; docs/design/kernel-resolution.md).
  *
  * A ported function is wrapped where it is defined:
  *
@@ -11,7 +11,7 @@
  * binary lists the name (`contractInfo().resolve`) and the switches allow it,
  * and from the reference otherwise:
  *
- * - `CODEGRAPH_KERNEL_RESOLVE=0` (or `CODEGRAPH_KERNEL=0`): the reference, always.
+ * - `PROJECTMAP_KERNEL_RESOLVE=0` (or `PROJECTMAP_KERNEL=0`): the reference, always.
  * - unset: the kernel; a call the kernel cannot answer exactly (a value it
  *   cannot hold, a callback that threw: a *defer*) or that fails (a panic)
  *   is answered by the reference.
@@ -58,8 +58,8 @@ export type RouteMode = 'off' | 'on' | 'check';
 
 /** The route's mode as the environment says it now. */
 export function resolveRouteMode(): RouteMode {
-  const v = process.env.CODEGRAPH_KERNEL_RESOLVE;
-  if (v === '0' || process.env.CODEGRAPH_KERNEL === '0') return 'off';
+  const v = process.env.PROJECTMAP_KERNEL_RESOLVE;
+  if (v === '0' || process.env.PROJECTMAP_KERNEL === '0') return 'off';
   return v === 'check' ? 'check' : 'on';
 }
 
@@ -267,7 +267,7 @@ export function markKernelModuleFileSelf(context: ResolutionContext): void {
 }
 
 // ---------------------------------------------------------------------------
-// Node lists (codegraph-kernel/src/resolve/node.rs)
+// Node lists (projectmap-kernel/src/resolve/node.rs)
 // ---------------------------------------------------------------------------
 
 const NODE_KIND_INDEX = new Map<string, number>(NODE_KINDS.map((k, i) => [k, i]));
@@ -886,13 +886,13 @@ export function resetKernelRouteCounts(): void {
 }
 
 /**
- * With `CODEGRAPH_KERNEL_RESOLVE_STATS` set to a file, append this thread's
+ * With `PROJECTMAP_KERNEL_RESOLVE_STATS` set to a file, append this thread's
  * counts to it as one JSON line, and start counting again (scripts/resolve-parity.mjs
  * adds up every thread's lines). The main thread does it as the process exits;
  * a resolver worker as it closes.
  */
 export function flushKernelRouteCounts(): void {
-  const file = process.env.CODEGRAPH_KERNEL_RESOLVE_STATS;
+  const file = process.env.PROJECTMAP_KERNEL_RESOLVE_STATS;
   const now = kernelRouteCounts();
   if (!file || Object.keys(now).length === 0) return;
   try {

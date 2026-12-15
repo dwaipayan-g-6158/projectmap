@@ -1,7 +1,7 @@
 /**
  * Shared MCP daemon — issue #411.
  *
- * One detached `codegraph serve --mcp` daemon process per project root,
+ * One detached `projectmap serve --mcp` daemon process per project root,
  * accepting N concurrent MCP clients over a Unix-domain socket (or named pipe
  * on Windows). Each incoming connection gets its own {@link MCPSession}; all
  * sessions share a single {@link MCPEngine}, which means a single file watcher
@@ -20,7 +20,7 @@
  *     so a SIGKILL'd host still reaps its proxy promptly; the proxy's socket
  *     close then decrements the daemon's refcount.
  *   - When the last client disconnects the daemon lingers for
- *     `CODEGRAPH_DAEMON_IDLE_TIMEOUT_MS` (default 300s) so back-to-back agent
+ *     `PROJECTMAP_DAEMON_IDLE_TIMEOUT_MS` (default 300s) so back-to-back agent
  *     runs in the same project don't repay startup, then exits cleanly. This is
  *     what keeps a single-agent session from leaking a daemon forever (#277).
  *
@@ -28,7 +28,7 @@
  *   - Listening on the daemon socket and spawning per-connection sessions.
  *   - The handshake "hello" line that lets a proxy verify it found a
  *     same-version daemon before piping any JSON-RPC through it.
- *   - The lockfile (`.codegraph/daemon.pid`) competing daemons arbitrate
+ *   - The lockfile (`.projectmap/daemon.pid`) competing daemons arbitrate
  *     against — atomic `O_EXCL` create with the full record written in the same
  *     breath (no empty-file window) + cleanup on exit.
  *   - Reference counting + idle timeout.
@@ -55,7 +55,7 @@ import {
   getDaemonSocketCandidates,
   getDaemonSocketPath,
 } from './daemon-paths';
-import { CodeGraphPackageJsonPath, CodeGraphPackageVersion } from './version';
+import { ProjectMapPackageJsonPath, ProjectMapPackageVersion } from './version';
 import { MAX_CHALLENGE_LENGTH, daemonKey, daemonProof } from './daemon-proof';
 import {
   releaseWriterLock,
@@ -147,9 +147,9 @@ function isMissing(err: unknown): boolean {
  * (#3245). A git worktree removed, or a project folder deleted, under a running
  * daemon left it serving, watching and registered until its last client went
  * and the idle timeout passed. Gone means:
- * - the project folder, or its `.codegraph/` folder, no longer exists; or
+ * - the project folder, or its `.projectmap/` folder, no longer exists; or
  * - its lock file (`daemon.pid`) is gone or names another process. On Windows
- *   the daemon's own open database keeps `.codegraph/` from being deleted with
+ *   the daemon's own open database keeps `.projectmap/` from being deleted with
  *   the rest of the folder (`rd /s /q`, `git worktree remove`), but the lock
  *   file, which nothing holds open, goes; and a lock that names another
  *   process means another daemon has taken the project over.
@@ -216,7 +216,7 @@ const MAX_HELLO_LINE_BYTES = 4096;
  * direct mode on mismatch rather than risk subtle wire incompatibilities.
  */
 export interface DaemonHello {
-  codegraph: string; // package version (must match the proxy's own version)
+  projectmap: string; // package version (must match the proxy's own version)
   pid: number;       // daemon pid (informational; for `ps` debugging)
   socketPath: string; // echoed back so the proxy can log it
   protocol: 1;       // bump if the hello shape changes
@@ -228,17 +228,17 @@ export interface DaemonHello {
  * process dies WITHOUT the socket ever signalling close (the Windows named-pipe
  * hazard behind #692). Entirely optional and fail-safe: a connection that never
  * sends it (a legacy/direct client) just falls back to the socket-close
- * lifecycle. The `codegraph_client` marker is what tells it apart from the
+ * lifecycle. The `projectmap_client` marker is what tells it apart from the
  * client's first JSON-RPC message.
  */
 export interface DaemonClientHello {
-  codegraph_client: 1;
+  projectmap_client: 1;
   pid: number;             // the proxy process's own pid
   hostPid: number | null;  // the MCP host pid (past any launcher shim), if known
   /**
    * A fresh random string from a client that wants this user's daemon to prove
    * it is one before the client sends anything: the prompt hook and the MCP
-   * proxy (#3284). The daemon answers with one `{"codegraph_proof": …}` line
+   * proxy (#3284). The daemon answers with one `{"projectmap_proof": …}` line
    * before the session starts; a client-hello without it gets no such line.
    * See `./daemon-proof`.
    */
@@ -308,7 +308,7 @@ export class Daemon {
     // Daemon mode serves many concurrent clients on one event loop, so off-load
     // read-tool dispatch to a worker pool — otherwise concurrent explores
     // serialize and starve the MCP transport (clients time out). Direct mode
-    // (one stdio client) leaves the pool off; `CODEGRAPH_QUERY_POOL_SIZE=0`
+    // (one stdio client) leaves the pool off; `PROJECTMAP_QUERY_POOL_SIZE=0`
     // disables it here too.
     this.engine = new MCPEngine({ queryPool: true });
     this.engine.setProjectPathHint(projectRoot);
@@ -331,12 +331,12 @@ export class Daemon {
       const info: WriterLockInfo = { pid: process.pid, mode: 'daemon', startedAt: Date.now(), ready: false };
       if (swapWriterLock(this.projectRoot, this.handoverFrom, info)) {
         writer = { kind: 'acquired', pidPath: writer.pidPath, info };
-        process.stderr.write(`[CodeGraph daemon] Took over the writer lock from launcher pid ${this.handoverFrom}, which stopped an older daemon.\n`);
+        process.stderr.write(`[ProjectMap daemon] Took over the writer lock from launcher pid ${this.handoverFrom}, which stopped an older daemon.\n`);
       }
     }
     if (writer.kind === 'taken') {
       const msg = writerLockHeldMessage(writer.existing, writer.pidPath);
-      process.stderr.write(`[CodeGraph daemon] ${msg}\n`);
+      process.stderr.write(`[ProjectMap daemon] ${msg}\n`);
       this.cleanupLockfile();
       throw new Error(msg);
     }
@@ -369,7 +369,7 @@ export class Daemon {
     if (candidates.length < every.length) {
       try { fs.unlinkSync(every[0]!); } catch { /* not-exists is fine */ }
       process.stderr.write(
-        `[CodeGraph daemon] Other users can write to ${path.dirname(every[0]!)}; binding ${candidates[0]!} instead.\n`
+        `[ProjectMap daemon] Other users can write to ${path.dirname(every[0]!)}; binding ${candidates[0]!} instead.\n`
       );
     }
     const listen = (socketPath: string): Promise<net.Server> =>
@@ -381,7 +381,7 @@ export class Daemon {
         server.once('error', reject);
         server.listen(socketPath, () => {
           // POSIX: tighten permissions to user-only — the socket lives under
-          // `.codegraph/` (git-ignored, maybe a shared FS) or tmpdir.
+          // `.projectmap/` (git-ignored, maybe a shared FS) or tmpdir.
           if (process.platform !== 'win32') {
             try { fs.chmodSync(socketPath, 0o600); } catch { /* best-effort */ }
           }
@@ -394,7 +394,7 @@ export class Daemon {
       bound = await bindFirstUsableSocket(candidates, listen, {
         onRelocate: (from, to, code) =>
           process.stderr.write(
-            `[CodeGraph daemon] Socket ${from} unusable (${code}); relocating to ${to}.\n`
+            `[ProjectMap daemon] Socket ${from} unusable (${code}); relocating to ${to}.\n`
           ),
       });
     } catch (err) {
@@ -421,7 +421,7 @@ export class Daemon {
 
     const lock: DaemonLockInfo = {
       pid: process.pid,
-      version: CodeGraphPackageVersion,
+      version: ProjectMapPackageVersion,
       socketPath: this.socketPath,
       startedAt: Date.now(),
     };
@@ -442,12 +442,12 @@ export class Daemon {
     // can never open a second watcher or writer.
     void this.engine.ensureInitialized(this.projectRoot);
 
-    // Drop a discovery record so `codegraph list` / `stop --all` can find us.
+    // Drop a discovery record so `projectmap list` / `stop --all` can find us.
     // Best-effort; a missing record only means list's liveness prune covers it.
     registerDaemon({ root: this.projectRoot, ...lock });
 
     process.stderr.write(
-      `[CodeGraph daemon] Listening on ${this.socketPath} (pid ${process.pid}, v${CodeGraphPackageVersion}). Idle timeout ${this.idleTimeoutMs}ms.\n`
+      `[ProjectMap daemon] Listening on ${this.socketPath} (pid ${process.pid}, v${ProjectMapPackageVersion}). Idle timeout ${this.idleTimeoutMs}ms.\n`
     );
 
     // No clients yet: arm the idle timer immediately so a daemon that nobody
@@ -496,7 +496,7 @@ export class Daemon {
       clearInterval(this.rootCheckTimer);
       this.rootCheckTimer = null;
     }
-    process.stderr.write(`[CodeGraph daemon] Shutting down (${reason}; clients=${this.clients.size}).\n`);
+    process.stderr.write(`[ProjectMap daemon] Shutting down (${reason}; clients=${this.clients.size}).\n`);
     for (const session of [...this.clients]) {
       try { session.stop(); } catch { /* best-effort */ }
     }
@@ -528,7 +528,7 @@ export class Daemon {
     // Hello first so the proxy can verify versions before piping any
     // application bytes. The proxy reads exactly one line, then forwards.
     const hello: DaemonHello = {
-      codegraph: CodeGraphPackageVersion,
+      projectmap: ProjectMapPackageVersion,
       pid: process.pid,
       socketPath: this.socketPath,
       protocol: 1,
@@ -568,7 +568,7 @@ export class Daemon {
   private answerChallenge(socket: net.Socket, challenge: string): void {
     const key = daemonKey();
     const proof = key ? daemonProof(key, challenge, this.socketPath) : null;
-    try { socket.write(JSON.stringify({ codegraph_proof: proof }) + '\n'); } catch { /* the client hung up */ }
+    try { socket.write(JSON.stringify({ projectmap_proof: proof }) + '\n'); } catch { /* the client hung up */ }
   }
 
   private dropClient(session: MCPSession): void {
@@ -634,7 +634,7 @@ export class Daemon {
     // An install whose version could not be read at startup has nothing to
     // compare against; leave that daemon alone.
     const installMs = resolveInstallCheckMs();
-    if (installMs > 0 && CodeGraphPackageVersion !== '0.0.0-unknown') {
+    if (installMs > 0 && ProjectMapPackageVersion !== '0.0.0-unknown') {
       this.installCheckTimer = setInterval(() => { this.checkInstall(); }, installMs);
       this.installCheckTimer.unref?.();
     }
@@ -666,10 +666,10 @@ export class Daemon {
     }
     if (this.projectGoneSince === null) {
       this.projectGoneSince = now;
-      process.stderr.write(`[CodeGraph daemon] The project looks gone (${reason}); exiting if it is still gone in ${Math.round(this.rootGoneGraceMs / 1000)}s.\n`);
+      process.stderr.write(`[ProjectMap daemon] The project looks gone (${reason}); exiting if it is still gone in ${Math.round(this.rootGoneGraceMs / 1000)}s.\n`);
     }
     if (now - this.projectGoneSince < this.rootGoneGraceMs) return false;
-    process.stderr.write(`[CodeGraph daemon] The project is gone (${reason}); exiting.\n`);
+    process.stderr.write(`[ProjectMap daemon] The project is gone (${reason}); exiting.\n`);
     void this.stop('project removed');
     return true;
   }
@@ -682,12 +682,12 @@ export class Daemon {
    * tests; the timer passes the real one.
    */
   checkInstall(
-    changed: () => string | null = () => installChangedReason(CodeGraphPackageJsonPath, CodeGraphPackageVersion),
+    changed: () => string | null = () => installChangedReason(ProjectMapPackageJsonPath, ProjectMapPackageVersion),
   ): boolean {
     if (this.stopping) return false;
     const reason = changed();
     if (!reason) return false;
-    process.stderr.write(`[CodeGraph daemon] ${reason}; exiting so the next session starts a daemon from the current install.\n`);
+    process.stderr.write(`[ProjectMap daemon] ${reason}; exiting so the next session starts a daemon from the current install.\n`);
     void this.stop('install changed');
     return true;
   }
@@ -735,7 +735,7 @@ export class Daemon {
       const peers = this.clientPeers.get(session);
       if (!peers || !peerIsDead(peers, isAlive)) continue;
       process.stderr.write(
-        `[CodeGraph daemon] Reaping client with dead peer (pid ${peers.pid}); clients=${this.clients.size - 1}.\n`
+        `[ProjectMap daemon] Reaping client with dead peer (pid ${peers.pid}); clients=${this.clients.size - 1}.\n`
       );
       try { session.stop(); } catch { /* best-effort */ }
       this.dropClient(session);
@@ -856,13 +856,13 @@ export type AcquireResult =
  */
 export function tryAcquireDaemonLock(projectRoot: string): AcquireResult {
   const pidPath = getDaemonPidPath(projectRoot);
-  // Make sure the .codegraph/ directory exists — the daemon may be the first
+  // Make sure the .projectmap/ directory exists — the daemon may be the first
   // thing to touch it on a fresh-clone-but-already-initialized checkout.
   fs.mkdirSync(path.dirname(pidPath), { recursive: true });
 
   const info: DaemonLockInfo = {
     pid: process.pid,
-    version: CodeGraphPackageVersion,
+    version: ProjectMapPackageVersion,
     socketPath: getDaemonSocketPath(projectRoot),
     startedAt: Date.now(),
   };
@@ -1041,7 +1041,7 @@ export async function bindFirstUsableSocket(
 }
 
 function resolveIdleTimeoutMs(): number {
-  const raw = process.env.CODEGRAPH_DAEMON_IDLE_TIMEOUT_MS;
+  const raw = process.env.PROJECTMAP_DAEMON_IDLE_TIMEOUT_MS;
   if (raw === undefined || raw === '') return DEFAULT_IDLE_TIMEOUT_MS;
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 0) return DEFAULT_IDLE_TIMEOUT_MS;
@@ -1049,7 +1049,7 @@ function resolveIdleTimeoutMs(): number {
 }
 
 function resolveMaxIdleMs(): number {
-  const raw = process.env.CODEGRAPH_DAEMON_MAX_IDLE_MS;
+  const raw = process.env.PROJECTMAP_DAEMON_MAX_IDLE_MS;
   if (raw === undefined || raw === '') return DEFAULT_MAX_IDLE_MS;
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 0) return DEFAULT_MAX_IDLE_MS;
@@ -1057,7 +1057,7 @@ function resolveMaxIdleMs(): number {
 }
 
 function resolveClientSweepMs(): number {
-  const raw = process.env.CODEGRAPH_DAEMON_CLIENT_SWEEP_MS;
+  const raw = process.env.PROJECTMAP_DAEMON_CLIENT_SWEEP_MS;
   if (raw === undefined || raw === '') return DEFAULT_CLIENT_SWEEP_MS;
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 0) return DEFAULT_CLIENT_SWEEP_MS;
@@ -1065,25 +1065,25 @@ function resolveClientSweepMs(): number {
 }
 
 function resolveInstallCheckMs(): number {
-  const raw = process.env.CODEGRAPH_DAEMON_INSTALL_CHECK_MS;
+  const raw = process.env.PROJECTMAP_DAEMON_INSTALL_CHECK_MS;
   if (raw === undefined || raw === '') return DEFAULT_INSTALL_CHECK_MS;
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 0) return DEFAULT_INSTALL_CHECK_MS;
   return Math.floor(parsed); // 0 disables the check
 }
 
-/** `CODEGRAPH_DAEMON_ROOT_CHECK_MS`: how often the project's presence is checked (#3245); 0 disables it. */
+/** `PROJECTMAP_DAEMON_ROOT_CHECK_MS`: how often the project's presence is checked (#3245); 0 disables it. */
 function resolveRootCheckMs(): number {
-  const raw = process.env.CODEGRAPH_DAEMON_ROOT_CHECK_MS;
+  const raw = process.env.PROJECTMAP_DAEMON_ROOT_CHECK_MS;
   if (raw === undefined || raw === '') return DEFAULT_ROOT_CHECK_MS;
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 0) return DEFAULT_ROOT_CHECK_MS;
   return Math.floor(parsed);
 }
 
-/** `CODEGRAPH_DAEMON_ROOT_GRACE_MS`: how long the project must stay gone before the daemon exits (#3245). */
+/** `PROJECTMAP_DAEMON_ROOT_GRACE_MS`: how long the project must stay gone before the daemon exits (#3245). */
 function resolveRootGoneGraceMs(): number {
-  const raw = process.env.CODEGRAPH_DAEMON_ROOT_GRACE_MS;
+  const raw = process.env.PROJECTMAP_DAEMON_ROOT_GRACE_MS;
   if (raw === undefined || raw === '') return DEFAULT_ROOT_GONE_GRACE_MS;
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 0) return DEFAULT_ROOT_GONE_GRACE_MS;
@@ -1092,7 +1092,7 @@ function resolveRootGoneGraceMs(): number {
 
 /**
  * Parse one client-hello line. Returns the peer pids if `line` is a well-formed
- * client-hello (carries the `codegraph_client` marker), or null otherwise — in
+ * client-hello (carries the `projectmap_client` marker), or null otherwise — in
  * which case the caller treats the bytes as ordinary JSON-RPC.
  */
 export function parseClientHelloLine(
@@ -1102,7 +1102,7 @@ export function parseClientHelloLine(
   try { parsed = JSON.parse(line); } catch { return null; }
   if (!parsed || typeof parsed !== 'object') return null;
   const o = parsed as Record<string, unknown>;
-  if (o.codegraph_client !== 1 || typeof o.pid !== 'number') return null;
+  if (o.projectmap_client !== 1 || typeof o.pid !== 'number') return null;
   const peers: { pid: number; hostPid: number | null; challenge?: string } = {
     pid: o.pid,
     hostPid: typeof o.hostPid === 'number' ? o.hostPid : null,
@@ -1165,7 +1165,7 @@ function readClientHello(
       socket.removeListener('error', onEnd);
       socket.removeListener('close', onEnd);
       clearTimeout(timer);
-      if (process.env.CODEGRAPH_MCP_DEBUG) {
+      if (process.env.PROJECTMAP_MCP_DEBUG) {
         process.stderr.write(`[mcp-debug] clientHello finish pid=${String(peers.pid)} putBack=${putBack ? putBack.length : 0} flowing=${String(socket.readableFlowing)}\n`);
       }
       if (putBack && putBack.length > 0 && !socket.destroyed) {

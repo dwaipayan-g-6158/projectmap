@@ -1,5 +1,5 @@
 /**
- * AI-written summaries in codegraph_explore: labelled, in Project structure
+ * AI-written summaries in projectmap_explore: labelled, in Project structure
  * and Docs only, hidden once stale, never in an anchored code answer, and no
  * change at all without a summaries file.
  */
@@ -7,20 +7,20 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 import { SummaryStore, SUMMARIES_FILE } from '../src/summaries/summary-store';
 import { dirSourceHash, reconcileLineEndings } from '../src/summaries/summarize';
 import { selectSummaryInputs } from '../src/summaries/select';
-import { getCodeGraphDir } from '../src/directory';
+import { getProjectMapDir } from '../src/directory';
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 const LABEL = 'Summary (AI-generated, may be wrong):';
 const STRUCTURE_Q = 'architecture overview of the project structure';
 const DOCS_Q = 'how does billing work';
 
-const explore = async (query: string) => (await new ToolHandler(cg).execute('codegraph_explore', { query })).content?.[0]?.text ?? '';
+const explore = async (query: string) => (await new ToolHandler(cg).execute('projectmap_explore', { query })).content?.[0]?.text ?? '';
 const hashOf = (p: string) => cg.getFiles().find((f) => f.path === p)?.contentHash ?? cg.getDocStore().fileByPath(p)!.contentHash;
 function withStore(fn: (s: SummaryStore) => void) {
   const s = SummaryStore.open(dir, { readOnly: false })!;
@@ -34,14 +34,14 @@ let baseAnchored = '';
 const ANCHORED_Q = 'chargeCustomer placeOrder';
 
 beforeAll(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-explore-summaries-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-explore-summaries-'));
   const put = (rel: string, text: string) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
   put('src/billing/charge.ts', 'export function chargeCustomer(id: string, cents: number) {\n  return Math.round(cents);\n}\n');
   put('src/billing/refund.ts', 'import { chargeCustomer } from "./charge";\nexport function refund(id: string) { return chargeCustomer(id, -1); }\n');
   put('src/shop/order.ts', 'import { chargeCustomer } from "../billing/charge";\nexport function placeOrder(id: string) { return chargeCustomer(id, 100); }\n');
   put('src/shop/cart.ts', 'export function addToCart(id: string) { return id; }\n');
   put('README.md', '# Shop\nA small shop.\n\n## Billing\nHow billing works: money moves through chargeCustomer when an order is placed.\n');
-  cg = CodeGraph.initSync(dir);
+  cg = ProjectMap.initSync(dir);
   await cg.indexAll();
   baseStructure = await explore(STRUCTURE_Q);
   baseDocs = await explore(DOCS_Q);
@@ -120,7 +120,7 @@ describe('summaries in explore', () => {
 
   it('without a summaries file, answers are as before', async () => {
     const [docs, structure] = [await explore(DOCS_Q), await explore(STRUCTURE_Q)];
-    fs.rmSync(path.join(getCodeGraphDir(dir), SUMMARIES_FILE), { force: true });
+    fs.rmSync(path.join(getProjectMapDir(dir), SUMMARIES_FILE), { force: true });
     expect(await explore(DOCS_Q)).toBe(docs);
     expect(await explore(STRUCTURE_Q)).toBe(structure);
     expect(structure).not.toContain(LABEL);

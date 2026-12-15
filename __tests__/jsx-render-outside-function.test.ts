@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 /**
  * JSX written outside a named function, method or component (#2587): in an
@@ -33,7 +33,7 @@ describe('JSX outside a named function (#2587)', () => {
 
   /** Every jsx-render edge, as `source kind:name@file -> target name@file`. */
   async function renders(): Promise<string[]> {
-    cg = await CodeGraph.init(dir, { silent: true });
+    cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const db = (cg as any).db.db;
     return db

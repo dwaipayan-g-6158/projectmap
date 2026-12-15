@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-shot CodeGraph quality audit:
+# One-shot ProjectMap quality audit:
 #   set version -> ensure corpus repo -> wipe+reindex with that version ->
 #   run with/without A/B -> restore the local dev link.
 #
@@ -8,7 +8,7 @@
 #   <repo-name>  dir name under the corpus dir
 #   <repo-url>   git URL (cloned --depth 1 when the repo dir is missing)
 #   [mode]       headless (default) | all (also the interactive tmux arms)
-# Env: CORPUS  corpus dir (default: /tmp/codegraph-corpus)
+# Env: CORPUS  corpus dir (default: /tmp/projectmap-corpus)
 set -uo pipefail
 
 VERSION="${1:?usage: audit.sh <version> <repo-name> <repo-url> \"<question>\" [mode]}"
@@ -18,16 +18,16 @@ Q="${4:?question required}"
 MODE="${5:-headless}"
 
 HARNESS="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$HARNESS/../.." && pwd)"     # codegraph repo root
-CORPUS="${CORPUS:-/tmp/codegraph-corpus}"
+REPO_ROOT="$(cd "$HARNESS/../.." && pwd)"     # projectmap repo root
+CORPUS="${CORPUS:-/tmp/projectmap-corpus}"
 REPO="$CORPUS/$NAME"
-PKG="@colbymchenry/codegraph"
+PKG="@dwaipayan-g-6158/projectmap"
 
-echo "==================== CodeGraph audit ===================="
+echo "==================== ProjectMap audit ===================="
 echo "version=$VERSION  repo=$NAME  mode=$MODE  corpus=$CORPUS"
 echo
 
-# 1. Set the codegraph version under test (mutates the global install).
+# 1. Set the projectmap version under test (mutates the global install).
 if [ "$VERSION" = local ]; then
   echo "→ [1/4] building + linking local dev build (local-install.sh)"
   ( cd "$REPO_ROOT" && ./scripts/local-install.sh ) || { echo "local-install.sh failed"; exit 1; }
@@ -35,8 +35,8 @@ else
   echo "→ [1/4] installing $PKG@$VERSION globally"
   npm install -g "$PKG@$VERSION" || { echo "npm install -g $PKG@$VERSION failed"; exit 1; }
 fi
-ACTUAL="$(codegraph --version 2>/dev/null || echo '?')"
-echo "  codegraph on PATH: $(command -v codegraph) -> $ACTUAL"
+ACTUAL="$(projectmap --version 2>/dev/null || echo '?')"
+echo "  projectmap on PATH: $(command -v projectmap) -> $ACTUAL"
 
 # 2. Ensure the corpus repo exists (clone shallow if missing, reuse if present).
 mkdir -p "$CORPUS"
@@ -51,9 +51,9 @@ fi
 #    binary that serves it — different versions extract differently).
 #    Keep -i: <version> may predate 0.9.8, where `init` built the index only
 #    with it. Newer versions index by default and still accept the flag.
-echo "→ [3/4] wiping .codegraph and re-indexing with $ACTUAL"
-rm -rf "$REPO/.codegraph"
-( cd "$REPO" && codegraph init -i ) || { echo "indexing failed"; exit 1; }
+echo "→ [3/4] wiping .projectmap and re-indexing with $ACTUAL"
+rm -rf "$REPO/.projectmap"
+( cd "$REPO" && projectmap init -i ) || { echo "indexing failed"; exit 1; }
 
 # 4. Run the with/without A/B.
 echo "→ [4/4] running A/B harness (mode=$MODE)"
@@ -63,7 +63,7 @@ bash "$HARNESS/run-all.sh" "$REPO" "$Q" "$MODE"
 echo
 echo "→ restoring local dev link (local-install.sh)"
 if ( cd "$REPO_ROOT" && ./scripts/local-install.sh >/dev/null 2>&1 ); then
-  echo "  global codegraph restored to dev build"
+  echo "  global projectmap restored to dev build"
 else
   echo "  WARN: restore failed — run ./scripts/local-install.sh manually"
 fi

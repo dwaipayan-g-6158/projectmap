@@ -11,7 +11,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 function writeTree(root: string, files: Record<string, string>): void {
   for (const [rel, content] of Object.entries(files)) {
@@ -21,12 +21,12 @@ function writeTree(root: string, files: Record<string, string>): void {
 }
 
 /** `<source qualified name> -> <target file>:<target qualified name>` for every `calls` edge out of `files`. */
-function callEdges(cg: CodeGraph, files: string[]): string[] {
+function callEdges(cg: ProjectMap, files: string[]): string[] {
   return edgesOf(cg, files, ['calls']).map((e) => e.slice(e.indexOf(' ') + 1));
 }
 
 /** `<kind> <source qualified name> -> <target file>:<target qualified name>` for every edge of `kinds` out of `files`. */
-function edgesOf(cg: CodeGraph, files: string[], kinds: string[]): string[] {
+function edgesOf(cg: ProjectMap, files: string[], kinds: string[]): string[] {
   const ids = files.flatMap((f) => cg.getNodesInFile(f).map((n) => n.id));
   return cg.getOutgoingEdgesFrom(ids)
     .filter((e) => kinds.includes(e.kind))
@@ -122,7 +122,7 @@ const GREETER_EDGES = [
 for (const pubspec of [true, false]) {
   describe(`Dart private names across a library's parts (${pubspec ? 'with' : 'without'} a pubspec.yaml)`, () => {
     let root = '';
-    let cg: CodeGraph;
+    let cg: ProjectMap;
 
     beforeAll(async () => {
       root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-dart-part-private-'));
@@ -157,7 +157,7 @@ int usesSeed() => _seed();
 int usesStray() => _seed();
 `,
       });
-      cg = await CodeGraph.init(root, { index: true });
+      cg = await ProjectMap.init(root, { index: true });
     });
 
     afterAll(() => {

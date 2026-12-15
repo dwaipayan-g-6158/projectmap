@@ -3,12 +3,12 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { EXTRACTION_VERSION } from '../src/extraction/extraction-version';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 const { DatabaseSync } = require('node:sqlite');
-const WARNING = 'Run "codegraph index" for a full rebuild';
+const WARNING = 'Run "projectmap index" for a full rebuild';
 let root: string;
 
 function run(...args: string[]) {
@@ -16,12 +16,12 @@ function run(...args: string[]) {
     cwd: root,
     encoding: 'utf8',
     timeout: 30_000,
-    env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_WASM_RELAUNCHED: '1', NODE_NO_WARNINGS: '1', NO_COLOR: '1' },
+    env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_WASM_RELAUNCHED: '1', NODE_NO_WARNINGS: '1', NO_COLOR: '1' },
   });
 }
 
 function setStamp(stamp: number | null) {
-  const db = new DatabaseSync(path.join(root, '.codegraph', 'codegraph.db'));
+  const db = new DatabaseSync(path.join(root, '.projectmap', 'projectmap.db'));
   try {
     if (stamp === null) {
       db.prepare('DELETE FROM project_metadata WHERE key = ?').run('indexed_with_extraction_version');
@@ -35,16 +35,16 @@ function setStamp(stamp: number | null) {
 }
 
 function indexState() {
-  const cg = CodeGraph.openSync(root);
+  const cg = ProjectMap.openSync(root);
   try {
     return { stale: cg.isIndexStale(), files: cg.getStats().fileCount };
   } finally { cg.close(); }
 }
 
 beforeEach(async () => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-sync-stale-'));
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-sync-stale-'));
   fs.writeFileSync(path.join(root, 'original.ts'), 'export function original() { return 1; }\n');
-  const cg = CodeGraph.initSync(root);
+  const cg = ProjectMap.initSync(root);
   try { await cg.indexAll(); } finally { cg.close(); }
 });
 
@@ -60,7 +60,7 @@ describe('explicit CLI sync with stale extraction', () => {
       expect(unchanged.stdout).toContain(WARNING);
       expect(unchanged.stdout).toContain('No files changed');
       expect(unchanged.stdout).not.toContain('Already up to date');
-      expect(unchanged.stdout).not.toContain('codegraph sync');
+      expect(unchanged.stdout).not.toContain('projectmap sync');
 
       // The git hooks depend on this half: the changed file goes in.
       fs.writeFileSync(path.join(root, 'added.ts'), 'export const added = 2;\n');

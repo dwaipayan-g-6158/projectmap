@@ -5,8 +5,8 @@
  * in-process engine that owns the FileWatcher) may serve a given project.
  * The shared daemon already multiplexes N stdio proxies onto one writer; this
  * lock closes the same-OS gap where two direct-mode `serve --mcp` processes
- * (via `CODEGRAPH_NO_DAEMON=1` or proxy→in-process fallback) each start a
- * watcher, contend on `codegraph.lock`, and degrade auto-sync.
+ * (via `PROJECTMAP_NO_DAEMON=1` or proxy→in-process fallback) each start a
+ * watcher, contend on `projectmap.lock`, and degrade auto-sync.
  *
  * Deliberately separate from `daemon.pid`: proxies probe the daemon socket
  * and may clear a live pid that has no socket. A direct-mode holder must not
@@ -15,7 +15,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { getCodeGraphDir } from '../directory';
+import { getProjectMapDir } from '../directory';
 /** Signal-0 liveness (EPERM ⇒ alive). Local copy to avoid a daemon↔writer cycle. */
 function isProcessAlive(pid: number): boolean {
   try {
@@ -33,7 +33,7 @@ function isProcessAlive(pid: number): boolean {
 export function getWriterPidPath(projectRoot: string, lockName: 'writer.pid' | 'rebuild.pid' = 'writer.pid'): string {
   let root = projectRoot;
   try { root = fs.realpathSync(projectRoot); } catch { /* keep lexical */ }
-  return path.join(getCodeGraphDir(root), lockName);
+  return path.join(getProjectMapDir(root), lockName);
 }
 
 /** Structured contents of the writer pidfile. */
@@ -269,10 +269,10 @@ export function writerLockHeldMessage(
     ? `PID ${existing.pid} (${existing.mode || 'unknown'} mode)`
     : 'another process';
   return (
-    'CodeGraph writer lock held by ' + who + '. ' +
+    'ProjectMap writer lock held by ' + who + '. ' +
     'Only one live MCP writer may serve a project (auto-sync / index). ' +
-    'Stop the other server (if it is the shared daemon, pick it in `codegraph daemon` to stop it; otherwise end the other MCP session), ' +
-    'or unset CODEGRAPH_NO_DAEMON so additional clients proxy to the shared daemon. ' +
+    'Stop the other server (if it is the shared daemon, pick it in `projectmap daemon` to stop it; otherwise end the other MCP session), ' +
+    'or unset PROJECTMAP_NO_DAEMON so additional clients proxy to the shared daemon. ' +
     'If this is stale, delete ' + pidPath
   );
 }
@@ -280,14 +280,14 @@ export function writerLockHeldMessage(
 /** Rebuild intent is separate from writer ownership: acquire BEFORE stopping
  * the daemon, so its disconnected proxies cannot reopen SQLite in the gap. */
 /**
- * An index rebuild (`codegraph index`) owns the database. Expected and brief,
+ * An index rebuild (`projectmap index`) owns the database. Expected and brief,
  * so the MCP layer answers it as guidance, never as a tool error (#1325): an
  * agent that has just run the rebuild often calls a tool right away.
  */
 export class RebuildInProgressError extends Error {
   constructor() {
     super(
-      "This project's CodeGraph index is being rebuilt (`codegraph index`); the rebuild is in progress, " +
+      "This project's ProjectMap index is being rebuilt (`projectmap index`); the rebuild is in progress, " +
       'so this call was not answered. Ask again in a few seconds: once the rebuild finishes, answers come ' +
       'from the rebuilt index.'
     );
@@ -300,9 +300,9 @@ export function assertNoRebuild(root: string): void {
 }
 
 /**
- * The live writer `codegraph index` waits for, or null. The rebuild stops a
+ * The live writer `projectmap index` waits for, or null. The rebuild stops a
  * shared daemon and takes its place. A direct-mode server
- * (`CODEGRAPH_NO_DAEMON=1`) or a launcher serving in-process because the daemon
+ * (`PROJECTMAP_NO_DAEMON=1`) or a launcher serving in-process because the daemon
  * was unreachable (`fallback`) is the MCP host's own process, which the rebuild
  * must not stop: that server steps aside on its own once it sees the rebuild's
  * lock (`MCPEngine`), and the rebuild waits for it to let go. So does any
@@ -319,7 +319,7 @@ export function writerBlockingRebuild(root: string): WriterLockInfo | null {
   return lock.pid === process.pid || isProcessAlive(lock.pid) ? lock : null;
 }
 
-/** Whether another live process holds the project's rebuild lock (`codegraph index`). */
+/** Whether another live process holds the project's rebuild lock (`projectmap index`). */
 export function isRebuildInProgress(root: string): boolean {
   const lock = readWriterLock(root, 'rebuild.pid');
   return !!lock && lock.pid !== process.pid && isProcessAlive(lock.pid);
@@ -339,7 +339,7 @@ export function isRebuildRunning(root: string): boolean {
 }
 
 /**
- * How long `codegraph index` waits for a server holding the project in
+ * How long `projectmap index` waits for a server holding the project in
  * `direct` or `fallback` mode (a direct-mode or fallback server's own project,
  * or a project any server, the shared daemon included, opened by
  * `projectPath`) to step aside before it fails as it did before servers
@@ -348,16 +348,16 @@ export function isRebuildRunning(root: string): boolean {
  * (cutting either off would answer the agent with an error or leave the write
  * half done); on a normal project that is well under a second, and a startup
  * catch-up of a large one can take tens of seconds. A holder that has not let
- * go within a minute is an older CodeGraph that never steps aside, or a wedged
+ * go within a minute is an older ProjectMap that never steps aside, or a wedged
  * one, and failing then keeps the agent's shell from waiting out its own
- * command timeout (two minutes in Claude Code). `CODEGRAPH_REBUILD_WAIT_MS`
+ * command timeout (two minutes in Claude Code). `PROJECTMAP_REBUILD_WAIT_MS`
  * overrides it.
  */
 export const REBUILD_HANDOVER_WAIT_MS = 60_000;
 
-/** {@link REBUILD_HANDOVER_WAIT_MS}, or `CODEGRAPH_REBUILD_WAIT_MS` when that is a whole number of milliseconds. */
+/** {@link REBUILD_HANDOVER_WAIT_MS}, or `PROJECTMAP_REBUILD_WAIT_MS` when that is a whole number of milliseconds. */
 export function rebuildHandoverWaitMs(): number {
-  const raw = process.env.CODEGRAPH_REBUILD_WAIT_MS;
+  const raw = process.env.PROJECTMAP_REBUILD_WAIT_MS;
   if (raw === undefined || raw === '') return REBUILD_HANDOVER_WAIT_MS;
   const n = Number(raw);
   return Number.isInteger(n) && n >= 0 ? n : REBUILD_HANDOVER_WAIT_MS;

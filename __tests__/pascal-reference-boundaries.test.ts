@@ -15,7 +15,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 
 beforeAll(async () => {
@@ -24,7 +24,7 @@ beforeAll(async () => {
 });
 
 let directory: string;
-let graph: CodeGraph | undefined;
+let graph: ProjectMap | undefined;
 beforeEach(() => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-pascal-boundaries-'));
 });
@@ -34,9 +34,9 @@ afterEach(() => {
   fs.rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
 });
 
-async function index(files: Record<string, string>): Promise<CodeGraph> {
+async function index(files: Record<string, string>): Promise<ProjectMap> {
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(directory, name), text);
-  graph = await CodeGraph.init(directory, { index: true });
+  graph = await ProjectMap.init(directory, { index: true });
   return graph;
 }
 

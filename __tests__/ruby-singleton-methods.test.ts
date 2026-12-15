@@ -20,7 +20,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { getKernel } from '../src/extraction/kernel/loader';
 
 const FILES: Record<string, string> = {
@@ -122,7 +122,7 @@ end
 };
 
 let root = '';
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 let savedKernel: string | undefined;
 
 afterEach(() => {
@@ -130,25 +130,25 @@ afterEach(() => {
   cg = undefined;
   if (root) fs.rmSync(root, { recursive: true, force: true });
   root = '';
-  if (savedKernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-  else process.env.CODEGRAPH_KERNEL = savedKernel;
+  if (savedKernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+  else process.env.PROJECTMAP_KERNEL = savedKernel;
 });
 
-async function index(backend: string): Promise<CodeGraph> {
-  savedKernel = process.env.CODEGRAPH_KERNEL;
-  if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-  else delete process.env.CODEGRAPH_KERNEL;
+async function index(backend: string): Promise<ProjectMap> {
+  savedKernel = process.env.PROJECTMAP_KERNEL;
+  if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+  else delete process.env.PROJECTMAP_KERNEL;
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-ruby-singleton-'));
   for (const [rel, content] of Object.entries(FILES)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
   return cg;
 }
 
 /** `<qualified name>:<line>` of the method each `calls` edge written on `line` of `file` reaches. */
-function callsAt(graph: CodeGraph, file: string, line: number): string[] {
+function callsAt(graph: ProjectMap, file: string, line: number): string[] {
   const ids = graph.getNodesInFile(file).map((n) => n.id);
   return graph.getOutgoingEdgesFrom(ids)
     .filter((e) => e.kind === 'calls' && e.line === line)

@@ -1,0 +1,8 @@
+{
+  "summaries": {
+    "exclude": [
+      "__tests__/**",
+      "projectmap-kernel/grammars/**"
+    ]
+  }
+}

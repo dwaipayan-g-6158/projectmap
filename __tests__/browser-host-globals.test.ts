@@ -19,10 +19,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let dirs: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 afterEach(() => {
   for (const graph of graphs) graph.close();
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
@@ -30,20 +30,20 @@ afterEach(() => {
   dirs = [];
 });
 
-async function index(files: Record<string, string>): Promise<CodeGraph> {
+async function index(files: Record<string, string>): Promise<ProjectMap> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-host-globals-'));
   dirs.push(dir);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), content);
   }
-  const cg = await CodeGraph.init(dir, { index: true });
+  const cg = await ProjectMap.init(dir, { index: true });
   graphs.push(cg);
   return cg;
 }
 
 /** `caller -> target` for every call edge out of `fromFile`, by qualified name. */
-function callsFrom(cg: CodeGraph, fromFile: string): string[] {
+function callsFrom(cg: ProjectMap, fromFile: string): string[] {
   return cg
     .getNodesInFile(fromFile)
     .flatMap((n) =>

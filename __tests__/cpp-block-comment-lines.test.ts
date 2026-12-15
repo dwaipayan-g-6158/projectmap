@@ -11,27 +11,27 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 
-async function indexed(files: Record<string, string>): Promise<CodeGraph> {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-block-comments-'));
+async function indexed(files: Record<string, string>): Promise<ProjectMap> {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-block-comments-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  return CodeGraph.init(root, { index: true });
+  return ProjectMap.init(root, { index: true });
 }
 
 const lines = (...text: string[]): string => [...text, ''].join('\n');
 
 /** What a function's or method's calls reach, as `qualifiedName @confidence`. */
-function callees(cg: CodeGraph, qualifiedName: string): string[] {
+function callees(cg: ProjectMap, qualifiedName: string): string[] {
   const from = [...cg.getNodesByKind('method'), ...cg.getNodesByKind('function')].find((n) => n.qualifiedName === qualifiedName)!;
   return cg.getOutgoingEdgesFrom([from.id], ['calls'])
     .map((e) => `${cg.getNode(e.target)?.qualifiedName} @${(e.metadata as { confidence?: number } | undefined)?.confidence}`)
@@ -39,7 +39,7 @@ function callees(cg: CodeGraph, qualifiedName: string): string[] {
 }
 
 /** The same, with how each call was resolved. */
-function resolutions(cg: CodeGraph, qualifiedName: string): string[] {
+function resolutions(cg: ProjectMap, qualifiedName: string): string[] {
   const from = [...cg.getNodesByKind('method'), ...cg.getNodesByKind('function')].find((n) => n.qualifiedName === qualifiedName)!;
   return cg.getOutgoingEdgesFrom([from.id], ['calls'])
     .map((e) => {

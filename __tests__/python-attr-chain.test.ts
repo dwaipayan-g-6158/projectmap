@@ -21,11 +21,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src/index';
+import { ProjectMap } from '../src/index';
 
 describe('python attribute-chain receivers', () => {
   let tempDir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-py-chain-'));
@@ -58,7 +58,7 @@ describe('python attribute-chain receivers', () => {
         + '        rows[k].append(2)\n        return self.inner.get(k)\n'
     );
 
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
 
     // `self.data` is a list and `self.inner` a dict; nothing in the graph says
     // so, which is exactly why guessing is wrong. Silence, not Sink.
@@ -76,7 +76,7 @@ describe('python attribute-chain receivers', () => {
         + '    def run(self, x):\n        return self.a.b.go(x)\n'
     );
 
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(callsFrom('method', 'run')).toEqual([]);
   });
 
@@ -91,7 +91,7 @@ describe('python attribute-chain receivers', () => {
       'tests.py': 'class Tests:\n    def setUp(self, client, nodelist):\n        self.client = client\n        self.nodelist = nodelist\n\n'
         + '    def run(self):\n        self.client.get(1)\n        self.nodelist.render(2)\n',
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(callsFrom('method', 'run').sort()).toEqual(['method:get@client.py', 'method:render@nodes.py']);
   });
 
@@ -107,7 +107,7 @@ describe('python attribute-chain receivers', () => {
       'use.py': 'def lists(database):\n    database.group_shopping_lists.create()\n\n\ndef providers(database):\n    database.group_ai_providers.create()\n\n\n'
         + 'def login(case):\n    case.client.force_login(1)\n\n\ndef meta(request):\n    return request.META.get("HTTP_HOST")\n',
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(callsFrom('function', 'lists')).toEqual([]);
     expect(callsFrom('function', 'providers')).toEqual(['method:create@repos.py']);
     expect(callsFrom('function', 'login')).toEqual(['method:force_login@client.py']);
@@ -121,7 +121,7 @@ describe('python attribute-chain receivers', () => {
       'storage.py': 'class PathNotImplementedStorage:\n    def exists(self, p):\n        return p\n\n\nclass Storage:\n    def exists(self, p):\n        return p\n',
       'use.py': 'import os\n\n\ndef has(p):\n    return os.path.exists(p)\n',
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(callsFrom('function', 'has')).toEqual([]);
   });
 
@@ -138,7 +138,7 @@ describe('python attribute-chain receivers', () => {
       'def run(cfg, x):\n    return cfg.client.send(x)\n\n\ndef run_conn(cfg, x):\n    return cfg.conn.send(x)\n'
     );
 
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(callsFrom('function', 'run')).toEqual(['method:send@client.py']);
     expect(callsFrom('function', 'run_conn')).toEqual([]);
   });
@@ -159,7 +159,7 @@ describe('python attribute-chain receivers', () => {
       'from client import Client\n\n\ndef run(payload):\n    c = Client()\n    return c.send(payload)\n'
     );
 
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     // With `Other.send` present, only the local-variable type inference can
     // pick the right one — and it still runs, because `c` has no dot in it.
     expect(callsFrom('function', 'run')).toEqual(['method:send@client.py']);
@@ -175,7 +175,7 @@ describe('python attribute-chain receivers', () => {
       'from . import ledger\n\n\ndef save(row):\n    return ledger.record(row)\n'
     );
 
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(callsFrom('function', 'save')).toContain('function:record@ledger.py');
   });
 
@@ -205,7 +205,7 @@ describe('python attribute-chain receivers', () => {
         + 'def full():\n    return app.utils.helpers.do_x()\n\n\n'
         + 'def via_package():\n    return utils.helpers.do_x()\n',
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(callsFrom('function', 'full')).toEqual(['function:do_x@app/utils/helpers.py']);
     expect(callsFrom('function', 'via_package')).toEqual(['function:do_x@app/utils/helpers.py']);
   });
@@ -219,7 +219,7 @@ describe('python attribute-chain receivers', () => {
         + '    def run(self):\n        return Svc.registry.lookup("k")\n\n'
         + '    @classmethod\n    def c(cls):\n        return cls.registry.lookup("k")\n',
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(callsFrom('method', 'run')).toEqual(['method:lookup@main.py']);
     expect(callsFrom('method', 'c')).toEqual(['method:lookup@main.py']);
   });
@@ -238,7 +238,7 @@ describe('python attribute-chain receivers', () => {
         + '    def by_ctor(self):\n        self.sink.stop()\n\n'
         + '    def by_module_type(self):\n        self.user.save()\n',
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(callsFrom('method', 'by_param')).toEqual(['method:stop@pkg/a.py']);
     expect(callsFrom('method', 'by_ctor')).toEqual(['method:stop@pkg/b.py']);
     expect(callsFrom('method', 'by_module_type')).toEqual(['method:save@pkg/models.py']);
@@ -254,7 +254,7 @@ describe('python attribute-chain receivers', () => {
         + 'class Svc:\n    def __init__(self):\n        self.cap = Capture()\n\n'
         + '    def run(self):\n        self.cap.start()\n        self.cap.stop()\n',
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(callsFrom('method', 'run').sort()).toEqual(['method:start@app/capture.py', 'method:stop@app/capture.py']);
   });
 
@@ -268,7 +268,7 @@ describe('python attribute-chain receivers', () => {
         + 'def by_param(config: Config):\n    config.llm.rebuild()\n\n\n'
         + 'def by_local():\n    app = App()\n    app.config.llm.rebuild()\n    cfg = app.config\n',
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(callsFrom('function', 'by_param')).toEqual(['method:rebuild@models.py']);
     // Two attribute hops is a deeper chain than the class body answers: it is
     // guessed by the name of its last link, `llm`, as an untyped one is.
@@ -282,7 +282,7 @@ describe('python attribute-chain receivers', () => {
         'import requests\n\n\nclass Svc:\n    def __init__(self):\n        self.http = requests.Session()\n\n'
         + '    def fetch(self, url):\n        return self.http.get(url)\n',
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(callsFrom('method', 'fetch')).toEqual([]);
   });
 
@@ -308,7 +308,7 @@ describe('python attribute-chain receivers', () => {
         + '    def multi_(self):\n        self.multi.send()\n\n'
         + '    def same_(self):\n        self.same.send()\n',
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     // `Pool().acquire()` holds what `acquire` returns, not a Pool; a
     // conditional whose arms differ holds either; `Client().close()` holds what `close`
     // returns. A call spread over lines is still one whole call.
@@ -337,7 +337,7 @@ describe('python attribute-chain receivers', () => {
       'c.py': 'from lib import Client, Fake\n\n\nclass C:\n    def __init__(self):\n        self.c = Client()\n\n'
         + '    def check(self):\n        self.c = f"{\'"\'}"\n        self.c = Fake()\n\n' + run,
     });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     // Each class also assigns `Fake()`, so the answer is contested: no edge.
     const runs = cg.getNodesByKind('method').filter((n) => n.name === 'run');
     expect(runs).toHaveLength(3);
@@ -354,21 +354,21 @@ describe('python attribute-chain receivers', () => {
     it('an attribute assigned in the calling method still needs the whole value to be a call', async () => {
       write('pool.py', 'class Pool:\n    def acquire(self):\n        return object()\n\n    def send(self, x):\n        return x\n');
       write('svc.py', 'from pool import Pool\n\nclass Svc:\n    def run(self):\n        self.conn = Pool().acquire()\n        return self.conn.send(1)\n');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('method', 'run')).not.toContain('method:send@pool.py');
     });
 
     it('an attribute assigned in the calling method from a rebound class name is not that class', async () => {
       write('backend.py', 'class Backend:\n    def run(self):\n        return 1\n');
       write('svc.py', 'from backend import Backend\n\ndef load():\n    return object\n\nclass Svc:\n    def go(self):\n        Backend = load()\n        self.b = Backend()\n        return self.b.run()\n');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('method', 'go')).not.toContain('method:run@backend.py');
     });
 
     it('an attribute assigned in the calling method from an out-of-repo class is not a same-named project class', async () => {
       write('app/local.py', 'class Session:\n    def get(self, url):\n        return url\n');
       write('app/api.py', 'from requests import Session\n\nclass Api:\n    def fetch(self):\n        self.session = Session()\n        return self.session.get("x")\n');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('method', 'fetch')).not.toContain('method:get@app/local.py');
     });
 
@@ -377,7 +377,7 @@ describe('python attribute-chain receivers', () => {
       // `held`, named after no class, so no guess by name stands in for the
       // annotation this must not carry.
       write('svc.py', 'from box import Box\n\ndef wrap(b):\n    return b\n\nclass Svc:\n    def __init__(self, box: Box):\n        box = wrap(box)\n        self.held = box\n\n    def go(self):\n        return self.held.run()\n');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('method', 'go')).not.toContain('method:run@box.py');
     });
 
@@ -387,7 +387,7 @@ describe('python attribute-chain receivers', () => {
       write('app/rel/utils/__init__.py', '');
       write('app/rel/utils/helpers.py', 'def do_x():\n    return 1\n');
       write('app/rel/use.py', 'from . import utils\n\ndef rel_caller():\n    return utils.helpers.do_x()\n');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('function', 'rel_caller')).toContain('function:do_x@app/rel/utils/helpers.py');
     });
   });
@@ -402,7 +402,7 @@ describe('python attribute-chain receivers', () => {
       write('foo.py', FOO);
       write('other.py', OTHER);
       write('svc.py', svc);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       return callsFrom('method', fn).filter((c) => c.startsWith('method:m@'));
     };
 
@@ -447,7 +447,7 @@ describe('python attribute-chain receivers', () => {
       write('foo.py', FOO);
       write('other.py', OTHER);
       write('svc.py', 'from foo import Foo\n\ndef go(c):\n    c.client = Foo()\n    return c.client.m()\n');
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       expect(callsFrom('function', 'go').filter((c) => c.startsWith('method:m@'))).toEqual([]);
     });
 
@@ -464,7 +464,7 @@ describe('python attribute-chain receivers', () => {
       write('foo.py', 'class Foo:\n    def m(self):\n        return 1\n');
       write('other.py', 'class Other:\n    def m(self):\n        return 2\n');
       write('svc.py', 'from foo import Foo\nfrom other import Other\n\n' + svc);
-      cg = await CodeGraph.init(tempDir, { index: true });
+      cg = await ProjectMap.init(tempDir, { index: true });
       return callsFrom('method', 'go').filter((c) => c.startsWith('method:m@'));
     };
 
@@ -483,7 +483,7 @@ describe('python attribute-chain receivers', () => {
     it('an assignment inside a nested def is not typed by the enclosing method', async () => {
       expect(await resolves('class Svc:\n    def __init__(self, c: Foo):\n        def on_ready(c):\n            self.x = c\n        self.cb = on_ready\n\n    def go(self):\n        return self.x.m()\n')).toEqual([]);
       cg!.close(); cg = undefined;
-      fs.rmSync(path.join(tempDir, '.codegraph'), { recursive: true, force: true });
+      fs.rmSync(path.join(tempDir, '.projectmap'), { recursive: true, force: true });
       expect(await resolves('def load():\n    return object\n\nclass Svc:\n    def __init__(self):\n        def setup():\n            Foo = load()\n            self.x = Foo()\n        setup()\n\n    def go(self):\n        return self.x.m()\n')).toEqual([]);
     });
 

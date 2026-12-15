@@ -23,7 +23,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { DatabaseConnection, getDatabasePath } from '../src/db';
 import { QueryBuilder } from '../src/db/queries';
 import { moduleReferenceKeys } from '../src/db/reference-tail';
@@ -152,7 +152,7 @@ const SAME_NAME_LINKS = [
 ];
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.close();
@@ -174,14 +174,14 @@ function write(root: string, files: Files): void {
   }
 }
 
-async function index(root: string): Promise<CodeGraph> {
-  const graph = await CodeGraph.init(root, { index: true });
+async function index(root: string): Promise<ProjectMap> {
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   return graph;
 }
 
 /** Every edge, by its ends' natural keys, with where it is written and how it resolved. */
-function edgesOf(graph: CodeGraph): string[] {
+function edgesOf(graph: ProjectMap): string[] {
   const keys = new Map(
     graph.getFiles()
       .flatMap((file) => graph.getNodesInFile(file.path))
@@ -193,7 +193,7 @@ function edgesOf(graph: CodeGraph): string[] {
 }
 
 /** The links of `expected`'s reference names the graph has ({@link LINKS} by default). */
-function linksOf(graph: CodeGraph, expected: string[] = LINKS): string[] {
+function linksOf(graph: ProjectMap, expected: string[] = LINKS): string[] {
   const names = new Set(expected.map((link) => link.slice(0, link.indexOf(':'))));
   const ids = graph.getFiles().flatMap((file) => graph.getNodesInFile(file.path)).map((n) => n.id);
   const links: string[] = [];
@@ -212,7 +212,7 @@ async function fullIndexOf(files: Files): Promise<string[]> {
   return edgesOf(await freshGraphOf(files));
 }
 
-async function freshGraphOf(files: Files): Promise<CodeGraph> {
+async function freshGraphOf(files: Files): Promise<ProjectMap> {
   const root = tempRoot();
   write(root, files);
   return index(root);
@@ -341,7 +341,7 @@ describe('a failed reference through a Python import alias', () => {
         '',
       ].join('\n'),
     });
-    (await CodeGraph.init(root, { index: true })).close();
+    (await ProjectMap.init(root, { index: true })).close();
 
     const db = DatabaseConnection.open(getDatabasePath(root));
     try {

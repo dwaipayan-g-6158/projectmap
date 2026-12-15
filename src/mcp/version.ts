@@ -21,11 +21,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 /** The `package.json` of the install this process runs from. */
-export const CodeGraphPackageJsonPath = path.join(__dirname, '..', '..', 'package.json');
+export const ProjectMapPackageJsonPath = path.join(__dirname, '..', '..', 'package.json');
 
 function readPackageVersion(): string {
   try {
-    const raw = fs.readFileSync(CodeGraphPackageJsonPath, 'utf8');
+    const raw = fs.readFileSync(ProjectMapPackageJsonPath, 'utf8');
     const parsed = JSON.parse(raw);
     if (typeof parsed?.version === 'string' && parsed.version.length > 0) {
       return parsed.version;
@@ -36,10 +36,10 @@ function readPackageVersion(): string {
   return '0.0.0-unknown';
 }
 
-export const CodeGraphPackageVersion = readPackageVersion();
+export const ProjectMapPackageVersion = readPackageVersion();
 
 /**
- * Whether `version` is a CodeGraph release older than `than` — the test a
+ * Whether `version` is a ProjectMap release older than `than` — the test a
  * launcher applies before it replaces a running daemon (#2335). Only plain
  * `MAJOR.MINOR.PATCH` releases compare: a prerelease, a build suffix or the
  * "0.0.0-unknown" sentinel is never older. A daemon is replaced only by a

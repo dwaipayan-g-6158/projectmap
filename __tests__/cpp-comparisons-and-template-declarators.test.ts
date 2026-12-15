@@ -14,27 +14,27 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 
-async function indexed(files: Record<string, string>): Promise<CodeGraph> {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-angles-'));
+async function indexed(files: Record<string, string>): Promise<ProjectMap> {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-angles-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  return CodeGraph.init(root, { index: true });
+  return ProjectMap.init(root, { index: true });
 }
 
 const lines = (...text: string[]): string => [...text, ''].join('\n');
 
 /** What the calls at `line` of the function or method `qualifiedName` reach, as `target (its first line) @confidence`. */
-function callsAt(cg: CodeGraph, qualifiedName: string, line: number): string[] {
+function callsAt(cg: ProjectMap, qualifiedName: string, line: number): string[] {
   const from = [...cg.getNodesByKind('method'), ...cg.getNodesByKind('function')].find((n) => n.qualifiedName === qualifiedName)!;
   return cg.getOutgoingEdgesFrom([from.id], ['calls'])
     .filter((e) => e.line === line)

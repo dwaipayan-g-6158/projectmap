@@ -14,7 +14,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 describe('mediatr-dispatch synthesizer', () => {
   let dir: string;
@@ -82,7 +82,7 @@ public class ThingsController {
 }
 `);
 
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const db = (cg as any).db.db;
 
@@ -110,7 +110,7 @@ public class ThingsController {
 
   /** Every bridged hop as `Source > HandlerClass via Type`. */
   const bridges = async (): Promise<string[]> => {
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const db = (cg as any).db.db;
     const rows = db.prepare(
@@ -239,7 +239,7 @@ public class Create${root} {
     };
     solution('src');
     solution('sample');
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const db = (cg as any).db.db;
     const rows = db.prepare(
@@ -305,7 +305,7 @@ public class Service {
     public string Find(string id) => _repo.Get(id);
 }
 `);
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const db = (cg as any).db.db;
     const count = db

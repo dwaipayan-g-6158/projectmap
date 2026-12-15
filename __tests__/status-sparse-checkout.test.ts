@@ -12,7 +12,7 @@ import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 // A pass-through execFileSync, so a test can read the exact git commands run.
 vi.mock('child_process', async (importOriginal) => {
@@ -28,9 +28,9 @@ const STAMP_KEY = 'indexed_sparse_checkout';
 describe('status when the sparse checkout changes', () => {
   /** Every folder a test made, to remove afterwards. */
   let made: string[];
-  /** Where git and CodeGraph run: a repo, a linked worktree, or a folder below a repo's root. */
+  /** Where git and ProjectMap run: a repo, a linked worktree, or a folder below a repo's root. */
   let project: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   const git = (...args: string[]) =>
     cp.execFileSync('git', args, { cwd: project, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }) as string;
@@ -44,7 +44,7 @@ describe('status when the sparse checkout changes', () => {
     return dir;
   };
   const index = async () => {
-    cg = CodeGraph.initSync(project);
+    cg = ProjectMap.initSync(project);
     await cg.indexAll();
   };
   const metadata = (key: string): string | null => (cg as any).queries.getMetadata(key);
@@ -67,7 +67,7 @@ describe('status when the sparse checkout changes', () => {
     git('config', 'user.email', 'test@example.invalid');
     git('config', 'user.name', 'Test');
     git('config', 'commit.gpgsign', 'false');
-    write('.gitignore', '.codegraph/\n');
+    write('.gitignore', '.projectmap/\n');
     for (const rel of [...KEPT, ...AWAY]) write(rel);
     git('add', '-A');
     git('commit', '-qm', 'fixture');

@@ -66,7 +66,7 @@ Routing: `.erl`, `.hrl`, `.escript` → `erlang` via EXTENSION_MAP
   `tree-sitter-language ^0.1.0` only (`tree-sitter ^0.23` is a dev-dep, `cc`
   a build-dep), so no pin conflict with the kernel's tree-sitter 0.25. Its
   build.rs compiles parser.c + scanner.c with `std("c11")` and `-utf-8` on
-  MSVC. Route: **`tree-sitter-erlang = "=0.19.0"`** in codegraph-kernel's
+  MSVC. Route: **`tree-sitter-erlang = "=0.19.0"`** in projectmap-kernel's
   Cargo.toml, `langs.rs` `"erlang" => tree_sitter_erlang::LANGUAGE`.
 - `__tests__/kernel-grammar-parity.test.ts` `GRAMMAR_LANGUAGES += 'erlang'`:
   the id-by-id ABI/kind/field-table compare against the vendored wasm is the
@@ -85,7 +85,7 @@ Routing: `.erl`, `.hrl`, `.escript` → `erlang` via EXTENSION_MAP
    gen_server/behaviour synthesis (`callback-synthesizer.ts`
    `erlangBehaviourDispatchEdges`) reads the graph and raw source after
    extraction — not ported, only needs the same extraction result.
-3. **One walker module, `codegraph-kernel/src/erlang.rs`**, registered in
+3. **One walker module, `projectmap-kernel/src/erlang.rs`**, registered in
    lib.rs and langs.rs; `has_error()` → `defer:` like every walker (until
    2026-12-02: since then a tree with an error is read natively, policy
    `All`, docs/design/kernel-error-trees.md). Two
@@ -448,14 +448,14 @@ stored graph is identical.
   60,000-deep parenthesized body: the main thread keeps the wasm partial
   result with its parse_error, the 4 MiB worker defers, both exit cleanly).
   Kernel suites: 20 files, 356 tests green with
-  `CODEGRAPH_KERNEL_EXPECT=1`; the existing Erlang suites (extraction,
+  `PROJECTMAP_KERNEL_EXPECT=1`; the existing Erlang suites (extraction,
   arity resolution, behaviour synthesizer, solidity/erlang call scope) green
   under routing.
 - **Parity sweeps** (`kernel-parity.mjs --lang erlang`, default
   `--max-deferral 0.1`): cowboy 193/193, ejabberd 404/404, emqx 2,515/2,528
   — 0 diffs; deferrals 0 / 0 / 13 (0.51%), the 13 being exactly the files the
   wasm grammar itself reports `hasError` on (§Error incidence).
-- **Full-index dumps** (kernel arm vs `CODEGRAPH_KERNEL=0`, every CLI step
+- **Full-index dumps** (kernel arm vs `PROJECTMAP_KERNEL=0`, every CLI step
   rc 0): cowboy 27,008 lines, ejabberd 93,473, emqx `apps/` subtree (3,010
   files) 453,793 — byte-identical. `compare-graphs.mjs` against the base
   build (`orch/main-arm`): cowboy, ejabberd, emqx-apps, the gate's
@@ -470,7 +470,7 @@ stored graph is identical.
   which puts Windows' own `tar` first and sets `core.autocrlf=false` for the
   gate's `git archive`; `expected.json` unchanged): PASS, 172 projects, 171
   growth cases — GRAPH, SPEED, GROWTH and ANSWERS.
-- **Full suite** (`CODEGRAPH_KERNEL_EXPECT=1`, `--maxWorkers=4`) green on
+- **Full suite** (`PROJECTMAP_KERNEL_EXPECT=1`, `--maxWorkers=4`) green on
   the final tree; numbers in the commit message.
 - **clippy** (0.1.98): nothing in erlang.rs (the errors it reports are
   pre-existing lints in other walkers).

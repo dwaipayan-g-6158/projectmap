@@ -23,7 +23,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { AgentTarget, DetectionResult, InstallOptions, Location, WriteResult } from './types';
-import { hasCodegraphServer, removeCodegraphServer, upsertCodegraphServer } from './json-config';
+import { hasProjectmapServer, removeProjectmapServer, upsertProjectmapServer } from './json-config';
 import { configDirFromEnv, getStdioServerConfig } from './shared';
 
 function configDir(loc: Location): string {
@@ -49,7 +49,7 @@ class QoderTarget implements AgentTarget {
     const file = settingsPath(loc);
     return {
       installed: fs.existsSync(configDir(loc)),
-      alreadyConfigured: hasCodegraphServer(file),
+      alreadyConfigured: hasProjectmapServer(file),
       configPath: file,
     };
   }
@@ -57,15 +57,15 @@ class QoderTarget implements AgentTarget {
   install(loc: Location, _opts: InstallOptions): WriteResult {
     const notes = ['This sets up the Qoder CLI. In the Qoder IDE, add the server under Settings > MCP.'];
     if (loc === 'local') notes.push(`Qoder loads ${settingsPath('local')} only in a trusted folder.`);
-    return { files: [upsertCodegraphServer(settingsPath(loc), getStdioServerConfig())], notes };
+    return { files: [upsertProjectmapServer(settingsPath(loc), getStdioServerConfig())], notes };
   }
 
   uninstall(loc: Location): WriteResult {
-    return { files: [removeCodegraphServer(settingsPath(loc))] };
+    return { files: [removeProjectmapServer(settingsPath(loc))] };
   }
 
   printConfig(loc: Location): string {
-    const snippet = JSON.stringify({ mcpServers: { codegraph: getStdioServerConfig() } }, null, 2);
+    const snippet = JSON.stringify({ mcpServers: { projectmap: getStdioServerConfig() } }, null, 2);
     return `# Add to ${settingsPath(loc)}\n\n${snippet}\n`;
   }
 

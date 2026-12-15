@@ -19,7 +19,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { getParser, initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 
@@ -187,7 +187,7 @@ End Namespace
 
 describe('VB.NET references to keyword-prefixed names', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   const files: Record<string, string> = {
     'Holder.vb': HOLDER.replace('    Public Normal As Integer\n', `    Public Normal As Integer
     Public Sub NewItem()
@@ -214,7 +214,7 @@ End Class
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-vb-keyword-names-'));
     for (const [rel, content] of Object.entries(files)) fs.writeFileSync(path.join(root, rel), content);
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {

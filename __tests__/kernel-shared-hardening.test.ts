@@ -1,9 +1,9 @@
 /**
  * Three behaviours of the kernel's shared modules, pinned against the
- * TypeScript reference (CODEGRAPH_KERNEL=0) for every language at once:
+ * TypeScript reference (PROJECTMAP_KERNEL=0) for every language at once:
  *
  * 1. Doc comments are cleaned with JavaScript's whitespace
- *    (codegraph-kernel/src/docstring.rs, textutil.rs `is_js_space`): JS
+ *    (projectmap-kernel/src/docstring.rs, textutil.rs `is_js_space`): JS
  *    `trim()` and `\s` strip U+FEFF and keep U+0085, where Rust's strip
  *    U+0085 and keep U+FEFF. A doc comment that begins or ends with either
  *    differed in every kernel language before.
@@ -18,7 +18,7 @@
  *    the per-extraction arena budget (stack.rs) instead of asking for
  *    gigabytes, on the main thread and in a default-sized parse worker.
  *
- * Skips without a staged kernel; CODEGRAPH_KERNEL_EXPECT=1 makes that fail.
+ * Skips without a staged kernel; PROJECTMAP_KERNEL_EXPECT=1 makes that fail.
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
@@ -35,16 +35,16 @@ import type { ExtractionResult, Language } from '../src/types';
 const REPO = path.resolve(__dirname, '..');
 const KERNEL_PATH = path.join(
   REPO,
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 const DIST_KERNEL = path.join(REPO, 'dist', 'extraction', 'kernel');
 const distBuilt = fs.existsSync(path.join(DIST_KERNEL, 'index.js'));
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 /** Full objects, in emission order: order decides row ids downstream. */
@@ -57,13 +57,13 @@ function ordered(result: ExtractionResult): { nodes: string[]; edges: string[]; 
 }
 
 function bothArms(filePath: string, source: string, lang: Language): { kernel: ExtractionResult; reference: ExtractionResult } {
-  process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-  delete process.env.CODEGRAPH_KERNEL;
+  process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+  delete process.env.PROJECTMAP_KERNEL;
   const kernel = tryKernelExtract(filePath, source, lang);
   expect(kernel, `kernel extraction deferred or failed for ${filePath}`).not.toBeNull();
-  process.env.CODEGRAPH_KERNEL = '0';
+  process.env.PROJECTMAP_KERNEL = '0';
   const reference = extractFromSource(filePath, source, lang);
-  delete process.env.CODEGRAPH_KERNEL;
+  delete process.env.PROJECTMAP_KERNEL;
   expect(reference.errors, `${filePath}: the reference parses it`).toEqual([]);
   return { kernel: kernel!, reference };
 }
@@ -129,8 +129,8 @@ function docSource(header: string, decl: string, comments: string[]): string {
   return header + comments.map((c, i) => `${c}\n${decl.replace(/\b[fFC]\b/, (m) => m + i)}\n`).join('\n');
 }
 
-// CODEGRAPH_KERNEL=0 turns the kernel off: these assert what it does.
-describe.skipIf(!kernelBuilt || process.env.CODEGRAPH_KERNEL === '0')('kernel shared hardening', () => {
+// PROJECTMAP_KERNEL=0 turns the kernel off: these assert what it does.
+describe.skipIf(!kernelBuilt || process.env.PROJECTMAP_KERNEL === '0')('kernel shared hardening', () => {
   beforeAll(async () => {
     await initGrammars();
     await loadGrammarsForLanguages([...new Set([...DOC_LANGS.map(([l]) => l), 'lua', 'r', 'nix', 'python', 'go'] as Language[])]);
@@ -312,8 +312,8 @@ describe.skipIf(!kernelBuilt || process.env.CODEGRAPH_KERNEL === '0')('kernel sh
   // pinned here is that the routed file takes that path and lands.
   it('a deferred chain takes the reference path and is extracted there', () => {
     const [lang, file, source] = CHAINS[0]!;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     expect(tryKernelExtract(file, source, lang)).toBeNull();
     const routed = extractFromSource(file, source, lang);
     expect(routed.nodes.some((n) => n.kind === 'function' && n.name === 'g')).toBe(true);
@@ -322,7 +322,7 @@ describe.skipIf(!kernelBuilt || process.env.CODEGRAPH_KERNEL === '0')('kernel sh
   describe.skipIf(!distBuilt)('inside a default-sized (4 MiB) parse worker, through dist/', () => {
     let tmp: string;
     beforeEach(() => {
-      tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-arena-'));
+      tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-arena-'));
     });
     afterEach(() => {
       fs.rmSync(tmp, { recursive: true, force: true });

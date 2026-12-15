@@ -4,8 +4,8 @@
  * `git status --porcelain` prints paths from the repository root whatever
  * folder it runs in, and reports the whole repository. A project in `app/`
  * read `app/src/index.js` as its own `app/src/index.js`, found nothing at
- * `app/app/src/index.js`, and dropped it: `codegraph status` (and the MCP
- * freshness check) said the index was up to date while `codegraph sync`
+ * `app/app/src/index.js`, and dropped it: `projectmap status` (and the MCP
+ * freshness check) said the index was up to date while `projectmap sync`
  * re-indexed the very same files.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,7 @@ import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { getGitChangedFiles } from '../src/extraction';
 
 // A pass-through execFileSync, so a test can read the exact git commands run.
@@ -51,19 +51,19 @@ describe('a project in a folder below its repository root (#1636)', () => {
   let project: string;
   let git: (...args: string[]) => string;
   let write: (rel: string, body: string) => void;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   const changes = () => cg!.getChangedFiles();
 
   beforeEach(async () => {
     ({ repo, git, write } = makeRepo('cg-subdir-project-'));
     project = path.join(repo, 'app');
-    write('.gitignore', '.codegraph/\n');
+    write('.gitignore', '.projectmap/\n');
     write('outside.js', 'function outside() {}\n');
     write('app/src/index.js', 'function hello() {}\n');
     write('app/src/other.js', 'function other() {}\n');
     git('add', '-A');
     git('commit', '-qm', 'init');
-    cg = CodeGraph.initSync(project);
+    cg = ProjectMap.initSync(project);
     await cg.indexAll();
     expect(changes()).toEqual(CLEAN);
   });
@@ -104,7 +104,7 @@ describe('a project in a folder below its repository root (#1636)', () => {
     expect(git('status', '--porcelain')).toBe('');
     expect(changes().modified).toEqual(['src/index.js']);
     cg!.close();
-    cg = CodeGraph.openSync(project);
+    cg = ProjectMap.openSync(project);
     expect(changes().modified).toEqual(['src/index.js']);
     await cg.sync();
     expect(changes()).toEqual(CLEAN);
@@ -144,7 +144,7 @@ describe('a project in a folder its repository ignores (#1636)', () => {
     write('app/src/index.js', 'function hello() {}\n');
     git('add', '-A');
     git('commit', '-qm', 'init; app/ is ignored');
-    const cg = CodeGraph.initSync(project);
+    const cg = ProjectMap.initSync(project);
     try {
       await cg.indexAll();
       expect(cg.getChangedFiles()).toEqual(CLEAN);
@@ -163,14 +163,14 @@ describe('a project in a folder its repository ignores (#1636)', () => {
 describe('a project at its repository root', () => {
   it('runs exactly the git status it always ran', async () => {
     const { repo, git, write } = makeRepo('cg-root-project-');
-    write('.gitignore', '.codegraph/\n');
+    write('.gitignore', '.projectmap/\n');
     write('src/index.js', 'function hello() {}\n');
     git('add', '-A');
     git('commit', '-qm', 'init');
     const asked = () => vi.mocked(cp.execFileSync).mock.calls.map(([, args]) => (args as string[]).join(' '));
     // From the first open on, so an answer kept from the index run counts too.
     vi.mocked(cp.execFileSync).mockClear();
-    const cg = CodeGraph.initSync(repo);
+    const cg = ProjectMap.initSync(repo);
     try {
       await cg.indexAll();
       write('src/index.js', 'function hello() { return 1; }\n');

@@ -16,14 +16,14 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { countWalkedFolders, loadWorkspacePackages, workspaceFingerprint } from '../src/resolution/workspace-packages';
 
 // A copy of `fs` whose functions can be spied on (an ES module namespace can't be).
 vi.mock('fs', async (importOriginal) => ({ ...await importOriginal<typeof import('fs')>() }));
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -68,7 +68,7 @@ function project(extra: Record<string, string> = {}): Record<string, string> {
  * Index `files` in a new folder: a git repository with them committed unless
  * `git` is false. `before` runs first, on the written folder.
  */
-async function index(files: Record<string, string>, opts: { git?: boolean; before?: (root: string) => void } = {}): Promise<{ graph: CodeGraph; root: string }> {
+async function index(files: Record<string, string>, opts: { git?: boolean; before?: (root: string) => void } = {}): Promise<{ graph: ProjectMap; root: string }> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-ws-walk-'));
   roots.push(root);
   write(root, files);
@@ -78,7 +78,7 @@ async function index(files: Record<string, string>, opts: { git?: boolean; befor
     git(root, 'add', '-A');
     git(root, 'commit', '-q', '-m', 'initial');
   }
-  const graph = await CodeGraph.init(root, { index: true });
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   return { graph, root };
 }
@@ -87,7 +87,7 @@ async function index(files: Record<string, string>, opts: { git?: boolean; befor
  * Sync, and say whether the manifest walk ran: whether any folder was read
  * from inside it (named `collectPathDeps` before the walk had its own name).
  */
-async function syncWalked(graph: CodeGraph): Promise<boolean> {
+async function syncWalked(graph: ProjectMap): Promise<boolean> {
   const original = fs.readdirSync.bind(fs) as (...args: unknown[]) => unknown;
   let walked = false;
   const spy = vi.spyOn(fs, 'readdirSync').mockImplementation(((...args: unknown[]) => {
@@ -107,7 +107,7 @@ async function syncWalked(graph: CodeGraph): Promise<boolean> {
 }
 
 /** The files `file`'s import statements link it to. */
-function moduleImports(graph: CodeGraph, file: string): string[] {
+function moduleImports(graph: ProjectMap, file: string): string[] {
   const out = new Set<string>();
   for (const node of graph.getNodesInFile(file)) {
     for (const e of graph.getOutgoingEdges(node.id)) {
@@ -120,7 +120,7 @@ function moduleImports(graph: CodeGraph, file: string): string[] {
 }
 
 /** The workspace digest the synced index holds, and the one a fresh walk of the tree gives now. */
-function fingerprints(graph: CodeGraph, root: string): { synced: string | null; fresh: string } {
+function fingerprints(graph: ProjectMap, root: string): { synced: string | null; fresh: string } {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const synced = (graph as any).queries.getMetadata('js_workspace_fingerprint') as string | null;
   return { synced, fresh: workspaceFingerprint(loadWorkspacePackages(root)) };

@@ -18,7 +18,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const files: Record<string, string> = {
   'go.mod': 'module example.com/app\n\ngo 1.22\n',
@@ -369,7 +369,7 @@ func attachable(all []*volumePlugin) int {
 };
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-go-stdlib-locals-'));
@@ -377,7 +377,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 }, 60_000);
 
 afterAll(() => {
@@ -476,7 +476,7 @@ func handler(${param} *Context) {
 }
 `;
     write('gin/handler.go', handler('context'));
-    const synced = await CodeGraph.init(dir, { index: true });
+    const synced = await ProjectMap.init(dir, { index: true });
     try {
       const nexts = (): string[] => {
         const ids = synced.getNodesInFile('gin/handler.go').map((n) => n.id);

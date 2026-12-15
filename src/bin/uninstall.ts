@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * CodeGraph preuninstall cleanup script
+ * ProjectMap preuninstall cleanup script
  *
- * Runs automatically when `npm uninstall -g @colbymchenry/codegraph`
+ * Runs automatically when `npm uninstall -g @dwaipayan-g-6158/projectmap`
  * is called. Loops over every known agent target's `uninstall(loc)`
  * for the global location only — local-location entries live inside
  * project working trees and aren't ours to nuke at npm-uninstall

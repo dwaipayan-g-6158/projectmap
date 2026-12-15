@@ -22,7 +22,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { rewriteRctExternShims } from '../src/extraction/languages/objc-rn-extern';
@@ -310,10 +310,10 @@ describe('what the extractor reads from an extern shim', () => {
 
 describe('a Swift module behind an extern shim, indexed', () => {
   let dir: string;
-  let cg: CodeGraph | null = null;
+  let cg: ProjectMap | null = null;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-rn-extern-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-rn-extern-'));
   });
 
   afterEach(() => {
@@ -328,7 +328,7 @@ describe('a Swift module behind an extern shim, indexed', () => {
       fs.mkdirSync(path.dirname(full), { recursive: true });
       fs.writeFileSync(full, content);
     }
-    cg = await CodeGraph.init(dir);
+    cg = await ProjectMap.init(dir);
     const result = await cg.indexAll();
     expect(result.errors ?? []).toEqual([]);
   }

@@ -1,5 +1,5 @@
 /**
- * codegraph telemetry — rollups + raw-event retention purge.
+ * projectmap telemetry — rollups + raw-event retention purge.
  *
  * Public for the same reason the ingest path is: this is every read and every write
  * we make over the stored events, including the one that deletes them.
@@ -215,14 +215,14 @@ const DAILY_MACHINES = `INSERT INTO daily_machines (day, machines, prod_machines
 // ---------------------------------------------------------------------------
 // A machine id is a random UUID in the home directory, so a fresh container or
 // cloud sandbox is a new machine each time it is created, and most ids are seen on
-// one day only. A machine is a user once CodeGraph has been installed on it for an
+// one day only. A machine is a user once ProjectMap has been installed on it for an
 // AI agent: the installer ran on it (an `install` event), or an agent started the
 // engine on it, which cannot happen before it is set up for that agent. A machine
 // that only ever indexed is not one. `machine_first_seen.installed_day` is the
 // earliest day on record that either happened (migrations/0006).
 //
 // An upgrade is proof of an install too, and of an older one than the day it is
-// seen on: nobody upgrades what is not installed. A machine that runs `codegraph
+// seen on: nobody upgrades what is not installed. A machine that runs `projectmap
 // upgrade`, or whose installer found an earlier setup to refresh, has been a user
 // for as long as it has been on record, so its `installed_day` is its first day
 // and not the day of the upgrade. It is counted, and it is not a new user that day.
@@ -245,7 +245,7 @@ export function isAgentRun(kind: string, name: string): boolean {
 /** isAgentRun, over `usage_daily`. */
 const AGENT_RUN_SQL = `(kind = 'mcp_tool' OR name = 'serve' OR substr(name, 1, 11) = 'prompt-hook')`;
 
-/** Usage that shows CodeGraph was installed before that day: the upgrade command. */
+/** Usage that shows ProjectMap was installed before that day: the upgrade command. */
 export function isUpgradeRun(kind: string, name: string): boolean {
   return kind === 'cli_command' && name === 'upgrade';
 }
@@ -418,11 +418,11 @@ const DIM_STATEMENTS: readonly string[] = [
   // Envelope dimensions — every event type carries them.
   dimStatement('os', 'e.os'),
   dimStatement('arch', 'e.arch'),
-  dimStatement('codegraph_version', 'e.codegraph_version'),
+  dimStatement('projectmap_version', 'e.projectmap_version'),
   dimStatement('node_major', 'e.node_major'),
   usageDimStatement('os', 'os'),
   usageDimStatement('arch', 'arch'),
-  usageDimStatement('codegraph_version', 'codegraph_version'),
+  usageDimStatement('projectmap_version', 'projectmap_version'),
   usageDimStatement('node_major', 'node_major'),
 
   // Event-specific scalar props.
@@ -687,20 +687,20 @@ const LEGACY_MAX_CHUNKS = 200;
 
 const LEGACY_FOLD = `INSERT INTO usage_daily (
     day, machine_id, kind, name, client_name, client_version,
-    codegraph_version, os, arch, node_major, count, error_count)
+    projectmap_version, os, arch, node_major, count, error_count)
   SELECT day, machine_id,
          coalesce(json_extract(props, '$.kind'), ''),
          coalesce(json_extract(props, '$.name'), ''),
          coalesce(json_extract(props, '$.client_name'), ''),
          coalesce(json_extract(props, '$.client_version'), ''),
-         coalesce(codegraph_version, ''), coalesce(os, ''), coalesce(arch, ''),
+         coalesce(projectmap_version, ''), coalesce(os, ''), coalesce(arch, ''),
          coalesce(CAST(node_major AS TEXT), ''),
          sum(coalesce(json_extract(props, '$.count'), 0)),
          sum(coalesce(json_extract(props, '$.error_count'), 0))
     FROM events
    WHERE day = ?1 AND event = 'usage_rollup' AND id < ?2
    GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
-  ON CONFLICT (day, machine_id, kind, name, client_name, client_version, codegraph_version, os, arch, node_major)
+  ON CONFLICT (day, machine_id, kind, name, client_name, client_version, projectmap_version, os, arch, node_major)
   DO UPDATE SET count = usage_daily.count + excluded.count,
                 error_count = usage_daily.error_count + excluded.error_count`;
 

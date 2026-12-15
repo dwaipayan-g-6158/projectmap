@@ -5,7 +5,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import {
   STRUCTURE_HEADER,
   STRUCTURE_MAX_CHARS,
@@ -34,7 +34,7 @@ const LAYERED = {
   'src/main.ts': "import { routes } from './api/routes';\nimport { openStore } from './db/store';\nopenStore();\nroutes();\nroutes();\n",
 };
 
-function section(cg: CodeGraph): string | null {
+function section(cg: ProjectMap): string | null {
   const stats = cg.getStats();
   return buildStructureSection(cg, cg.getProjectRoot(), cg.getDocStore(), stats);
 }
@@ -60,11 +60,11 @@ describe('isStructureQuery', () => {
 
 describe('buildStructureSection', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     resetStructureCache();
     dir = project(LAYERED);
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
   });
   afterAll(() => {
     cg.close();
@@ -90,17 +90,17 @@ describe('buildStructureSection', () => {
 });
 
 describe('buildStructureSection edge cases', () => {
-  const made: Array<{ dir: string; cg: CodeGraph }> = [];
+  const made: Array<{ dir: string; cg: ProjectMap }> = [];
   afterAll(() => {
     for (const m of made) {
       m.cg.close();
       fs.rmSync(m.dir, { recursive: true, force: true });
     }
   });
-  async function open(files: Record<string, string>): Promise<CodeGraph> {
+  async function open(files: Record<string, string>): Promise<ProjectMap> {
     resetStructureCache();
     const dir = project(files);
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     made.push({ dir, cg });
     return cg;
   }

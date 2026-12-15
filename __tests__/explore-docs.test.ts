@@ -1,23 +1,23 @@
 /**
- * codegraph_explore shows the project's own documentation: sections that mention
+ * projectmap_explore shows the project's own documentation: sections that mention
  * the code a query names, or that match a plain-English question's words.
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 const BT = '`';
 
 async function exploreRaw(query: string, env: Record<string, string> = {}) {
   const saved: Record<string, string | undefined> = {};
   for (const [k, v] of Object.entries(env)) { saved[k] = process.env[k]; process.env[k] = v; }
   try {
-    return await new ToolHandler(cg).execute('codegraph_explore', { query });
+    return await new ToolHandler(cg).execute('projectmap_explore', { query });
   } finally {
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
@@ -25,7 +25,7 @@ async function exploreRaw(query: string, env: Record<string, string> = {}) {
 async function explore(query: string, env: Record<string, string> = {}): Promise<string> {
   return (await exploreRaw(query, env)).content?.[0]?.text ?? '';
 }
-const off = { CODEGRAPH_EXPLORE_DOCS: '0' };
+const off = { PROJECTMAP_EXPLORE_DOCS: '0' };
 
 /** The Docs block of an answer: from its header to the next bold header line or the end. */
 function docsBlock(out: string): string {
@@ -66,7 +66,7 @@ const README = [
 ].join('\n');
 
 beforeAll(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-explore-docs-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-explore-docs-'));
   fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'docs'), { recursive: true });
   const filler = (from: number) => Array.from({ length: 150 }, (_, i) =>
@@ -95,7 +95,7 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(dir, 'docs', 'nodes.md'), '# Node backend\n\n' + 'A node backend stores each node; every node backend has a node id and node kind. '.repeat(10) + '\n');
   fs.writeFileSync(path.join(dir, 'docs', 'daemon.md'), '# Why a daemon\n\nWe keep a long-lived daemon so queries stay warm across sessions.\n');
   fs.writeFileSync(path.join(dir, 'CHANGELOG.md'), Array.from({ length: 20 }, (_, i) => '## 1.' + i + '\n- Fixed ' + BT + 'chargeCustomer' + BT + ' again.\n').join('\n'));
-  cg = CodeGraph.initSync(dir);
+  cg = ProjectMap.initSync(dir);
   await cg.indexAll();
 }, 180_000);
 
@@ -161,7 +161,7 @@ describe('Docs block', () => {
 
   it('a capped answer stays under its hard ceiling', async () => {
     for (const q of ['chargeCustomer applyCharge refund', 'why is there a daemon']) {
-      const out = await explore(q, { CODEGRAPH_EXPLORE_MAX_CHARS: '6000' });
+      const out = await explore(q, { PROJECTMAP_EXPLORE_MAX_CHARS: '6000' });
       expect(out.length).toBeLessThanOrEqual(9000);
     }
   });

@@ -6,17 +6,17 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler, getExploreOutputBudget } from '../src/mcp/tools';
 import { resetStructureCache } from '../src/mcp/explore-structure';
 
-const OFF = { CODEGRAPH_EXPLORE_STRUCTURE: '0' };
+const OFF = { PROJECTMAP_EXPLORE_STRUCTURE: '0' };
 
-async function explore(cg: CodeGraph, query: string, env: Record<string, string> = {}): Promise<string> {
+async function explore(cg: ProjectMap, query: string, env: Record<string, string> = {}): Promise<string> {
   const saved: Record<string, string | undefined> = {};
   for (const [k, v] of Object.entries(env)) { saved[k] = process.env[k]; process.env[k] = v; }
   try {
-    const res = await new ToolHandler(cg).execute('codegraph_explore', { query });
+    const res = await new ToolHandler(cg).execute('projectmap_explore', { query });
     expect(res.isError).toBeFalsy();
     return res.content?.[0]?.text ?? '';
   } finally {
@@ -53,18 +53,18 @@ function layered(perDir: number): Record<string, string> {
   return files;
 }
 
-function ceilingFor(cg: CodeGraph): number {
+function ceilingFor(cg: ProjectMap): number {
   const budget = getExploreOutputBudget(cg.getStats().fileCount).maxOutputChars;
   return Math.min(Math.round(budget * 1.5), 25000);
 }
 
 describe('a structure query on a small project', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     resetStructureCache();
     dir = project(layered(7));
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
   });
   afterAll(() => {
     cg.close();
@@ -89,7 +89,7 @@ describe('a structure query on a small project', () => {
     expect(await explore(cg, 'Where do I start')).toContain('**Project structure**');
   });
 
-  it('is off with CODEGRAPH_EXPLORE_STRUCTURE=0', async () => {
+  it('is off with PROJECTMAP_EXPLORE_STRUCTURE=0', async () => {
     expect(await explore(cg, 'architecture overview', OFF)).not.toContain('**Project structure**');
   });
 
@@ -124,11 +124,11 @@ describe('a structure query on a small project', () => {
 
 describe('a structure query on a project past the first tier', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     resetStructureCache();
     dir = project(layered(150));
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
   }, 240_000);
   afterAll(() => {
     cg.close();
@@ -145,7 +145,7 @@ describe('a structure query on a project past the first tier', () => {
 
 describe('a structure query whose words match no code', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     resetStructureCache();
     dir = project({
@@ -153,7 +153,7 @@ describe('a structure query whose words match no code', () => {
       'src/db/store.ts': 'export function readRow() { return 1; }\n',
       'README.md': '# Shop\n\n## Where to start\nStart with the handler, then the store.\n',
     });
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
   });
   afterAll(() => {
     cg.close();

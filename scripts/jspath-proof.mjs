@@ -1,4 +1,4 @@
-// Node's `path` in the native kernel (codegraph-kernel/src/jspath.rs) against
+// Node's `path` in the native kernel (projectmap-kernel/src/jspath.rs) against
 // Node's own, function by function, both flavours (`path.posix` and
 // `path.win32` exist on every platform):
 //

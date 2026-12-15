@@ -14,7 +14,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 function writeProject(prefix: string, files: Record<string, string>): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -29,7 +29,7 @@ function writeProject(prefix: string, files: Record<string, string>): string {
  * `name -> target qualified name` for every reference the named function or
  * method in `file` resolves — a call to a struct is an `instantiates` edge.
  */
-function callsFrom(cg: CodeGraph, file: string, name: string): string[] {
+function callsFrom(cg: ProjectMap, file: string, name: string): string[] {
   const from = cg.getNodesInFile(file).filter((n) => n.name === name && (n.kind === 'function' || n.kind === 'method'));
   expect(from.length).toBeGreaterThan(0);
   return cg
@@ -53,7 +53,7 @@ namespace _pbi = ::pb::internal;
 
 describe('C++ names written from the global scope', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = writeProject('cg-cpp-global-', {
@@ -122,7 +122,7 @@ int RunAll(int argc, char** argv) {
 }
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {
@@ -157,7 +157,7 @@ int RunAll(int argc, char** argv) {
 
 describe('C++ global names beside Swift and Objective-C (protobuf)', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = writeProject('cg-cpp-global-objc-', {
@@ -183,7 +183,7 @@ final class Bridge: NSObject {
 int Parse(const void* data) { return ::_pbi::Prefetch(data); }
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {

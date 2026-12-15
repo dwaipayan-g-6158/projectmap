@@ -1,6 +1,6 @@
 /**
  * dart-local-scope.ts (src/resolution/) in the native kernel
- * (codegraph-kernel/src/resolve/dart_local_scope.rs), function for function, through
+ * (projectmap-kernel/src/resolve/dart_local_scope.rs), function for function, through
  * `debugResolveLookup('dart…', …)` (docs/design/kernel-resolution.md, "Dart's local scopes").
  *
  * - The written cases: every text, gate question and isDartLocallyBound question the reference's
@@ -13,7 +13,7 @@
  *
  * The reference is the module's TypeScript transpiled as the build compiles it, evaluated with
  * its inner functions handed out (scripts/resolve-dart-scopes-lib.mjs). Skipped when no kernel is
- * built (CODEGRAPH_KERNEL_EXPECT=1 makes that a failure elsewhere).
+ * built (PROJECTMAP_KERNEL_EXPECT=1 makes that a failure elsewhere).
  */
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
@@ -29,14 +29,14 @@ import {
 } from '../scripts/resolve-dart-scopes-lib.mjs';
 
 const REPO = path.resolve(__dirname, '..');
-const KERNEL_PATH = path.join(REPO, 'codegraph-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'codegraph-kernel.node');
-const kernelBuilt = fs.existsSync(KERNEL_PATH) || !!process.env.CODEGRAPH_KERNEL_PATH;
+const KERNEL_PATH = path.join(REPO, 'projectmap-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'projectmap-kernel.node');
+const kernelBuilt = fs.existsSync(KERNEL_PATH) || !!process.env.PROJECTMAP_KERNEL_PATH;
 
 interface Gate { language: string; kind: string; name: string; line: number; column: number }
 
-// CODEGRAPH_DART_SCOPE_REFERENCE names another copy of the module to hold the port to: a copy with
+// PROJECTMAP_DART_SCOPE_REFERENCE names another copy of the module to hold the port to: a copy with
 // one piece of the reference broken on purpose, to show that this file notices it.
-const REFERENCE_SOURCE = process.env.CODEGRAPH_DART_SCOPE_REFERENCE ?? path.join(REPO, 'src', 'resolution', 'dart-local-scope.ts');
+const REFERENCE_SOURCE = process.env.PROJECTMAP_DART_SCOPE_REFERENCE ?? path.join(REPO, 'src', 'resolution', 'dart-local-scope.ts');
 const R = referenceFromSource(fs.readFileSync(REFERENCE_SOURCE, 'utf8'), ts, createRequire(__filename));
 
 /** Odd numbers a caller may hand in for a line, a column or an offset. */

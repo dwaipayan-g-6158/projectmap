@@ -15,7 +15,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const roots: string[] = [];
 afterAll(() => {
@@ -101,7 +101,7 @@ describe('Swift: a local initialized through try, await or a generic constructor
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       // The methods each function calls (constructions aside).
       const methods = (caller: string): string[] => {

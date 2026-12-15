@@ -199,7 +199,7 @@ function revive(v) {
 
 /**
  * The context the TypeScript reference reads: the same model as the
- * kernel's `DataContext` (codegraph-kernel/src/resolve/data_context.rs), member
+ * kernel's `DataContext` (projectmap-kernel/src/resolve/data_context.rs), member
  * for member, with each alias map a distinct object per index.
  */
 export function referenceContext(d, { trace: tracing = true } = {}) {

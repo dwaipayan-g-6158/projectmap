@@ -17,14 +17,14 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawn, spawnSync } from 'node:child_process';
-import CodeGraph from '../src/index';
-import { ToolHandler, __setLoadCodeGraphForTests, type ToolResult } from '../src/mcp/tools';
+import ProjectMap from '../src/index';
+import { ToolHandler, __setLoadProjectMapForTests, type ToolResult } from '../src/mcp/tools';
 import { EXTRACTION_VERSION } from '../src/extraction/extraction-version';
 import { MCPSession, PROMPT_EXPLORE_METHOD } from '../src/mcp/session';
 import type { MCPEngine } from '../src/mcp/engine';
 import type { JsonRpcNotification, JsonRpcRequest, JsonRpcTransport } from '../src/mcp/transport';
 import { getDaemonSocketCandidates } from '../src/mcp/daemon-paths';
-import { CodeGraphPackageVersion } from '../src/mcp/version';
+import { ProjectMapPackageVersion } from '../src/mcp/version';
 import { getTelemetry } from '../src/telemetry';
 import { exploreViaDaemon } from '../src/mcp/hook-client';
 import { daemonBindPath, startFakeDaemon, type FakeRequest } from './fake-daemon';
@@ -32,7 +32,7 @@ import { daemonBindPath, startFakeDaemon, type FakeRequest } from './fake-daemon
 const cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
   vi.restoreAllMocks();
-  __setLoadCodeGraphForTests(null);
+  __setLoadProjectMapForTests(null);
   while (cleanups.length) {
     try { await cleanups.pop()!(); } catch { /* best-effort */ }
   }
@@ -46,7 +46,7 @@ async function indexedProject(): Promise<string> {
     path.join(root, 'orders.ts'),
     'export function placeOrder() { return chargeCard(); }\nexport function chargeCard() { return 1; }\n',
   );
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   cg.close();
   return root;
 }
@@ -110,17 +110,17 @@ const answer = (text: string): Reply => () => ({ result: { content: [{ type: 'te
 describe('the daemon answers a prompt hook explore (#3284)', () => {
   it('answers like explore, without the once-per-client stale-index warning or a tool-usage count', async () => {
     const root = await indexedProject();
-    const cg = await CodeGraph.open(root);
+    const cg = await ProjectMap.open(root);
     cleanups.push(() => cg.close());
     const writer = cg as unknown as { queries: { setMetadata(key: string, value: string): void } };
     writer.queries.setMetadata('indexed_with_version', '0.1.0');
     writer.queries.setMetadata('indexed_with_extraction_version', String(EXTRACTION_VERSION - 1));
     const handler = new ToolHandler(cg);
     cleanups.push(() => { handler.closeAll(); });
-    __setLoadCodeGraphForTests(CodeGraph);
+    __setLoadProjectMapForTests(ProjectMap);
     const engine = {
       ensureInitialized: async () => { /* already initialized */ },
-      hasDefaultCodeGraph: () => true,
+      hasDefaultProjectMap: () => true,
       getProjectPath: () => root,
       retryInitializeSync: () => { /* already initialized */ },
       getToolHandler: () => handler,
@@ -134,7 +134,7 @@ describe('the daemon answers a prompt hook explore (#3284)', () => {
       jsonrpc: '2.0',
       id: 2,
       method: 'tools/call',
-      params: { name: 'codegraph_explore', arguments: { query: 'placeOrder chargeCard' } },
+      params: { name: 'projectmap_explore', arguments: { query: 'placeOrder chargeCard' } },
     });
 
     expect(transport.errors).toEqual([]);
@@ -153,7 +153,7 @@ describe('the daemon answers a prompt hook explore (#3284)', () => {
 describe('exploreViaDaemon — the hook asking a running daemon (#3284)', () => {
   it('returns what the daemon answered, having asked with the prompt as the query', async () => {
     const root = await indexedProject();
-    const seen = await fakeDaemon(root, CodeGraphPackageVersion, answer('FROM THE DAEMON'));
+    const seen = await fakeDaemon(root, ProjectMapPackageVersion, answer('FROM THE DAEMON'));
 
     await expect(exploreViaDaemon(root, 'how does placeOrder work', 5_000)).resolves.toEqual({
       status: 'answered',
@@ -181,16 +181,16 @@ describe('exploreViaDaemon — the hook asking a running daemon (#3284)', () => 
   // build from main before it landed, answers "method not found".
   it('is unavailable when the daemon does not know the request', async () => {
     const root = await indexedProject();
-    await fakeDaemon(root, CodeGraphPackageVersion, () => ({ error: { code: -32601, message: 'Method not found' } }));
+    await fakeDaemon(root, ProjectMapPackageVersion, () => ({ error: { code: -32601, message: 'Method not found' } }));
 
     await expect(exploreViaDaemon(root, 'how does placeOrder work', 5_000)).resolves.toEqual({ status: 'unavailable' });
   });
 
   it('is unavailable when the daemon answers with an error result or with nothing to inject', async () => {
     const failing = await indexedProject();
-    await fakeDaemon(failing, CodeGraphPackageVersion, () => ({ result: { isError: true, content: [{ type: 'text', text: 'boom' }] } }));
+    await fakeDaemon(failing, ProjectMapPackageVersion, () => ({ result: { isError: true, content: [{ type: 'text', text: 'boom' }] } }));
     const empty = await indexedProject();
-    await fakeDaemon(empty, CodeGraphPackageVersion, answer('  \n'));
+    await fakeDaemon(empty, ProjectMapPackageVersion, answer('  \n'));
 
     await expect(exploreViaDaemon(failing, 'how does placeOrder work', 5_000)).resolves.toEqual({ status: 'unavailable' });
     await expect(exploreViaDaemon(empty, 'how does placeOrder work', 5_000)).resolves.toEqual({ status: 'unavailable' });
@@ -198,7 +198,7 @@ describe('exploreViaDaemon — the hook asking a running daemon (#3284)', () => 
 
   it('times out at the deadline when the daemon never answers', async () => {
     const root = await indexedProject();
-    await fakeDaemon(root, CodeGraphPackageVersion, () => undefined);
+    await fakeDaemon(root, ProjectMapPackageVersion, () => undefined);
 
     const started = Date.now();
     await expect(exploreViaDaemon(root, 'how does placeOrder work', 300)).resolves.toEqual({ status: 'timed-out' });
@@ -214,7 +214,7 @@ describe.runIf(process.platform !== 'win32')('exploreViaDaemon — the sockets t
   // would read every prompt and write into the agent's context.
   it('never sends the prompt to a socket another user created', async () => {
     const root = await indexedProject();
-    const seen = await fakeDaemon(root, CodeGraphPackageVersion, answer('FROM SOMEONE ELSE'));
+    const seen = await fakeDaemon(root, ProjectMapPackageVersion, answer('FROM SOMEONE ELSE'));
     const mine = process.getuid!();
     vi.spyOn(process, 'getuid').mockReturnValue(mine + 1);
 
@@ -226,7 +226,7 @@ describe.runIf(process.platform !== 'win32')('exploreViaDaemon — the sockets t
     const root = await indexedProject();
     const elsewhere = await indexedProject();
     const target = inProjectSocket(elsewhere, 0o755);
-    const seen = await fakeDaemon(elsewhere, CodeGraphPackageVersion, answer('FROM SOMEWHERE ELSE'), target);
+    const seen = await fakeDaemon(elsewhere, ProjectMapPackageVersion, answer('FROM SOMEWHERE ELSE'), target);
     const expected = inProjectSocket(root, 0o755);
     fs.symlinkSync(target, expected);
     cleanups.push(() => fs.rmSync(expected, { force: true }));
@@ -244,7 +244,7 @@ describe.runIf(process.platform !== 'win32')('exploreViaDaemon — the sockets t
     ['757', 0o757],
   ])('never trusts a socket in a folder where others can replace it (mode %s)', async (_mode, mode) => {
     const root = await indexedProject();
-    const seen = await fakeDaemon(root, CodeGraphPackageVersion, answer('FROM THE DAEMON'), inProjectSocket(root, mode));
+    const seen = await fakeDaemon(root, ProjectMapPackageVersion, answer('FROM THE DAEMON'), inProjectSocket(root, mode));
 
     await expect(exploreViaDaemon(root, 'how does placeOrder work', 5_000)).resolves.toEqual({ status: 'unavailable' });
     expect(seen).toEqual([]);
@@ -252,7 +252,7 @@ describe.runIf(process.platform !== 'win32')('exploreViaDaemon — the sockets t
 
   it('trusts its own socket in a shared folder that has the sticky bit, like /tmp', async () => {
     const root = await indexedProject();
-    await fakeDaemon(root, CodeGraphPackageVersion, answer('FROM THE DAEMON'), inProjectSocket(root, 0o1777));
+    await fakeDaemon(root, ProjectMapPackageVersion, answer('FROM THE DAEMON'), inProjectSocket(root, 0o1777));
 
     await expect(exploreViaDaemon(root, 'how does placeOrder work', 5_000)).resolves.toEqual({
       status: 'answered',
@@ -264,17 +264,17 @@ describe.runIf(process.platform !== 'win32')('exploreViaDaemon — the sockets t
 /** Run the built CLI's `prompt-hook` in `dir`, as Claude Code does, and return what it injects. */
 function runPromptHook(dir: string, prompt: string, env: NodeJS.ProcessEnv = {}): { stdout: string; ms: number } {
   const started = Date.now();
-  const result = spawnSync(process.execPath, [path.resolve(__dirname, '../dist/bin/codegraph.js'), 'prompt-hook'], {
+  const result = spawnSync(process.execPath, [path.resolve(__dirname, '../dist/bin/projectmap.js'), 'prompt-hook'], {
     cwd: dir,
     input: JSON.stringify({ cwd: dir, hook_event_name: 'UserPromptSubmit', prompt }),
     encoding: 'utf8',
     timeout: 30_000,
     env: {
       ...process.env,
-      CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1',
-      CODEGRAPH_NO_RELAUNCH: '1', CODEGRAPH_WASM_RELAUNCHED: '1',
-      CODEGRAPH_NO_PROMPT_HOOK: '0', CODEGRAPH_PROMPT_HOOK: '1',
-      CODEGRAPH_NO_DAEMON: '',
+      PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1',
+      PROJECTMAP_NO_RELAUNCH: '1', PROJECTMAP_WASM_RELAUNCHED: '1',
+      PROJECTMAP_NO_PROMPT_HOOK: '0', PROJECTMAP_PROMPT_HOOK: '1',
+      PROJECTMAP_NO_DAEMON: '',
       ...env,
     },
   });
@@ -304,7 +304,7 @@ function spawnFakeDaemon(root: string, mode: 'answer' | 'silent' | 'busy', proof
     const { daemonKey, daemonProof } = require(proofModule);
     net.createServer((socket) => {
       socket.on('error', () => {});
-      socket.write(JSON.stringify({ codegraph: version, pid: process.pid, socketPath: sockPath, protocol: 1 }) + '\\n');
+      socket.write(JSON.stringify({ projectmap: version, pid: process.pid, socketPath: sockPath, protocol: 1 }) + '\\n');
       let buffer = '';
       socket.on('data', (chunk) => {
         buffer += chunk.toString('utf8');
@@ -312,9 +312,9 @@ function spawnFakeDaemon(root: string, mode: 'answer' | 'silent' | 'busy', proof
         while ((newline = buffer.indexOf('\\n')) !== -1) {
           const message = JSON.parse(buffer.slice(0, newline));
           buffer = buffer.slice(newline + 1);
-          if (message.codegraph_client) {
+          if (message.projectmap_client) {
             if (typeof message.challenge === 'string' && proof === 'valid') {
-              socket.write(JSON.stringify({ codegraph_proof: daemonProof(daemonKey(), message.challenge, sockPath) }) + '\\n');
+              socket.write(JSON.stringify({ projectmap_proof: daemonProof(daemonKey(), message.challenge, sockPath) }) + '\\n');
             }
             continue;
           }
@@ -325,7 +325,7 @@ function spawnFakeDaemon(root: string, mode: 'answer' | 'silent' | 'busy', proof
       });
     }).listen(sockPath, () => fs.writeFileSync(ready, 'listening'));
   `;
-  const child = spawn(process.execPath, ['-e', script, sockPath, CodeGraphPackageVersion, mode, proof, ready, proofModule], { stdio: ['ignore', 'ignore', 'inherit'] });
+  const child = spawn(process.execPath, ['-e', script, sockPath, ProjectMapPackageVersion, mode, proof, ready, proofModule], { stdio: ['ignore', 'ignore', 'inherit'] });
   cleanups.push(() => new Promise<void>((resolve) => {
     child.once('exit', () => resolve());
     child.kill('SIGKILL');
@@ -347,7 +347,7 @@ describe('prompt-hook front-loads from a running daemon (#3284)', () => {
 
     const { stdout } = runPromptHook(root, PROMPT);
 
-    expect(stdout).toMatch(/^<codegraph_context /);
+    expect(stdout).toMatch(/^<projectmap_context /);
     expect(stdout).toContain('FROM THE DAEMON');
     expect(stdout).not.toContain('chargeCard');
   });
@@ -357,15 +357,15 @@ describe('prompt-hook front-loads from a running daemon (#3284)', () => {
 
     const { stdout } = runPromptHook(root, PROMPT);
 
-    expect(stdout).toMatch(/^<codegraph_context /);
+    expect(stdout).toMatch(/^<projectmap_context /);
     expect(stdout).toContain('chargeCard');
   });
 
-  it('runs its own explore under CODEGRAPH_NO_DAEMON=1, daemon or not', async () => {
+  it('runs its own explore under PROJECTMAP_NO_DAEMON=1, daemon or not', async () => {
     const root = await indexedProject();
     spawnFakeDaemon(root, 'answer');
 
-    const { stdout } = runPromptHook(root, PROMPT, { CODEGRAPH_NO_DAEMON: '1' });
+    const { stdout } = runPromptHook(root, PROMPT, { PROJECTMAP_NO_DAEMON: '1' });
 
     expect(stdout).toContain('chargeCard');
     expect(stdout).not.toContain('FROM THE DAEMON');
@@ -377,7 +377,7 @@ describe('prompt-hook front-loads from a running daemon (#3284)', () => {
     const root = await indexedProject();
     spawnFakeDaemon(root, 'silent');
 
-    const { stdout, ms } = runPromptHook(root, PROMPT, { CODEGRAPH_PROMPT_HOOK_DAEMON_TIMEOUT_MS: '400' });
+    const { stdout, ms } = runPromptHook(root, PROMPT, { PROJECTMAP_PROMPT_HOOK_DAEMON_TIMEOUT_MS: '400' });
 
     expect(stdout).toBe('');
     expect(ms).toBeLessThan(10_000);
@@ -391,7 +391,7 @@ describe('prompt-hook front-loads from a running daemon (#3284)', () => {
 
     const { stdout } = runPromptHook(root, PROMPT);
 
-    expect(stdout).toMatch(/^<codegraph_context /);
+    expect(stdout).toMatch(/^<projectmap_context /);
     expect(stdout).toContain('chargeCard');
   });
 

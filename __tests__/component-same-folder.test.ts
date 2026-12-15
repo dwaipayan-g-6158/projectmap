@@ -16,11 +16,11 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { inReferencingFolder } from '../src/resolution/frameworks/component-folder';
 
 let dirs: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 afterEach(() => {
   for (const graph of graphs) graph.close();
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
@@ -28,20 +28,20 @@ afterEach(() => {
   dirs = [];
 });
 
-async function index(files: Record<string, string>): Promise<CodeGraph> {
+async function index(files: Record<string, string>): Promise<ProjectMap> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-component-folder-'));
   dirs.push(dir);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), content);
   }
-  const cg = await CodeGraph.init(dir, { index: true });
+  const cg = await ProjectMap.init(dir, { index: true });
   graphs.push(cg);
   return cg;
 }
 
 /** Every edge the framework resolvers made into a node named `name`, as `file` of the target. */
-function frameworkPicks(cg: CodeGraph, name: string): string[] {
+function frameworkPicks(cg: ProjectMap, name: string): string[] {
   return cg
     .getNodesByName(name)
     .flatMap((target) =>

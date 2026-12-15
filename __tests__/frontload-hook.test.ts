@@ -1,7 +1,7 @@
 /**
  * Front-load hook project resolution (#964).
  *
- * The Claude `UserPromptSubmit` front-load hook must inject CodeGraph context
+ * The Claude `UserPromptSubmit` front-load hook must inject ProjectMap context
  * for the RIGHT project — including the monorepo case where the agent's cwd is
  * an un-indexed workspace root and the index lives in a sub-project. These test
  * `planFrontload` / `findIndexedSubprojectRoots` directly (the hook's decision
@@ -12,7 +12,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'node:child_process';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { planFrontload, isTaskNotification, isAgentMessage, isCrossSessionMessage, stripSystemReminders, findIndexedSubprojectRoots, unsafeIndexRootReason, isStructuralPrompt, hasStructuralKeyword, extractCodeTokens, PROMPT_HOOK_INJECTION_MAX, CLAUDE_CODE_INLINE_HOOK_OUTPUT_LIMIT, capPromptHookInjection } from '../src/directory';
 
 // Make the built-in exports configurable so HOME can point at a real temp
@@ -20,12 +20,12 @@ import { planFrontload, isTaskNotification, isAgentMessage, isCrossSessionMessag
 vi.mock('os', async (importOriginal) => ({ ...await importOriginal<typeof import('os')>() }));
 
 /**
- * Make `dir` indexed. isInitialized needs `.codegraph/codegraph.db` WITH the
- * codegraph schema — an empty file no longer counts (#1895).
+ * Make `dir` indexed. isInitialized needs `.projectmap/projectmap.db` WITH the
+ * projectmap schema — an empty file no longer counts (#1895).
  */
 function mkIndexed(dir: string): string {
   fs.mkdirSync(dir, { recursive: true });
-  CodeGraph.initSync(dir).close();
+  ProjectMap.initSync(dir).close();
   return dir;
 }
 /** A workspace-root manifest so the down-scan gate (looksLikeProjectRoot) passes. */
@@ -48,17 +48,17 @@ function runPromptHook(dir: string, prompt: string, payloadOverride?: Record<str
     hook_event_name: 'UserPromptSubmit',
     prompt,
   };
-  const result = spawnSync(process.execPath, [path.resolve(__dirname, '../dist/bin/codegraph.js'), 'prompt-hook'], {
+  const result = spawnSync(process.execPath, [path.resolve(__dirname, '../dist/bin/projectmap.js'), 'prompt-hook'], {
     cwd: dir,
     input: JSON.stringify(payload),
     encoding: 'utf8',
     timeout: 15_000,
     env: {
       ...process.env,
-      CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_DAEMON: '1',
-      CODEGRAPH_NO_RELAUNCH: '1', CODEGRAPH_WASM_RELAUNCHED: '1',
+      PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_DAEMON: '1',
+      PROJECTMAP_NO_RELAUNCH: '1', PROJECTMAP_WASM_RELAUNCHED: '1',
       // Enable only the hook subprocess under test.
-      CODEGRAPH_NO_PROMPT_HOOK: '0', CODEGRAPH_PROMPT_HOOK: '1',
+      PROJECTMAP_NO_PROMPT_HOOK: '0', PROJECTMAP_PROMPT_HOOK: '1',
     },
   });
   expect(result.error).toBeUndefined();
@@ -347,7 +347,7 @@ export class OrderStateMachine {
   submitOrder() { return true; }
 }
 `);
-    const cg = await CodeGraph.init(tmp, { silent: true });
+    const cg = await ProjectMap.init(tmp, { silent: true });
     try { await cg.indexAll(); } finally { cg.destroy(); }
   });
   afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -384,22 +384,22 @@ export class OrderStateMachine {
       '¿cómo se procesan los pedidos?',
       'how does OrderStateMachine work?',
     ]) {
-      expect.soft(hook(prompt), prompt).toContain('Structural context from CodeGraph');
+      expect.soft(hook(prompt), prompt).toContain('Structural context from ProjectMap');
     }
   });
 
   it('stays silent on a subagent hand-back envelope, even one that names indexed symbols (#2184)', () => {
     const report = 'how does OrderStateMachine work? submitOrder() calls into the state machine.';
-    expect(hook(report)).toContain('Structural context from CodeGraph');
+    expect(hook(report)).toContain('Structural context from ProjectMap');
     expect(hook(`<agent-message from="agent-7f3e">\n[Subagent hand-back] ${report}\n</agent-message>`)).toBe('');
   });
 
   it('uses MEDIUM for indexed prose segments without a strong keyword or verified token', () => {
     for (const prompt of ['como state machine?', 'wie state machine?']) {
       const output = hook(prompt);
-      expect(output, prompt).toContain('CodeGraph found indexed symbols matching this prompt');
+      expect(output, prompt).toContain('ProjectMap found indexed symbols matching this prompt');
       expect(output).toContain('OrderStateMachine');
-      expect(output).not.toContain('Structural context from CodeGraph');
+      expect(output).not.toContain('Structural context from ProjectMap');
     }
   });
 });
@@ -422,7 +422,7 @@ export class OrderStateMachine {
   transition(state: string) { return state.length > 0; }
 }
 `);
-    const cg = await CodeGraph.init(tmp, { silent: true });
+    const cg = await ProjectMap.init(tmp, { silent: true });
     try { await cg.indexAll(); } finally { cg.destroy(); }
   });
   afterAll(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -441,7 +441,7 @@ export class OrderStateMachine {
 
   it('explores what the user typed, not the reminders', () => {
     const output = hook(`${reminders}how does submitOrder reach transition?`);
-    expect(output).toContain('Structural context from CodeGraph');
+    expect(output).toContain('Structural context from ProjectMap');
     expect(output).toContain('**Exploration: how does submitOrder reach transition?**');
     expect(output).not.toContain('Linked sessions');
     expect(output).not.toContain('trace-order-flow');
@@ -449,9 +449,9 @@ export class OrderStateMachine {
 
   it('gates on what the user typed: prose that names indexed symbols gets the MEDIUM tier', () => {
     const output = hook(`${linked}\n\nstate machine`);
-    expect(output).toContain('CodeGraph found indexed symbols matching this prompt');
+    expect(output).toContain('ProjectMap found indexed symbols matching this prompt');
     expect(output).toContain('OrderStateMachine');
-    expect(output).not.toContain('Structural context from CodeGraph');
+    expect(output).not.toContain('Structural context from ProjectMap');
   });
 
   it.each([
@@ -529,7 +529,7 @@ export class OrderStateMachine {
   transition(state: string) { return state.length > 0; }
 }
 `);
-    const cg = await CodeGraph.init(tmp, { silent: true });
+    const cg = await ProjectMap.init(tmp, { silent: true });
     try { await cg.indexAll(); } finally { cg.destroy(); }
   });
   afterAll(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -551,13 +551,13 @@ export class OrderStateMachine {
   it('prints the same plain-text context for the same prompt', () => {
     const prompt = 'how does submitOrder reach transition?';
     const forCodex = runPromptHook(tmp, prompt, codexPayload(prompt));
-    expect(forCodex).toContain('Structural context from CodeGraph');
+    expect(forCodex).toContain('Structural context from ProjectMap');
     expect(forCodex).toContain('**Exploration: how does submitOrder reach transition?**');
     expect(forCodex).toBe(runPromptHook(tmp, prompt));
     // Plain text, which Codex adds to the model's context as it is. Output
     // that looks like JSON is read as a hook's JSON reply, and refused when
     // it is not one.
-    expect(forCodex.trimStart().startsWith('<codegraph_context')).toBe(true);
+    expect(forCodex.trimStart().startsWith('<projectmap_context')).toBe(true);
   });
 
   it('prints nothing for a prompt that is not about structure', () => {
@@ -570,7 +570,7 @@ describe('prompt-hook injection cap (#1694)', () => {
     expect(PROMPT_HOOK_INJECTION_MAX).toBe(9000);
     expect(CLAUDE_CODE_INLINE_HOOK_OUTPUT_LIMIT).toBe(10_000);
     expect(PROMPT_HOOK_INJECTION_MAX).toBeLessThan(CLAUDE_CODE_INLINE_HOOK_OUTPUT_LIMIT);
-    // Leave headroom for the <codegraph_context> wrapper + projectPath nudge lines.
+    // Leave headroom for the <projectmap_context> wrapper + projectPath nudge lines.
     expect(CLAUDE_CODE_INLINE_HOOK_OUTPUT_LIMIT - PROMPT_HOOK_INJECTION_MAX).toBeGreaterThanOrEqual(500);
   });
 
@@ -584,7 +584,7 @@ describe('prompt-hook injection cap (#1694)', () => {
     const out = capPromptHookInjection(over);
     expect(out.length).toBeLessThan(over.length);
     expect(out.startsWith('a'.repeat(PROMPT_HOOK_INJECTION_MAX))).toBe(true);
-    expect(out).toContain('…(truncated; call codegraph_explore for the rest)');
+    expect(out).toContain('…(truncated; call projectmap_explore for the rest)');
     // Capped body alone must still fit under the host inline limit.
     expect(out.length).toBeLessThan(CLAUDE_CODE_INLINE_HOOK_OUTPUT_LIMIT);
   });

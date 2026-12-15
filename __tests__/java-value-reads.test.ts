@@ -9,7 +9,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import type { Node } from '../src/types';
 
 const FILES: Record<string, string> = {
@@ -57,7 +57,7 @@ public class Req {
 
 describe('a Java read through a qualifier', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   const reads = (name: string): string[] => {
     const from = cg.getNodesByKind('method').find((m: Node) => m.name === name);
@@ -72,7 +72,7 @@ describe('a Java read through a qualifier', () => {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), text);
     }
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
   }, 60_000);
 
   afterAll(() => {

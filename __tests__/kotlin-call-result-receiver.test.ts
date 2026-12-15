@@ -13,7 +13,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const FILES: Record<string, string> = {
   // The issue's four files, verbatim.
@@ -237,7 +237,7 @@ class Decoy {
 };
 
 let root = '';
-let graph: CodeGraph;
+let graph: ProjectMap;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-kotlin-call-result-'));
@@ -245,7 +245,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  graph = await CodeGraph.init(root, { index: true });
+  graph = await ProjectMap.init(root, { index: true });
 }, 120_000);
 
 afterAll(() => {

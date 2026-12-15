@@ -11,7 +11,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const FILES: Record<string, string> = {
   'pubspec.yaml': 'name: app\n',
@@ -125,7 +125,7 @@ Future<String> viaParameter(Http http) => http.get(Uri());
 };
 
 /** `<kind> <line> <ref name> -> <target file>:<target qualified name>` for every call out of `file`. */
-function callsFrom(cg: CodeGraph, file: string): string[] {
+function callsFrom(cg: ProjectMap, file: string): string[] {
   const ids = cg.getNodesInFile(file).map((n) => n.id);
   return cg.getOutgoingEdgesFrom(ids)
     .filter((e) => e.kind === 'calls' || e.kind === 'instantiates')
@@ -137,27 +137,27 @@ function callsFrom(cg: CodeGraph, file: string): string[] {
 
 describe.each(['default', 'wasm'])('Dart calls through an import prefix (%s)', (backend) => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   let kernel: string | undefined;
   const calls = (file: string): string[] => callsFrom(cg!, file);
 
   beforeAll(async () => {
-    kernel = process.env.CODEGRAPH_KERNEL;
-    if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-    else delete process.env.CODEGRAPH_KERNEL;
+    kernel = process.env.PROJECTMAP_KERNEL;
+    if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+    else delete process.env.PROJECTMAP_KERNEL;
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-dart-prefix-'));
     for (const [rel, content] of Object.entries(FILES)) {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {
     cg?.close();
     if (root) fs.rmSync(root, { recursive: true, force: true });
-    if (kernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernel;
+    if (kernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernel;
   });
 
   it('links nothing for a call into a package outside the repository', () => {

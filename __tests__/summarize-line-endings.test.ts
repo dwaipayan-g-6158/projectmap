@@ -19,9 +19,9 @@ afterEach(() => {
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
 function store(): SummaryStore {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-line-endings-'));
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-line-endings-'));
   dirs.push(d);
-  fs.mkdirSync(path.join(d, '.codegraph'));
+  fs.mkdirSync(path.join(d, '.projectmap'));
   const s = SummaryStore.open(d, { readOnly: false })!;
   open.push(s);
   return s;

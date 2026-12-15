@@ -16,7 +16,7 @@ import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { scanDirectory } from '../src/extraction';
 import { validatePathWithinRoot } from '../src/utils';
 
@@ -103,7 +103,7 @@ describe('validatePathWithinRoot on a missing path', () => {
 
 describe('a repository with tracked files off the disk', () => {
   let root: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   const git = (...args: string[]) =>
     cp.execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   const write = (rel: string, body = `class ${path.basename(rel, path.extname(rel))} {}\n`) => {
@@ -120,7 +120,7 @@ describe('a repository with tracked files off the disk', () => {
     git('config', 'user.email', 'test@example.invalid');
     git('config', 'user.name', 'Test');
     git('config', 'commit.gpgsign', 'false');
-    fs.writeFileSync(path.join(root, '.gitignore'), '.codegraph/\n');
+    fs.writeFileSync(path.join(root, '.gitignore'), '.projectmap/\n');
     write('kept/Here.java');
     write('kept/deep/There.java');
     write('away/one/two/Gone.java');
@@ -155,7 +155,7 @@ describe('a repository with tracked files off the disk', () => {
 
   it('a full index has nothing to skip, and leaves nothing pending', async () => {
     sparse();
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     const result = await cg.indexAll();
     expect(result.filesIndexed).toBe(onDisk.length);
     expect(result.filesSkipped).toBe(0);
@@ -167,7 +167,7 @@ describe('a repository with tracked files off the disk', () => {
 
   it('a sync does not call the left-out files failed, or remember them as dirty', async () => {
     sparse();
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     await cg.indexAll();
     write('kept/Here.java', 'class Here { int edited; }\n');
 
@@ -180,7 +180,7 @@ describe('a repository with tracked files off the disk', () => {
   });
 
   it('files follow the sparse set as it narrows and widens', async () => {
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     await cg.indexAll();
     const all = ['away/one/two/AlsoGone.java', 'away/one/two/Gone.java', ...onDisk];
     expect(indexedPaths()).toEqual(all);
@@ -203,7 +203,7 @@ describe('a repository with tracked files off the disk', () => {
     expect(git('ls-files', '-t')).toContain('S kept/Here.java');
     expect(scanDirectory(root)).toContain('kept/Here.java');
 
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     await cg.indexAll();
     expect(indexedPaths()).toContain('kept/Here.java');
     write('kept/Here.java', 'class Here { int local; }\n');
@@ -214,7 +214,7 @@ describe('a repository with tracked files off the disk', () => {
   it('a deleted file git still lists costs no walk, in detection or in the reader', async () => {
     fs.rmSync(path.join(root, 'away'), { recursive: true });
     expect(git('ls-files')).toContain('away/one/two/Gone.java'); // the premise
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
 
     const asked = recordRealpaths();
     const result = await cg.indexAll();

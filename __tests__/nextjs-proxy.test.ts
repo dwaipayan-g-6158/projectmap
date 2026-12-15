@@ -8,7 +8,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
 import { compileMatcher, matcherCovers, nextProxyDir, readProxyMatcher } from '../src/resolution/frameworks/next-proxy';
 import { stripCommentsForRegex } from '../src/resolution/strip-comments';
@@ -184,7 +184,7 @@ describe('where Next loads the proxy from', () => {
 
 describe('a route and the proxy that runs before it', () => {
   const dirs: string[] = [];
-  const graphs: CodeGraph[] = [];
+  const graphs: ProjectMap[] = [];
 
   beforeAll(async () => {
     await initGrammars();
@@ -202,11 +202,11 @@ describe('a route and the proxy that runs before it', () => {
     fs.writeFileSync(full, content);
   }
 
-  async function project(files: Record<string, string>): Promise<{ cg: CodeGraph; dir: string }> {
+  async function project(files: Record<string, string>): Promise<{ cg: ProjectMap; dir: string }> {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-next-proxy-'));
     dirs.push(dir);
     for (const [rel, content] of Object.entries(files)) write(dir, rel, content);
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     graphs.push(cg);
     await cg.indexAll();
     return { cg, dir };
@@ -215,13 +215,13 @@ describe('a route and the proxy that runs before it', () => {
   const page = (name: string): string => `export default function ${name}() {\n  return null\n}\n`;
   const manifest = (next: string): string => JSON.stringify({ name: 'web', dependencies: { next, react: '19.0.0' } });
   const meta = (e: Edge): Record<string, unknown> => (e.metadata ?? {}) as Record<string, unknown>;
-  const proxyEdges = (cg: CodeGraph): Edge[] =>
+  const proxyEdges = (cg: ProjectMap): Edge[] =>
     cg.getNodesByKind('route').flatMap((r) => cg.getOutgoingEdges(r.id).filter((e) => meta(e).synthesizedBy === 'next-proxy'));
-  const routesRunning = (cg: CodeGraph, target: Node): Record<string, unknown> =>
+  const routesRunning = (cg: ProjectMap, target: Node): Record<string, unknown> =>
     Object.fromEntries(
       proxyEdges(cg).filter((e) => e.target === target.id).map((e) => [cg.getNode(e.source)!.name, meta(e).matcher ?? null])
     );
-  const fn = (cg: CodeGraph, name: string, filePath: string): Node => {
+  const fn = (cg: ProjectMap, name: string, filePath: string): Node => {
     const node = cg.getNodesByName(name).find((n) => n.filePath === filePath && n.kind === 'function');
     if (!node) throw new Error(`no function ${name} in ${filePath}`);
     return node;

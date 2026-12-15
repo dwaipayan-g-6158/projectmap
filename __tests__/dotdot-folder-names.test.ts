@@ -17,7 +17,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { escapesRoot } from '../src/utils';
 import { applyAliases, aliasAndBaseUrlCandidates, loadProjectAliases } from '../src/resolution/path-aliases';
 import { scanDirectory } from '../src/extraction';
@@ -25,7 +25,7 @@ import { clearProjectConfigCache } from '../src/project-config';
 import { FileWatcher, __emitWatchEventForTests } from '../src/sync/watcher';
 
 let dirs: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 let watchers: FileWatcher[] = [];
 afterEach(() => {
   for (const watcher of watchers) watcher.stop();
@@ -84,7 +84,7 @@ describe('a path alias into a folder named like `..generated`', () => {
       '..generated/client.ts': CLIENT,
       'src/app.ts': "import { makeClient as mk } from '@generated/client';\nexport function run(): number { return mk(); }\n",
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     graphs.push(cg);
     const run = cg.getNodesByName('run')[0]!;
     expect(cg.getCallees(run.id).map((c) => `${c.node.name}@${c.node.filePath}`)).toEqual(['makeClient@..generated/client.ts']);
@@ -124,7 +124,7 @@ describe('scanning a folder named like `..generated`', () => {
       'app/main.ts': 'export const main = 1;\n',
       '..generated/client.ts': CLIENT,
       '.gitignore': '..generated/\n',
-      'codegraph.json': JSON.stringify({ include: ['..generated/'] }),
+      'projectmap.json': JSON.stringify({ include: ['..generated/'] }),
     });
     gitCommitAll(root);
     expect(scan(root)).toEqual(['..generated/client.ts', 'app/main.ts']);
@@ -137,14 +137,14 @@ describe('scanning a folder named like `..generated`', () => {
 });
 
 describe('deprioritize and a folder named like `..generated`', () => {
-  it('ranks what such a folder holds lower when codegraph.json names it', async () => {
+  it('ranks what such a folder holds lower when projectmap.json names it', async () => {
     const files = {
       '..generated/client.ts': 'export function makeClient(): number { return 1; }\n',
       'src/client.ts': 'export function makeClient(): number { return 2; }\n',
     };
     const score = async (config: object | null): Promise<number> => {
-      const root = project(config ? { ...files, 'codegraph.json': JSON.stringify(config) } : files);
-      const cg = await CodeGraph.init(root, { index: true });
+      const root = project(config ? { ...files, 'projectmap.json': JSON.stringify(config) } : files);
+      const cg = await ProjectMap.init(root, { index: true });
       graphs.push(cg);
       return cg.searchNodes('makeClient', { limit: 10 }).find((r) => r.node.filePath === '..generated/client.ts')!.score;
     };

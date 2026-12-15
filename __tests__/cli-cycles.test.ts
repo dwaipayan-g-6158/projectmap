@@ -1,21 +1,21 @@
 /**
- * `codegraph cycles`: circular imports between files, end to end against the
+ * `projectmap cycles`: circular imports between files, end to end against the
  * built binary. Exit 1 when there are any is the command's contract: it is what
- * makes `codegraph cycles || exit 1` a pre-commit or CI check.
+ * makes `projectmap cycles || exit 1` a pre-commit or CI check.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 function run(cwd: string, ...args: string[]) {
   const res = spawnSync(process.execPath, [BIN, 'cycles', cwd, ...args], {
     encoding: 'utf-8',
-    env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_WASM_RELAUNCHED: '1' },
+    env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_WASM_RELAUNCHED: '1' },
   });
   return { status: res.status, stdout: res.stdout, stderr: res.stderr };
 }
@@ -26,7 +26,7 @@ async function indexProject(dir: string, files: Record<string, string>): Promise
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     fs.writeFileSync(abs, content);
   }
-  const cg = CodeGraph.initSync(dir);
+  const cg = ProjectMap.initSync(dir);
   await cg.indexAll();
   cg.close();
 }
@@ -42,11 +42,11 @@ function ring(count: number): Record<string, string> {
   return files;
 }
 
-describe('codegraph cycles', () => {
+describe('projectmap cycles', () => {
   let dir: string;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cycles-cli-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cycles-cli-'));
   });
   afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true });

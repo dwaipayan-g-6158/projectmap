@@ -7,9 +7,9 @@
  * applies to every profile, as a `- insert:` patch of its own:
  *
  *   - insert:
- *       - id: mcp-codegraph
+ *       - id: mcp-projectmap
  *         name: '@deepseek-ai/dsh-mcp-client'
- *         config: { serverName: codegraph, transport: stdio, command, args }
+ *         config: { serverName: projectmap, transport: stdio, command, args }
  *
  * and the instructions block to `$DSH_HOME/AGENTS.md`, the start of dsh's
  * user-global instruction chain. `autoAllow` is a no-op.
@@ -20,7 +20,7 @@
  * broken one: install repairs one by adding the patch, and an uninstall that
  * would leave one writes the documented empty list, `[]`.
  *
- * A server is identified by `serverName: codegraph`: two rows with one name in
+ * A server is identified by `serverName: projectmap`: two rows with one name in
  * the same scope make the later one fail to load. An entry already there, in
  * this file or a profile's own `cordis.patch.yml`, is the user's. It may pin a
  * `cwd` or a `command`, so install never rewrites it and never adds a second
@@ -56,8 +56,8 @@ interface Range {
 
 const PATCH_FILE = 'cordis.patch.yml';
 
-/** `serverName: codegraph` in a block or a one-line `{ … }`, quoted or not. */
-const NAMES_SERVER = /(^|[\s{,])["']?serverName["']?\s*:\s*["']?codegraph["']?\s*([,}#]|$)/;
+/** `serverName: projectmap` in a block or a one-line `{ … }`, quoted or not. */
+const NAMES_SERVER = /(^|[\s{,])["']?serverName["']?\s*:\s*["']?projectmap["']?\s*([,}#]|$)/;
 const NAMES_CLIENT = /(^|[\s{,])["']?name["']?\s*:\s*["']?@deepseek-ai\/dsh-mcp-client["']?/;
 
 function dshHome(): string {
@@ -95,10 +95,10 @@ function renderEntry(): string[] {
   const { command, args } = getMcpServerConfig();
   return [
     '- insert:',
-    '    - id: mcp-codegraph',
+    '    - id: mcp-projectmap',
     "      name: '@deepseek-ai/dsh-mcp-client'",
     '      config:',
-    '        serverName: codegraph',
+    '        serverName: projectmap',
     '        transport: stdio',
     `        command: ${command}`,
     '        args:',
@@ -158,8 +158,8 @@ function insertRows(lines: string[], item: Range): Range[] {
   return starts.map((start, n) => ({ start, end: trimmedEnd(lines, start, starts[n + 1] ?? stop) }));
 }
 
-/** Whether a row is CodeGraph's server, by its own `name:`, not one nested in a group's `config`. */
-function isCodeGraphRow(lines: string[], row: Range): boolean {
+/** Whether a row is ProjectMap's server, by its own `name:`, not one nested in a group's `config`. */
+function isProjectMapRow(lines: string[], row: Range): boolean {
   const body = lines.slice(row.start, row.end).filter((line) => !isTrivia(line));
   if (!body.some((line) => NAMES_SERVER.test(line))) return false;
   const keyIndent = indentOf(body[0]!.replace('-', ' '));
@@ -185,14 +185,14 @@ function layoutOf(lines: string[]): { kind: 'list' | 'other' } | { kind: 'empty'
 }
 
 /**
- * Take CodeGraph's rows out of `lines`. A `- insert:` holding nothing else goes
+ * Take ProjectMap's rows out of `lines`. A `- insert:` holding nothing else goes
  * with them, and the blank line above it. True when anything was removed.
  */
 function removeRows(lines: string[]): boolean {
   let removed = false;
   for (const item of topLevelItems(lines).reverse()) {
     const rows = insertRows(lines, item);
-    const ours = rows.filter((row) => isCodeGraphRow(lines, row));
+    const ours = rows.filter((row) => isProjectMapRow(lines, row));
     if (ours.length === 0) continue;
     if (ours.length < rows.length) {
       for (const row of [...ours].reverse()) lines.splice(row.start, row.end - row.start);
@@ -221,15 +221,15 @@ function writePatch(): { file: FileResult; note?: string } {
   if (profile) {
     return {
       file: { path: file, action: 'unchanged' },
-      note: `Left the CodeGraph entry in ${profile} as you wrote it: a second one in ${file} would fail to load. Move it there to use CodeGraph in every profile.`,
+      note: `Left the ProjectMap entry in ${profile} as you wrote it: a second one in ${file} would fail to load. Move it there to use ProjectMap in every profile.`,
     };
   }
 
   const layout = layoutOf(text.lines);
   if (layout.kind === 'other') {
     throw new Error(
-      `${file} is not a block-style YAML list, so CodeGraph can't add its server. ` +
-      'Nothing was changed: add the entry from `codegraph install --print-config dsh` yourself, then run this again.',
+      `${file} is not a block-style YAML list, so ProjectMap can't add its server. ` +
+      'Nothing was changed: add the entry from `projectmap install --print-config dsh` yourself, then run this again.',
     );
   }
   if (layout.kind === 'empty' && layout.emptyList !== -1) {
@@ -244,7 +244,7 @@ function writePatch(): { file: FileResult; note?: string } {
 }
 
 /**
- * Take CodeGraph's server out of a patch file. One left with nothing in it is
+ * Take ProjectMap's server out of a patch file. One left with nothing in it is
  * deleted when `mayDelete` (dsh runs without a home-level file, and creates each
  * profile's own), or emptied through a symbolic link. With comments left, it
  * becomes the empty list, because a comments-only file stops dsh from starting.
@@ -255,7 +255,7 @@ function removeFromPatch(file: string, mayDelete: boolean): { file: FileResult; 
 
   const removed = removeRows(text.lines);
   const note = hasServer(text.lines)
-    ? `${file} sets CodeGraph's server in a form CodeGraph can't edit safely. Remove it from there yourself.`
+    ? `${file} sets ProjectMap's server in a form ProjectMap can't edit safely. Remove it from there yourself.`
     : undefined;
   if (!removed) return { file: { path: file, action: 'not-found' }, note };
 

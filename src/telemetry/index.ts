@@ -29,8 +29,13 @@ import * as os from 'os';
 /** Loaded on use, not at the top: every CLI command loads this file (see mcp/daemon-paths.ts). */
 const randomUUID = (): string => (require('crypto') as typeof import('crypto')).randomUUID();
 
-export const TELEMETRY_ENDPOINT = 'https://telemetry.getcodegraph.com/v1/events';
-export const TELEMETRY_DOCS = 'https://github.com/colbymchenry/codegraph/blob/main/TELEMETRY.md';
+/**
+ * ProjectMap ships with no endpoint: telemetry is off and nothing is sent unless
+ * PROJECTMAP_TELEMETRY_ENDPOINT names one. (The upstream CodeGraph endpoint is
+ * not ProjectMap's to send to.)
+ */
+export const TELEMETRY_ENDPOINT = '';
+export const TELEMETRY_DOCS = 'https://github.com/dwaipayan-g-6158/projectmap/blob/main/TELEMETRY.md';
 
 /**
  * The version of what is sent, bumped when TELEMETRY.md's list of fields changes.
@@ -108,7 +113,7 @@ interface ConfigFile {
 export interface TelemetryStatus {
   enabled: boolean;
   /** What decided the current state — mirrors the precedence order. */
-  decidedBy: 'DO_NOT_TRACK' | 'CODEGRAPH_TELEMETRY' | 'dev-build' | 'config' | 'default';
+  decidedBy: 'DO_NOT_TRACK' | 'PROJECTMAP_TELEMETRY' | 'dev-build' | 'config' | 'default';
   machineId: string | null;
   configPath: string;
 }
@@ -137,7 +142,7 @@ const countKey = (l: CountLine): string => [l.d, l.k, l.n, l.cn ?? '', l.cv ?? '
 /**
  * One count line per (day, kind, name, client), calls and errors summed; lifecycle
  * events pass through in order. Each process aggregates in memory but appends its
- * own lines on exit, so without this a machine running a short-lived `codegraph`
+ * own lines on exit, so without this a machine running a short-lived `projectmap`
  * process a thousand times a day queued — and uploaded — a thousand `count: 1`
  * lines for the one counter the server wanted.
  */
@@ -292,7 +297,7 @@ export function inContainer(env: NodeJS.ProcessEnv, probes: ContainerProbes = HO
 }
 
 export interface TelemetryOptions {
-  /** Global state dir; defaults to ~/.codegraph. Tests inject a temp dir. */
+  /** Global state dir; defaults to ~/.projectmap. Tests inject a temp dir. */
   dir?: string;
   /**
    * Whether this is a development build, which sends nothing. Looked up from where
@@ -347,7 +352,7 @@ export class Telemetry {
   constructor(opts: TelemetryOptions = {}) {
     this.devBuild = opts.devBuild;
     this.container = opts.container;
-    this.dir = opts.dir ?? path.join(os.homedir(), '.codegraph');
+    this.dir = opts.dir ?? path.join(os.homedir(), '.projectmap');
     this.fetchImpl = opts.fetchImpl ?? globalThis.fetch;
     this.now = opts.now ?? (() => new Date());
     this.env = opts.env ?? process.env;
@@ -356,6 +361,11 @@ export class Telemetry {
   }
 
   // ---------------------------------------------------------------- consent
+
+  /** Where events go; empty when none is configured, and then nothing is sent. */
+  private endpoint(): string {
+    return this.env.PROJECTMAP_TELEMETRY_ENDPOINT || TELEMETRY_ENDPOINT;
+  }
 
   get configPath(): string {
     return path.join(this.dir, 'telemetry.json');
@@ -366,8 +376,9 @@ export class Telemetry {
 
   /**
    * Resolution order (first match wins) — keep in sync with TELEMETRY.md:
-   * DO_NOT_TRACK=1 > CODEGRAPH_TELEMETRY=0|1 > development build (off) >
-   * stored config > default on.
+   * DO_NOT_TRACK=1 > PROJECTMAP_TELEMETRY=0|1 > development build (off) >
+   * stored config > default on. With no endpoint configured, the default and a
+   * stored choice are off.
    */
   getStatus(): TelemetryStatus {
     const config = this.readConfig();
@@ -377,13 +388,13 @@ export class Telemetry {
       this.clearPending();
       return { enabled: false, decidedBy: 'DO_NOT_TRACK', machineId, configPath: this.configPath };
     }
-    const forced = this.env.CODEGRAPH_TELEMETRY;
+    const forced = this.env.PROJECTMAP_TELEMETRY;
     if (forced !== undefined && forced !== '') {
       const on = forced !== '0' && forced.toLowerCase() !== 'false';
       if (!on) this.clearPending();
-      return { enabled: on, decidedBy: 'CODEGRAPH_TELEMETRY', machineId, configPath: this.configPath };
+      return { enabled: on, decidedBy: 'PROJECTMAP_TELEMETRY', machineId, configPath: this.configPath };
     }
-    // After the environment, so that CODEGRAPH_TELEMETRY=1 can still switch a
+    // After the environment, so that PROJECTMAP_TELEMETRY=1 can still switch a
     // checkout on to test telemetry itself; before the stored choice, which was made
     // for the releases that share this home folder. Only what this process holds is
     // dropped: the queue on disk may be a release's, and is left for it to send.
@@ -391,6 +402,10 @@ export class Telemetry {
     if (this.devBuild) {
       this.clearPending();
       return { enabled: false, decidedBy: 'dev-build', machineId, configPath: this.configPath };
+    }
+    if (!this.endpoint()) {
+      this.clearPending();
+      return { enabled: false, decidedBy: 'default', machineId, configPath: this.configPath };
     }
     if (config) {
       if (!config.enabled) this.clearPending();
@@ -404,7 +419,7 @@ export class Telemetry {
   }
 
   /**
-   * Persist an explicit user choice (installer toggle or `codegraph
+   * Persist an explicit user choice (installer toggle or `projectmap
    * telemetry on|off`). Turning telemetry off also deletes any buffered,
    * unsent data — off means off.
    */
@@ -607,8 +622,8 @@ export class Telemetry {
     // choice stays off for every other process. It does not need a new notice.
     if (config?.first_run_notice_shown) return;
     this.writeStderr(
-      `codegraph collects anonymous usage stats (no code, paths, or names) — ` +
-      `"codegraph telemetry off" or CODEGRAPH_TELEMETRY=0 disables. Details: ${TELEMETRY_DOCS}\n`,
+      `projectmap collects anonymous usage stats (no code, paths, or names) — ` +
+      `"projectmap telemetry off" or PROJECTMAP_TELEMETRY=0 disables. Details: ${TELEMETRY_DOCS}\n`,
     );
   }
 
@@ -715,7 +730,7 @@ export class Telemetry {
     );
     const envelope = {
       machine_id: identity,
-      codegraph_version: this.packageVersion(),
+      projectmap_version: this.packageVersion(),
       os: process.platform,
       arch: process.arch,
       node_major: parseInt(process.versions.node.split('.')[0] ?? '0', 10),
@@ -723,7 +738,8 @@ export class Telemetry {
       container: (this.container ??= inContainer(this.env)),
       schema_version: SCHEMA_VERSION,
     };
-    const endpoint = this.env.CODEGRAPH_TELEMETRY_ENDPOINT || TELEMETRY_ENDPOINT;
+    const endpoint = this.endpoint();
+    if (!endpoint) return [];
     for (let i = 0; i < events.length; i += MAX_EVENTS_PER_REQUEST) {
       if (!this.canUseIdentity(identity)) return [];
       const chunk = events.slice(i, i + MAX_EVENTS_PER_REQUEST);
@@ -762,8 +778,8 @@ export class Telemetry {
   }
 
   private debug(msg: string): void {
-    if (this.env.CODEGRAPH_TELEMETRY_DEBUG === '1') {
-      this.writeStderr(`[codegraph telemetry] ${msg}\n`);
+    if (this.env.PROJECTMAP_TELEMETRY_DEBUG === '1') {
+      this.writeStderr(`[projectmap telemetry] ${msg}\n`);
     }
   }
 }

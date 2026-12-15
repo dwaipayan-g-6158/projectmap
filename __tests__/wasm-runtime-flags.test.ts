@@ -1,6 +1,6 @@
 /**
  * WASM runtime flags — the workaround for the V8 turboshaft WASM Zone OOM
- * (`Fatal process out of memory: Zone`) that crashed `codegraph index` on large
+ * (`Fatal process out of memory: Zone`) that crashed `projectmap index` on large
  * polyglot repos under Node >= 22. See issues #293 and #298.
  *
  * The crash was reproduced with the real indexer on the bundled Node 24 runtime;
@@ -101,10 +101,10 @@ describe('processHasWasmRuntimeFlags', () => {
 
 describe('buildRelaunchArgv', () => {
   it('places our flags first, then the script and its args', () => {
-    expect(buildRelaunchArgv('/x/codegraph.js', ['index', '/repo'], [])).toEqual([
+    expect(buildRelaunchArgv('/x/projectmap.js', ['index', '/repo'], [])).toEqual([
       ...NODE_RUNTIME_FLAGS,
       '--liftoff-only',
-      '/x/codegraph.js',
+      '/x/projectmap.js',
       'index',
       '/repo',
     ]);
@@ -112,7 +112,7 @@ describe('buildRelaunchArgv', () => {
 
   it('preserves other existing node flags without duplicating ours', () => {
     expect(
-      buildRelaunchArgv('/x/codegraph.js', ['status'], [
+      buildRelaunchArgv('/x/projectmap.js', ['status'], [
         '--liftoff-only',
         ...NODE_RUNTIME_FLAGS,
         '--enable-source-maps',
@@ -121,7 +121,7 @@ describe('buildRelaunchArgv', () => {
       ...NODE_RUNTIME_FLAGS,
       '--liftoff-only',
       '--enable-source-maps',
-      '/x/codegraph.js',
+      '/x/projectmap.js',
       'status',
     ]);
   });
@@ -144,7 +144,7 @@ describe('buildRelaunchArgv', () => {
 
 /**
  * A relaunched process killed by a signal (an out-of-memory kill, most often)
- * made `codegraph` exit 1 and print nothing, so a script couldn't tell a kill
+ * made `projectmap` exit 1 and print nothing, so a script couldn't tell a kill
  * from a failure (#3277). It now names the signal on stderr and exits as a
  * shell would, 128 plus the signal's number.
  */
@@ -154,7 +154,7 @@ describe('a relaunched process killed by a signal (#3277)', () => {
     expect(signalExitCode('SIGTERM')).toBe(143);
     expect(signalExitCode('SIGNOTREAL')).toBe(1);
     expect(signalKillMessage('SIGKILL')).toMatch(/killed by SIGKILL.*out of memory/);
-    expect(signalKillMessage('SIGTERM')).toBe('codegraph: the process was stopped by SIGTERM.');
+    expect(signalKillMessage('SIGTERM')).toBe('projectmap: the process was stopped by SIGTERM.');
   });
 
   /** Run a script through the real relaunch; its relaunched copy ends as `how` says (a signal, or an exit code). */
@@ -164,7 +164,7 @@ describe('a relaunched process killed by a signal (#3277)', () => {
       const harness = path.join(dir, 'harness.cjs');
       fs.writeFileSync(harness, [
         `const { relaunchWithWasmRuntimeFlagsIfNeeded } = require(${JSON.stringify(path.resolve(__dirname, '../dist/extraction/wasm-runtime-flags.js'))});`,
-        'if (process.env.CODEGRAPH_WASM_RELAUNCHED) {',
+        'if (process.env.PROJECTMAP_WASM_RELAUNCHED) {',
         '  const how = process.env.CG_TEST_RELAUNCHED_ENDS;',
         "  if (how.startsWith('SIG')) process.kill(process.pid, how); else process.exit(Number(how));",
         '}',
@@ -172,8 +172,8 @@ describe('a relaunched process killed by a signal (#3277)', () => {
         "process.stdout.write('not relaunched');",
       ].join('\n'));
       const env: NodeJS.ProcessEnv = { ...process.env, CG_TEST_RELAUNCHED_ENDS: how };
-      delete env.CODEGRAPH_WASM_RELAUNCHED;
-      delete env.CODEGRAPH_NO_RELAUNCH;
+      delete env.PROJECTMAP_WASM_RELAUNCHED;
+      delete env.PROJECTMAP_NO_RELAUNCH;
       const res = spawnSync(process.execPath, [harness], { encoding: 'utf8', env });
       return { status: res.status, signal: res.signal, stderr: res.stderr };
     } finally {
@@ -184,7 +184,7 @@ describe('a relaunched process killed by a signal (#3277)', () => {
   it('passes an exit code through unchanged, with nothing on stderr', () => {
     const res = relaunchEndingWith('3');
     expect(res.status).toBe(3);
-    expect(res.stderr).not.toContain('codegraph:');
+    expect(res.stderr).not.toContain('projectmap:');
   });
 
   // Windows has no signals: a process ended from outside has an exit code, so
@@ -192,12 +192,12 @@ describe('a relaunched process killed by a signal (#3277)', () => {
   it.runIf(process.platform !== 'win32')('names SIGKILL as a likely out-of-memory kill and exits 137', () => {
     const res = relaunchEndingWith('SIGKILL');
     expect(res.status).toBe(137);
-    expect(res.stderr).toContain('codegraph: the process was killed by SIGKILL; the system may have run out of memory.');
+    expect(res.stderr).toContain('projectmap: the process was killed by SIGKILL; the system may have run out of memory.');
   });
 
   it.runIf(process.platform !== 'win32')('names another signal and exits 128 plus its number', () => {
     const res = relaunchEndingWith('SIGTERM');
     expect(res.status).toBe(143);
-    expect(res.stderr).toContain('codegraph: the process was stopped by SIGTERM.');
+    expect(res.stderr).toContain('projectmap: the process was stopped by SIGTERM.');
   });
 });

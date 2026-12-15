@@ -7,10 +7,10 @@
  * `metadata.registeredAt` wiring site). Whatever prints that hop has to say what
  * bridged it, or the hop reads as a direct call — or as the wrong mechanism.
  *
- * Two surfaces print one. `codegraph_explore` (its Flow section and its
- * dynamic-dispatch links) and the `codegraph_node` trail tag the hop
+ * Two surfaces print one. `projectmap_explore` (its Flow section and its
+ * dynamic-dispatch links) and the `projectmap_node` trail tag the hop
  * `dynamic: callback via \`subscribe\` @src/store.ts:4`; ContextBuilder's
- * "## Call paths" (`buildContext`, `codegraph context`) writes it inside the
+ * "## Call paths" (`buildContext`, `projectmap context`) writes it inside the
  * arrow, `→[callback via \`subscribe\` @src/store.ts:4]`. Each used to keep its
  * own list, and the shorter one called every synthesizer it did not know —
  * interface dispatch, a C++ override, a redux thunk — an "event". So the

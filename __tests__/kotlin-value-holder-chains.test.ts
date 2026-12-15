@@ -8,7 +8,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import type { Node } from '../src/types';
 
 const FILES: Record<string, string> = {
@@ -73,7 +73,7 @@ class Main(val viewModel: Vm, val flow: kotlinx.coroutines.flow.MutableStateFlow
 
 describe('a Kotlin chain reads through a holder of its type argument', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   const calls = (name: string): string[] => {
     const from = cg.getNodesByKind('method').find((n: Node) => n.name === name && n.filePath === 'src/Main.kt');
@@ -87,7 +87,7 @@ describe('a Kotlin chain reads through a holder of its type argument', () => {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), text);
     }
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
   }, 60_000);
 
   afterAll(() => {

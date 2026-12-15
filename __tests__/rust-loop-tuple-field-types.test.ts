@@ -10,10 +10,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 /** Two modules of one shape: tokio's `sync::oneshot` and the loom tests' `loom_oneshot`. */
 const oneshotModule = [
@@ -145,7 +145,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 }, 60_000);
 
 afterAll(() => {

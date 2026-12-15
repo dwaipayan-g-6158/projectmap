@@ -24,22 +24,22 @@ beforeAll(async () => {
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 const backends = kernelAvailable ? (['kernel', 'wasm'] as const) : (['wasm'] as const);
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 function extract(backend: 'kernel' | 'wasm', file: string, source: string, language: Language): ExtractionResult {
   if (backend === 'wasm') {
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     return extractFromSource(file, source, language);
   }
-  delete process.env.CODEGRAPH_KERNEL;
-  process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+  delete process.env.PROJECTMAP_KERNEL;
+  process.env.PROJECTMAP_KERNEL_LANGS = 'all';
   const result = tryKernelExtract(file, source, language);
   expect(result, `kernel extraction of ${file}`).not.toBeNull();
   return result!;

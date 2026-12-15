@@ -13,7 +13,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { QueryBuilder } from '../src/db/queries';
 import { ParameterFlowQueries } from '../src/db/parameter-flow-queries';
 import { ReferenceResolver } from '../src/resolution';
@@ -72,7 +72,7 @@ const BASE: Record<string, string> = {
 };
 
 const roots: string[] = [];
-const open: CodeGraph[] = [];
+const open: ProjectMap[] = [];
 
 function write(root: string, files: Record<string, string>): void {
   for (const [rel, content] of Object.entries(files)) {
@@ -81,11 +81,11 @@ function write(root: string, files: Record<string, string>): void {
   }
 }
 
-async function indexed(files: Record<string, string>): Promise<{ root: string; cg: CodeGraph }> {
+async function indexed(files: Record<string, string>): Promise<{ root: string; cg: ProjectMap }> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-parameter-flow-'));
   roots.push(root);
   write(root, files);
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   open.push(cg);
   return { root, cg };
 }
@@ -98,7 +98,7 @@ afterEach(() => {
 });
 
 /** The qualified name each `calls` edge out of the method reaches, by the reference that made it. */
-function callsOf(cg: CodeGraph, file: string, method: string): Record<string, string[]> {
+function callsOf(cg: ProjectMap, file: string, method: string): Record<string, string[]> {
   const nodes = cg.getNodesInFile(file);
   const source = nodes.find((n) => n.qualifiedName === method && n.kind === 'method');
   expect(source, method).toBeDefined();
@@ -111,7 +111,7 @@ function callsOf(cg: CodeGraph, file: string, method: string): Record<string, st
   return calls;
 }
 
-const addToCalls = (cg: CodeGraph): Record<string, string[]> => callsOf(cg, 'lib/reference.rb', 'Reference::add_to');
+const addToCalls = (cg: ProjectMap): Record<string, string[]> => callsOf(cg, 'lib/reference.rb', 'Reference::add_to');
 const FLOWED = { 'table.column': ['TableDefinition::column'], 'table.index': ['TableDefinition::index'] };
 const GUESSED = { 'table.column': ['Table::column'], 'table.index': ['Table::index'] };
 
@@ -581,7 +581,7 @@ end
 
 describe('a sync gives what a fresh index gives', () => {
   /** Every node, edge and parked reference of an index, by natural key. */
-  function graphOf(cg: CodeGraph): { edges: string[] } {
+  function graphOf(cg: ProjectMap): { edges: string[] } {
     const keys = new Map(
       cg.getFiles()
         .flatMap((file) => cg.getNodesInFile(file.path))
@@ -595,14 +595,14 @@ describe('a sync gives what a fresh index gives', () => {
   const FRESH_TIMEOUT = 60_000;
 
   /** Index `first`, apply `change` to the files, sync, and compare with a fresh index of the result. */
-  async function converges(first: Record<string, string>, change: (root: string) => void): Promise<{ synced: CodeGraph; root: string }> {
+  async function converges(first: Record<string, string>, change: (root: string) => void): Promise<{ synced: ProjectMap; root: string }> {
     const { root, cg } = await indexed(first);
     change(root);
     await cg.sync();
     const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-parameter-flow-fresh-'));
     roots.push(fresh);
-    fs.cpSync(root, fresh, { recursive: true, filter: (src) => !src.includes('.codegraph') });
-    const rebuilt = await CodeGraph.init(fresh, { index: true });
+    fs.cpSync(root, fresh, { recursive: true, filter: (src) => !src.includes('.projectmap') });
+    const rebuilt = await ProjectMap.init(fresh, { index: true });
     open.push(rebuilt);
     expect(graphOf(cg)).toEqual(graphOf(rebuilt));
     return { synced: cg, root };
@@ -720,7 +720,7 @@ end
     const WITH_CALLER: Record<string, string> = { ...BASE, 'lib/caller.rb': CALLER };
 
     /** Index `first`, apply `change`, sync and compare with a fresh index; `looked` says how the pass went. */
-    async function synced(first: Record<string, string>, change: (root: string) => void): Promise<{ cg: CodeGraph; root: string; looked: 'the change' | 'the project'; files: number }> {
+    async function synced(first: Record<string, string>, change: (root: string) => void): Promise<{ cg: ProjectMap; root: string; looked: 'the change' | 'the project'; files: number }> {
       const project = vi.spyOn(ParameterFlowQueries.prototype, 'getReachedMethods');
       const { root, cg } = await indexed(first);
       project.mockClear();
@@ -742,15 +742,15 @@ end
       made.mockRestore();
       const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-parameter-flow-fresh-'));
       roots.push(fresh);
-      fs.cpSync(root, fresh, { recursive: true, filter: (src) => !src.includes('.codegraph') });
-      const rebuilt = await CodeGraph.init(fresh, { index: true });
+      fs.cpSync(root, fresh, { recursive: true, filter: (src) => !src.includes('.projectmap') });
+      const rebuilt = await ProjectMap.init(fresh, { index: true });
       open.push(rebuilt);
       expect(graphOf(cg)).toEqual(graphOf(rebuilt));
       return { cg, root, looked, files };
     }
 
-    const record = (cg: CodeGraph): string | null => (cg as unknown as { queries: QueryBuilder }).queries.getMetadata('parameter_flow_record_ruby');
-    const setRecord = (cg: CodeGraph, value: string): void => (cg as unknown as { queries: QueryBuilder }).queries.setMetadata('parameter_flow_record_ruby', value);
+    const record = (cg: ProjectMap): string | null => (cg as unknown as { queries: QueryBuilder }).queries.getMetadata('parameter_flow_record_ruby');
+    const setRecord = (cg: ProjectMap, value: string): void => (cg as unknown as { queries: QueryBuilder }).queries.setMetadata('parameter_flow_record_ruby', value);
 
     it('reads no file but the changed one, and leaves the flow', async () => {
       const { cg, looked, files } = await synced(WITH_CALLER, (root) => write(root, { 'lib/caller.rb': `# a note\n${CALLER}` }));

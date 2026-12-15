@@ -121,7 +121,7 @@
  *    pinned per language; a clean text outside ASCII, and a broken one, equal
  *    the reference in both, set per thread through the test-support export.
  *
- * Skips when no kernel binary is staged; CODEGRAPH_KERNEL_EXPECT=1 turns that
+ * Skips when no kernel binary is staged; PROJECTMAP_KERNEL_EXPECT=1 turns that
  * into a failure (kernel-scaffold.test.ts).
  */
 
@@ -148,10 +148,10 @@ import type { ExtractionResult, Language } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 const FIXTURE_DIR = path.join(__dirname, 'fixtures', 'kernel-parity');
@@ -268,7 +268,7 @@ type DebugKernel = {
   debugFirstParse(language: string): string;
 };
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
@@ -323,15 +323,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
   describe('2. Python reads its trees with errors natively', () => {
     function assertParity(filePath: string, source: string, minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'python';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'python';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('python', source, 'utf8', BUDGET_MS).startsWith('E'), `${filePath}: a tree with an error`).toBe(true);
       const viaKernel = tryKernelExtract(filePath, source, 'python');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'python');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -393,13 +393,13 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
       // before the kernel read trees with errors).
       const text = 'def f():\n    return a\ufeff.b().c()\n';
       for (const source of [text, crlf(text)]) {
-        process.env.CODEGRAPH_KERNEL_LANGS = 'python';
+        process.env.PROJECTMAP_KERNEL_LANGS = 'python';
         expect(kernel.debugTree('python', source, 'utf8', BUDGET_MS).startsWith('C')).toBe(true);
         const viaKernel = tryKernelExtract('bom.py', source, 'python');
         expect(viaKernel).not.toBeNull();
-        process.env.CODEGRAPH_KERNEL = '0';
+        process.env.PROJECTMAP_KERNEL = '0';
         const viaWasm = extractFromSource('bom.py', source, 'python');
-        delete process.env.CODEGRAPH_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL;
         expect(canon(viaKernel!)).toEqual(canon(viaWasm));
         expect(viaWasm.unresolvedReferences.map((r) => r.referenceName)).toContain('a.b().c');
       }
@@ -420,15 +420,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
   describe('2b. Java reads its trees with errors natively', () => {
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertJavaParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'java';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'java';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('java', source, 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'java');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'java');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -545,15 +545,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
   describe('2c. C and C++ read their trees with errors natively', () => {
     function assertParity(filePath: string, source: string, language: 'c' | 'cpp', minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = language;
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = language;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree(language, source, 'utf8', BUDGET_MS).startsWith('E'), `${filePath}: a tree with an error`).toBe(true);
       const viaKernel = tryKernelExtract(filePath, source, language);
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, language);
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -626,14 +626,14 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
     ];
     for (const [shape, language, text] of CLEAN_BEFORE) {
       it(`${language} clean tree read differently before: ${shape}`, () => {
-        process.env.CODEGRAPH_KERNEL_LANGS = language;
+        process.env.PROJECTMAP_KERNEL_LANGS = language;
         for (const source of [text, crlf(text)]) {
           expect(kernel.debugTree(language, source, 'utf8', BUDGET_MS).startsWith('C'), 'a clean tree').toBe(true);
           const viaKernel = tryKernelExtract(`src/clean.${language}`, source, language);
           expect(viaKernel).not.toBeNull();
-          process.env.CODEGRAPH_KERNEL = '0';
+          process.env.PROJECTMAP_KERNEL = '0';
           const viaWasm = extractFromSource(`src/clean.${language}`, source, language);
-          delete process.env.CODEGRAPH_KERNEL;
+          delete process.env.PROJECTMAP_KERNEL;
           expect(canon(viaKernel!)).toEqual(canon(viaWasm));
         }
         // The same with an error after it (a C++ text outside ASCII then defers by policy).
@@ -675,15 +675,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
   describe('2d. Go reads its trees with errors natively', () => {
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertGoParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'go';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'go';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('go', source, 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'go');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'go');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -776,18 +776,18 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
      * engine's own path splits it, and that path is compared on its own).
      */
     function assertParity(filePath: string, source: string, minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'objc';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'objc';
+      delete process.env.PROJECTMAP_KERNEL;
       const pre = EXTRACTORS.objc!.preParse!(source, filePath);
       expect(kernel.debugTree('objc', pre, 'utf8', BUDGET_MS).startsWith('E'), `${filePath}: a tree with an error`).toBe(true);
       const viaKernel = tryKernelExtract(filePath, source, 'objc');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = filePath.endsWith('.mm')
         ? new TreeSitterExtractor(filePath, source, 'objc').extract()
         : extractFromSource(filePath, source, 'objc');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -799,9 +799,9 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
       if (filePath.endsWith('.mm')) {
         // The engine's path: the Objective-C++ split, each part through the kernel.
         const viaEngine = canon(extractFromSource(filePath, source, 'objc'));
-        process.env.CODEGRAPH_KERNEL = '0';
+        process.env.PROJECTMAP_KERNEL = '0';
         const viaEngineWasm = canon(extractFromSource(filePath, source, 'objc'));
-        delete process.env.CODEGRAPH_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL;
         expect(viaEngine, `${filePath}: the engine path`).toEqual(viaEngineWasm);
       }
       return viaKernel!;
@@ -866,17 +866,17 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
   describe('2f. Pascal reads its trees with errors natively', () => {
     function assertParity(filePath: string, source: string, minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'pascal';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'pascal';
+      delete process.env.PROJECTMAP_KERNEL;
       // The tree both arms parse is the pre-parsed text's.
       const parsed = EXTRACTORS.pascal!.preParse!(source, filePath);
       expect(kernel.debugTree('pascal', parsed, 'utf8', BUDGET_MS).startsWith('E'), `${filePath}: a tree with an error`).toBe(true);
       const viaKernel = tryKernelExtract(filePath, source, 'pascal');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'pascal');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -967,15 +967,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
   describe('2g. Solidity reads its trees with errors natively', () => {
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertSolidityParity(filePath: string, source: string, minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'solidity';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'solidity';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('solidity', source, 'utf8', BUDGET_MS).startsWith('E'), `${filePath}: a tree with an error`).toBe(true);
       const viaKernel = tryKernelExtract(filePath, source, 'solidity');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'solidity');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -1041,15 +1041,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
   describe('2h. Nix reads its trees with errors natively', () => {
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertNixParity(filePath: string, source: string, minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'nix';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'nix';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('nix', source, 'utf8', BUDGET_MS)[0], `${filePath}: a tree with an error`).toBe('E');
       const viaKernel = tryKernelExtract(filePath, source, 'nix');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'nix');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -1127,15 +1127,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
     const pre = (source: string, filePath: string): string => EXTRACTORS.cobol!.preParse!(source, filePath);
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertCobolParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'cobol';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'cobol';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('cobol', pre(source, filePath), 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'cobol');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'cobol');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -1289,15 +1289,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertErlangParity(name: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
       const filePath = own(name);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'erlang';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'erlang';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('erlang', source, 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'erlang');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'erlang');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -1371,15 +1371,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
   describe('2k. Rust reads its all-ASCII trees with errors natively', () => {
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertRustParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'rust';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'rust';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('rust', source, 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'rust');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'rust');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -1503,8 +1503,8 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     /** One part, kernel against reference, full objects in emission order, errors included. */
     function assertPartParity(filePath: string, source: string, language: CfmlLanguage, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'cfscript,cfquery';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'cfscript,cfquery';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree(language, source, 'utf8', BUDGET_MS)[0], `${filePath} (${language}): the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, language);
       expect(viaKernel, `${filePath} (${language}): the kernel extracts it, no deferral`).not.toBeNull();
@@ -1539,15 +1539,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
       }) as typeof k.extractFile;
       let viaKernel: ExtractionResult;
       try {
-        process.env.CODEGRAPH_KERNEL_LANGS = 'cfscript,cfquery';
-        delete process.env.CODEGRAPH_KERNEL;
+        process.env.PROJECTMAP_KERNEL_LANGS = 'cfscript,cfquery';
+        delete process.env.PROJECTMAP_KERNEL;
         viaKernel = extractFromSource(filePath, source);
       } finally {
         k.extractFile = extractFile;
       }
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source);
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(canon(viaKernel), `${filePath}: the engine path`).toEqual(canon(viaWasm));
       expect(parts.length, `${filePath}: parts reach the kernel`).toBeGreaterThan(0);
       expect(parts.filter((p) => p.deferred).map((p) => p.text), `${filePath}: no part deferred`).toEqual([]);
@@ -1643,15 +1643,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertTsJsParity(filePath: string, source: string, language: Language, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = language;
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = language;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree(language, preParsed(language, filePath, source), 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, language);
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, language);
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -1806,15 +1806,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertPhpParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'php';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'php';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('php', preParsed(filePath, source), 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'php');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'php');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -1958,15 +1958,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertCsParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'csharp';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'csharp';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('csharp', preParsed(filePath, source), 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'csharp');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'csharp');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -2092,15 +2092,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
   describe('2p. Ruby reads its all-ASCII trees with errors natively', () => {
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertRubyParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'ruby';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'ruby';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('ruby', source, 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'ruby');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'ruby');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -2208,15 +2208,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertSwiftParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'swift';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'swift';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('swift', preParsed(filePath, source), 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'swift');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'swift');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -2334,15 +2334,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertKotlinParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'kotlin';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'kotlin';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('kotlin', preParsed(filePath, source), 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'kotlin');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'kotlin');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = canon(viaKernel!);
       const w = canon(viaWasm);
@@ -2522,15 +2522,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertScalaParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      delete process.env.CODEGRAPH_KERNEL_LANGS;
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL_LANGS;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('scala', source, 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'scala');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'scala');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = full(viaKernel!);
       const w = full(viaWasm);
@@ -2683,15 +2683,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertDartParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      delete process.env.CODEGRAPH_KERNEL_LANGS;
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL_LANGS;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('dart', source, 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'dart');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'dart');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = full(viaKernel!);
       const w = full(viaWasm);
@@ -2809,15 +2809,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertRParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      delete process.env.CODEGRAPH_KERNEL_LANGS;
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL_LANGS;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('r', source, 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'r');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'r');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = full(viaKernel!);
       const w = full(viaWasm);
@@ -2989,15 +2989,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertLuaParity(language: 'lua' | 'luau', filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      delete process.env.CODEGRAPH_KERNEL_LANGS;
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL_LANGS;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree(language, source, 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, language);
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, language);
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = full(viaKernel!);
       const w = full(viaWasm);
@@ -3172,15 +3172,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertVbParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      delete process.env.CODEGRAPH_KERNEL_LANGS;
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL_LANGS;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('vbnet', preParsed(source), 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'vbnet');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'vbnet');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = full(viaKernel!);
       const w = full(viaWasm);
@@ -3357,15 +3357,15 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     /** Kernel against reference, full objects in emission order, errors included. */
     function assertTfParity(filePath: string, source: string, tree: 'E' | 'C' = 'E', minNodes = 1): ExtractionResult {
-      delete process.env.CODEGRAPH_KERNEL_LANGS;
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL_LANGS;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernel.debugTree('terraform', source, 'utf8', BUDGET_MS)[0], `${filePath}: the tree's state`).toBe(tree);
       const viaKernel = tryKernelExtract(filePath, source, 'terraform');
       expect(viaKernel, `${filePath}: the kernel extracts it, no deferral`).not.toBeNull();
 
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(filePath, source, 'terraform');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
 
       const k = full(viaKernel!);
       const w = full(viaWasm);
@@ -3529,8 +3529,8 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
         // The route the engine takes: tryKernelExtract turns the `defer:` into null (and
         // remembers the deferred file), and a caller then gets the reference's result.
         const filePath = `defer/broken.${language}`;
-        process.env.CODEGRAPH_KERNEL_LANGS = language;
-        delete process.env.CODEGRAPH_KERNEL;
+        process.env.PROJECTMAP_KERNEL_LANGS = language;
+        delete process.env.PROJECTMAP_KERNEL;
         expect(kernelRoutes(language as Language), `${language}: routed to the kernel`).toBe(true);
         expect(takeDeferredPreParse(filePath, broken!, language as Language), `${language}: not deferred before`).toBeNull();
         expect(tryKernelExtract(filePath, broken!, language as Language), `${language}: the kernel defers it`).toBeNull();
@@ -3543,9 +3543,9 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
           expect(takeDeferredPreParse(filePath, broken!, language as Language), `${language}: the null is a deferral`).not.toBeNull();
         }
         const viaRoute = canon(extractFromSource(filePath, broken!, language as Language));
-        process.env.CODEGRAPH_KERNEL = '0';
+        process.env.PROJECTMAP_KERNEL = '0';
         const viaWasm = canon(extractFromSource(filePath, broken!, language as Language));
-        delete process.env.CODEGRAPH_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL;
         expect(viaWasm.nodes.length, `${language}: the reference extracts it`).toBeGreaterThan(0);
         expect(viaRoute.nodes, `${language}: nodes`).toEqual(viaWasm.nodes);
         expect(viaRoute.edges, `${language}: edges`).toEqual(viaWasm.edges);
@@ -3576,14 +3576,14 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     it('walks an ASCII text with errors and defers one outside ASCII', () => {
       expect(kernel.debugSetErrorTreePolicy('python', 'ascii')).toBe('ascii');
-      process.env.CODEGRAPH_KERNEL_LANGS = 'python';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'python';
       const ascii = 'def f(:\n    return g(1)\n\nclass A:\n    pass\n';
       const wide = 'def f(:\n    return g("é")\n\nclass A:\n    pass\n';
       const viaKernel = tryKernelExtract('ascii.py', ascii, 'python');
       expect(viaKernel).not.toBeNull();
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource('ascii.py', ascii, 'python');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(canon(viaKernel!)).toEqual(canon(viaWasm));
       expect(() => kernel.extractFile('wide.py', wide, 'python', BUDGET_MS)).toThrow(/^defer: parse tree contains errors/);
 
@@ -3627,7 +3627,7 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
 
     it('in this process too: the extraction after a panic is unchanged', () => {
       const k = getKernel() as unknown as DebugKernel & { debugPanic(kind: number, budget?: number): void };
-      process.env.CODEGRAPH_KERNEL_LANGS = 'python';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'python';
       const source = 'def f(a):\n    return g(a).h()\n';
       const before = tryKernelExtract('before.py', source, 'python');
       expect(() => k.debugPanic(3, BUDGET_MS)).toThrow(/^kernel panic: /);
@@ -3689,10 +3689,10 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
         const broken = text.replace('\n', '\n$ ( é😀\n');
         for (const [source, tree] of [[text, 'C'], [crlf(text), 'C'], [broken, 'E']] as const) {
           expect(kernel.debugTree(language, preParsed(language, filePath, source), 'utf8', BUDGET_MS)[0], `${language}: the tree's state`).toBe(tree);
-          process.env.CODEGRAPH_KERNEL = '0';
+          process.env.PROJECTMAP_KERNEL = '0';
           const viaWasm = canon(extractFromSource(filePath, source, language as Language));
-          delete process.env.CODEGRAPH_KERNEL;
-          process.env.CODEGRAPH_KERNEL_LANGS = language;
+          delete process.env.PROJECTMAP_KERNEL;
+          process.env.PROJECTMAP_KERNEL_LANGS = language;
           expect(viaWasm.nodes.length, language).toBeGreaterThan(1);
           for (const first of ['utf8', 'utf16']) {
             expect(kernel.debugSetFirstParse(language, first)).toBe(first);
@@ -3722,8 +3722,8 @@ describe.skipIf(!kernelBuilt)('kernel reads trees with errors', () => {
         for (const [source, tree] of [[text, 'C'], [crlf(text), 'C'], [broken, 'E']] as const) {
           expect(kernel.debugTree(language, source, 'utf8', BUDGET_MS)[0], `${language}: the tree's state`).toBe(tree);
           const viaWasm = canon(new TreeSitterExtractor(filePath, source, language as Language).extract());
-          process.env.CODEGRAPH_KERNEL_LANGS = 'cfscript,cfquery';
-          delete process.env.CODEGRAPH_KERNEL;
+          process.env.PROJECTMAP_KERNEL_LANGS = 'cfscript,cfquery';
+          delete process.env.PROJECTMAP_KERNEL;
           for (const first of ['utf8', 'utf16']) {
             expect(kernel.debugSetFirstParse(language, first)).toBe(first);
             const viaKernel = tryKernelExtract(filePath, source, language as Language);

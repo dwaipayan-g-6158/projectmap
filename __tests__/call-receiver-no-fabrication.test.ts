@@ -11,12 +11,12 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   await initGrammars();
@@ -37,7 +37,7 @@ beforeAll(async () => {
       'function bucket(d, k, v) { d.setdefault(k, []).append(v); make().run(); (0, make)().run(); }\n' +
       'module.exports = { append, run, make, bucket };\n'
   );
-  cg = CodeGraph.initSync(dir);
+  cg = ProjectMap.initSync(dir);
   await cg.indexAll();
 });
 
@@ -146,7 +146,7 @@ describe('call-expression receivers (#1683)', () => {
         '});',
         'export const dto: DTO = {};',
       ].join('\n'));
-      const graph = CodeGraph.initSync(root);
+      const graph = ProjectMap.initSync(root);
       await graph.indexAll();
       const property = graph.getNodesByName('callback').find((n) => n.kind === 'property')!;
       expect(graph.getCallers(property.id)).toEqual([]);

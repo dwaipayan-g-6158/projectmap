@@ -2,14 +2,14 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler, NODE_DOCSTRING_MAX_CHARS } from '../src/mcp/tools';
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 async function explore(query: string): Promise<string> {
-  const res = await new ToolHandler(cg).execute('codegraph_explore', { query });
+  const res = await new ToolHandler(cg).execute('projectmap_explore', { query });
   return res.content?.[0]?.text ?? '';
 }
 
@@ -19,7 +19,7 @@ function lineOf(file: string, needle: string): number {
 }
 
 beforeAll(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-doccomments-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-doccomments-'));
   fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'app'), { recursive: true });
   // Filler keeps each file far past one file's share of the answer, so explore
@@ -63,7 +63,7 @@ beforeAll(async () => {
     '',
     pyFiller(1000),
   ].join('\n'));
-  cg = CodeGraph.initSync(dir);
+  cg = ProjectMap.initSync(dir);
   await cg.indexAll();
 }, 180_000);
 
@@ -123,20 +123,20 @@ function shownLines(response: string): Set<string> {
 }
 
 async function exploreFixture(fixtureDir: string, query: string, docComments: boolean): Promise<string> {
-  const prev = process.env.CODEGRAPH_EXPLORE_DOC_COMMENTS;
-  if (docComments) delete process.env.CODEGRAPH_EXPLORE_DOC_COMMENTS;
-  else process.env.CODEGRAPH_EXPLORE_DOC_COMMENTS = '0';
+  const prev = process.env.PROJECTMAP_EXPLORE_DOC_COMMENTS;
+  if (docComments) delete process.env.PROJECTMAP_EXPLORE_DOC_COMMENTS;
+  else process.env.PROJECTMAP_EXPLORE_DOC_COMMENTS = '0';
   try {
-    const g = CodeGraph.openSync(fixtureDir);
+    const g = ProjectMap.openSync(fixtureDir);
     try {
-      const res = await new ToolHandler(g).execute('codegraph_explore', { query });
+      const res = await new ToolHandler(g).execute('projectmap_explore', { query });
       return res.content?.[0]?.text ?? '';
     } finally {
       g.close();
     }
   } finally {
-    if (prev === undefined) delete process.env.CODEGRAPH_EXPLORE_DOC_COMMENTS;
-    else process.env.CODEGRAPH_EXPLORE_DOC_COMMENTS = prev;
+    if (prev === undefined) delete process.env.PROJECTMAP_EXPLORE_DOC_COMMENTS;
+    else process.env.PROJECTMAP_EXPLORE_DOC_COMMENTS = prev;
   }
 }
 
@@ -151,11 +151,11 @@ describe('doc comments never cost a line of code', () => {
 
   for (const [fixture, query] of cases) {
     it(`${fixture}: every line shown without comments is still shown with them`, async () => {
-      const d = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-docsuperset-'));
+      const d = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-docsuperset-'));
       dirs.push(d);
       fs.cpSync(path.join(__dirname, 'fixtures', fixture), d, { recursive: true });
-      fs.rmSync(path.join(d, '.codegraph'), { recursive: true, force: true });
-      const g = CodeGraph.initSync(d);
+      fs.rmSync(path.join(d, '.projectmap'), { recursive: true, force: true });
+      const g = ProjectMap.initSync(d);
       await g.indexAll();
       g.close();
       const off = shownLines(await exploreFixture(d, query, false));
@@ -174,23 +174,23 @@ describe('doc comments never cost a line of code', () => {
   }
 });
 
-describe('codegraph_node shows the full docstring', () => {
+describe('projectmap_node shows the full docstring', () => {
   let d: string;
-  let g: CodeGraph;
+  let g: ProjectMap;
   const sentence = (n: number) => Array.from({ length: n }, (_, i) => `Reason number ${i} for this design.`).join(' ');
   const medium = sentence(18) + ' MEDIUM_END_SENTENCE.';
   const long = sentence(95) + ' LONG_END_SENTENCE.';
   const node = async (symbol: string) =>
-    (await new ToolHandler(g).execute('codegraph_node', { symbol })).content?.[0]?.text ?? '';
+    (await new ToolHandler(g).execute('projectmap_node', { symbol })).content?.[0]?.text ?? '';
 
   beforeAll(async () => {
-    d = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-nodedoc-'));
+    d = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-nodedoc-'));
     fs.mkdirSync(path.join(d, 'src'), { recursive: true });
     fs.writeFileSync(path.join(d, 'src', 'long-doc.ts'), [
       '/**', ` * ${medium}`, ' */', 'export function mediumDoc() {', '  return 1;', '}', '',
       '/**', ` * ${long}`, ' */', 'export function longDoc() {', '  return 2;', '}', '',
     ].join('\n'));
-    g = CodeGraph.initSync(d);
+    g = ProjectMap.initSync(d);
     await g.indexAll();
   }, 180_000);
   afterAll(() => {
@@ -216,7 +216,7 @@ describe('codegraph_node shows the full docstring', () => {
 describe('doc comments never cost a lower-ranked file its code (final review finding 1)', () => {
   let d: string;
   beforeAll(async () => {
-    d = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-docrank-'));
+    d = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-docrank-'));
     fs.mkdirSync(path.join(d, 'src'));
     const doc = (n: string) => ['/**', ...Array.from({ length: 30 }, (_, i) => ` * Reason ${i} why ${n} exists, a long explanatory sentence about design.`), ' */'].join('\n');
     const filler = (p: string, k: number) => Array.from({ length: k }, (_, i) => `export function ${p}Filler${i}(x: number) {\n  const y = x + ${i};\n  return y * 2;\n}\n`).join('\n');
@@ -243,7 +243,7 @@ describe('doc comments never cost a lower-ranked file its code (final review fin
     for (let f = 0; f < 4; f++) {
       fs.writeFileSync(path.join(d, 'src', `other${f}.ts`), `${filler(`o${f}`, 60)}\nexport function orderHelper${f}(v:number){ return validateOrder0(v); }\n`);
     }
-    const g = CodeGraph.initSync(d);
+    const g = ProjectMap.initSync(d);
     await g.indexAll();
     g.close();
   }, 180_000);
@@ -268,13 +268,13 @@ describe('doc comments never cost a lower-ranked file its code (final review fin
 describe('explore shows the whole comment that documents the symbol (final review finding 3)', () => {
   let p: string;
   beforeAll(async () => {
-    p = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-docprobe-'));
+    p = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-docprobe-'));
     fs.mkdirSync(path.join(p, 'src'));
     const pyF = Array.from({ length: 120 }, (_, i) => `def pf_${i}(x):\n    y = x + ${i}\n    return y\n`).join('\n');
     fs.writeFileSync(path.join(p, 'src', 'jobs.py'), `${pyF}\n\n# old_total = compute_legacy(rows)  # disabled 2023\ndef settle_ledger(rows):\n    """Settle the ledger."""\n    total = 0\n    for r in rows:\n        total += r\n    return total\n\n${pyF.replace(/pf_/g, 'pg_')}`);
     const tsF = Array.from({ length: 120 }, (_, i) => `export function tf${i}(x: number) {\n  const y = x + ${i};\n  return y;\n}\n`).join('\n');
     fs.writeFileSync(path.join(p, 'src', 'blk.ts'), `${tsF}\n\n/*\n  Plain block comment explaining reconcileBatch.\n*/\nexport function reconcileBatch(n: number) {\n  const a = n + 1;\n  const b = a * 2;\n  return b;\n}\n\n${tsF.replace(/tf/g, 'tg')}`);
-    const g = CodeGraph.initSync(p);
+    const g = ProjectMap.initSync(p);
     await g.indexAll();
     g.close();
   }, 180_000);

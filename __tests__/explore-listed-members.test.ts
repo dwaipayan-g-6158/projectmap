@@ -1,5 +1,5 @@
 /**
- * What `codegraph_explore` and `codegraph_search` answer for a field of an
+ * What `projectmap_explore` and `projectmap_search` answer for a field of an
  * object literal that nobody wrote a comment for (#3408).
  *
  * Such a field has no node: a node for each multiplied the index of a project
@@ -13,7 +13,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 import { DatabaseConnection } from '../src/db';
 import { CURRENT_SCHEMA_VERSION, getCurrentVersion, runMigrations } from '../src/db/migrations';
@@ -60,7 +60,7 @@ const FILES: Record<string, string> = {
 
 describe('explore and search answer for a field with no comment (#3408)', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let handler: ToolHandler;
 
   beforeAll(async () => {
@@ -69,7 +69,7 @@ describe('explore and search answer for a field with no comment (#3408)', () => 
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), body);
     }
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
     handler = new ToolHandler(cg);
   });
 
@@ -79,7 +79,7 @@ describe('explore and search answer for a field with no comment (#3408)', () => 
   });
 
   const explore = async (query: string): Promise<string> => {
-    const result = await handler.execute('codegraph_explore', { query });
+    const result = await handler.execute('projectmap_explore', { query });
     return result.content.map((part) => ('text' in part ? part.text : '')).join('\n');
   };
   /** The numbers of the source lines an answer shows of the settings file. */
@@ -152,9 +152,9 @@ describe('explore and search answer for a field with no comment (#3408)', () => 
     expect(answer).not.toContain('`resetIdleTimer`.');
   });
 
-  it('answers `codegraph_node` for the field with where it is and its line of source', async () => {
+  it('answers `projectmap_node` for the field with where it is and its line of source', async () => {
     const text = async (args: Record<string, unknown>) =>
-      (await handler.execute('codegraph_node', args)).content.map((part) => ('text' in part ? part.text : '')).join('\n');
+      (await handler.execute('projectmap_node', args)).content.map((part) => ('text' in part ? part.text : '')).join('\n');
     const answer = await text({ symbol: 'sessionIdleMinutes', includeCode: true });
     expect(answer).toContain('**sessionIdleMinutes** (field)');
     expect(answer).toContain(`src/settings.ts:${WANTED_LINE}`);
@@ -167,12 +167,12 @@ describe('explore and search answer for a field with no comment (#3408)', () => 
   });
 
   it('lists the field in a search, with its file and line', async () => {
-    const result = await handler.execute('codegraph_search', { query: 'sessionIdleMinutes' });
+    const result = await handler.execute('projectmap_search', { query: 'sessionIdleMinutes' });
     const text = result.content.map((part) => ('text' in part ? part.text : '')).join('\n');
     expect(text).toContain('sessionIdleMinutes');
     expect(text).toContain(`src/settings.ts:${WANTED_LINE}`);
     expect(text).not.toContain('No results found');
-    const none = await handler.execute('codegraph_search', { query: 'sessionIdleMinutes', kind: 'function' });
+    const none = await handler.execute('projectmap_search', { query: 'sessionIdleMinutes', kind: 'function' });
     expect(none.content.map((part) => ('text' in part ? part.text : '')).join('\n')).toContain('No results found');
   });
 });
@@ -194,7 +194,7 @@ describe('an index made before the lists (#3408)', () => {
 
   /** Take the lists out of an index and set it back a schema version, as one an older release made. */
   function makeOlder(): void {
-    const db = DatabaseConnection.open(path.join(dir, '.codegraph', 'codegraph.db'));
+    const db = DatabaseConnection.open(path.join(dir, '.projectmap', 'projectmap.db'));
     db.getDb().exec(`DROP TRIGGER object_members_ai; DROP TRIGGER object_members_ad;
       DROP TABLE object_members_fts; DROP TABLE object_members;
       DELETE FROM schema_versions WHERE version >= 17;
@@ -206,23 +206,23 @@ describe('an index made before the lists (#3408)', () => {
       .map((row) => row.name).filter((name) => !/_(data|idx|config|docsize)$/.test(name));
 
   it('is given the tables when it is opened to write, empty, and finds what it found before', async () => {
-    let cg = await CodeGraph.init(dir, { index: true });
+    let cg = await ProjectMap.init(dir, { index: true });
     expect(cg.findObjectMembers('sessionIdleMinutes')).toHaveLength(1);
     cg.close();
     makeOlder();
 
     // Opened to read, as a query worker opens it: nothing is migrated, and nothing fails.
-    const readOnly = DatabaseConnection.open(path.join(dir, '.codegraph', 'codegraph.db'), { readOnly: true });
+    const readOnly = DatabaseConnection.open(path.join(dir, '.projectmap', 'projectmap.db'), { readOnly: true });
     expect(tables(readOnly)).toEqual([]);
     readOnly.close();
 
-    cg = await CodeGraph.open(dir);
+    cg = await ProjectMap.open(dir);
     expect(cg.findObjectMembers('sessionIdleMinutes')).toEqual([]);
     expect((await cg.findRelevantContext('sessionIdleMinutes')).memberRoots ?? []).toEqual([]);
     expect(cg.searchNodes('SETTINGS').map((r) => r.node.name)).toContain('SETTINGS');
     cg.close();
 
-    const db = DatabaseConnection.open(path.join(dir, '.codegraph', 'codegraph.db'));
+    const db = DatabaseConnection.open(path.join(dir, '.projectmap', 'projectmap.db'));
     expect(getCurrentVersion(db.getDb())).toBe(CURRENT_SCHEMA_VERSION);
     expect(tables(db)).toEqual(['object_members', 'object_members_ad', 'object_members_ai', 'object_members_fts']);
     expect(db.getDb().prepare('SELECT count(*) AS c FROM object_members').get()).toEqual({ c: 0 });
@@ -234,7 +234,7 @@ describe('an index made before the lists (#3408)', () => {
 
     // A file the next sync reads again gets its list; the full index gives every file its own.
     fs.appendFileSync(path.join(dir, 'src/settings.ts'), '\nexport const TOUCHED = 1;\n');
-    cg = await CodeGraph.open(dir);
+    cg = await ProjectMap.open(dir);
     await cg.sync();
     expect(cg.findObjectMembers('sessionIdleMinutes').map((r) => r.node.startLine)).toEqual([WANTED_LINE]);
     cg.close();
@@ -259,7 +259,7 @@ describe('an index made before the lists (#3408)', () => {
 
   it('clears a list from the text index when its owner goes, by any road', () => {
     // (The index the test before left: its one list is the settings object's.)
-    const db = DatabaseConnection.open(path.join(dir, '.codegraph', 'codegraph.db'));
+    const db = DatabaseConnection.open(path.join(dir, '.projectmap', 'projectmap.db'));
     const raw = db.getDb();
     const lists = () => (raw.prepare('SELECT count(*) AS c FROM object_members').get() as { c: number }).c;
     const matches = (word: string) => (raw.prepare('SELECT count(*) AS c FROM object_members_fts WHERE object_members_fts MATCH ?').get(`"${word}"`) as { c: number }).c;

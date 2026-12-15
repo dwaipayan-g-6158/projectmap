@@ -1,11 +1,11 @@
 /**
  * Node's built-in `node:sqlite`, loaded in one place, so that a runtime
- * without it fails with the one explanation that fits it: CodeGraph needs
+ * without it fails with the one explanation that fits it: ProjectMap needs
  * Node.js 22.5+, or its own bundled runtime. Any other failure to open a
  * database is SQLite's own, and is reported as such (see ./open-error.ts).
  */
 
-/** The parts of `node:sqlite` CodeGraph uses. */
+/** The parts of `node:sqlite` ProjectMap uses. */
 export interface NodeSqliteModule {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   DatabaseSync: new (path: string, options?: { readOnly?: boolean }) => any;
@@ -17,7 +17,7 @@ export class NodeSqliteUnavailableError extends Error {
     const reason = cause instanceof Error ? cause.message : String(cause);
     super(
       `Node.js ${process.version} could not load its built-in SQLite module (${reason}).\n` +
-        'CodeGraph requires node:sqlite (Node.js 22.5+). Install the self-contained CodeGraph ' +
+        'ProjectMap requires node:sqlite (Node.js 22.5+). Install the self-contained ProjectMap ' +
         'release (it bundles a compatible Node), or run on Node 22.5+.',
       { cause }
     );

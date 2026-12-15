@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ReferenceResolver } from '../src/resolution';
 import { matchFunctionRef } from '../src/resolution/name-matcher';
 import type { ResolutionContext, UnresolvedRef } from '../src/resolution/types';
@@ -42,14 +42,14 @@ const SOURCE = [
 
 describe('a Python name bound partway through a function', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let context: () => ResolutionContext;
   let outerId: string;
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-py-binding-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-py-binding-'));
     fs.writeFileSync(path.join(root, 'views.py'), SOURCE);
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     const queries = (cg as unknown as { queries: Queries }).queries;
     context = () => {
       const resolver = new ReferenceResolver(root, queries);

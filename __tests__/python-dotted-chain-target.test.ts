@@ -8,10 +8,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const roots: string[] = [];
-const graphs: CodeGraph[] = [];
+const graphs: ProjectMap[] = [];
 afterEach(() => {
   for (const cg of graphs.splice(0)) cg.close();
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
@@ -41,7 +41,7 @@ async function targetsOf(body: string): Promise<string[]> {
   roots.push(root);
   fs.writeFileSync(path.join(root, 'response.py'), RESPONSE);
   fs.writeFileSync(path.join(root, 'use.py'), `from response import HttpResponse\n\n\ndef caller(self):\n    ${body}\n`);
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   graphs.push(cg);
   const fn = cg.getNodesByName('caller')[0]!;
   return cg.getOutgoingEdges(fn.id)

@@ -3,7 +3,7 @@
  * reaching a daemon: every detached spawn (the launcher starting its daemon)
  * runs a process that exits at once instead, so no daemon binds and the
  * session is served in-process, holding the writer lock as `fallback`. With
- * `CODEGRAPH_DAEMON_RETRY_MS=0` it stays that way for the whole session.
+ * `PROJECTMAP_DAEMON_RETRY_MS=0` it stays that way for the whole session.
  */
 const childProcess = require('child_process');
 

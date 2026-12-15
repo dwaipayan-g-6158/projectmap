@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { codeigniterResolver } from '../src/resolution/frameworks/codeigniter';
 import { resolveNamedSymbolFlow } from '../src/graph/named-symbol-flow';
 import type { ResolutionContext } from '../src/resolution/types';
@@ -105,7 +105,7 @@ describe('detecting a CodeIgniter project', () => {
 
 describe('a CodeIgniter project, indexed', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   const write = (rel: string, content: string): void => {
     const full = path.join(dir, rel);
@@ -184,7 +184,7 @@ class Items extends MX_Controller {
     write('application/modules/shop/models/Mdl_items.php', '<?php\nclass Mdl_Items extends MY_Model {\n  public function price($id) { return $id; }\n}\n');
     write('application/modules/dashboard/controllers/Dashboard.php', '<?php\nclass Dashboard extends MX_Controller {\n  public function index() {\n    $this->load->view(\'overview\');\n  }\n}\n');
     write('application/modules/dashboard/views/overview.php', '<p>overview</p>\n');
-    cg = CodeGraph.initSync(dir);
+    cg = ProjectMap.initSync(dir);
     await cg.indexAll();
   });
 
@@ -269,7 +269,7 @@ class Welcome extends CI_Controller {
     public function index() { $this->post_model->latest(); }
 }
 `);
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     await cg.indexAll();
     const route = (): string | undefined => {
       const node = cg.getNodesByKind('route').find((n) => n.name === 'ANY /read/(:num)')!;

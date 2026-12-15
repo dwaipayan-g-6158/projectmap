@@ -6,11 +6,11 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { rankEntryFiles } from '../src/graph/entry-points';
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 function put(rel: string, text: string): void {
   const file = path.join(dir, rel);
@@ -23,7 +23,7 @@ beforeAll(async () => {
   put('src/lib/work.ts', 'export function a() {}\nexport function b() {}\nexport function c() {}\n');
   put('src/main.ts', "import { a, b, c } from './lib/work';\na();\nb();\nc();\n");
   put('src/main.test.ts', "import { a, b, c } from './lib/work';\na();\nb();\nc();\na();\nb();\n");
-  cg = await CodeGraph.init(dir, { index: true });
+  cg = await ProjectMap.init(dir, { index: true });
 });
 
 afterAll(() => {

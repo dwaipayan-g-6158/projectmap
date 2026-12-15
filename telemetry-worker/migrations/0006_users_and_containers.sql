@@ -1,11 +1,11 @@
--- codegraph telemetry — who counts as a user, and which machines are containers.
+-- projectmap telemetry — who counts as a user, and which machines are containers.
 --
 -- The dashboard counted every machine id as a user. A machine id is a random UUID
 -- in the home directory, so a fresh container or cloud sandbox is a new one each
 -- time it is created, and most of the ids seen over a month are machines that
 -- indexed once and were never seen again.
 --
--- A user is a machine CodeGraph has been installed on for an AI agent: the
+-- A user is a machine ProjectMap has been installed on for an AI agent: the
 -- installer ran on it, or an agent started the engine on it (the MCP server, a
 -- tool call or the prompt hook, none of which can happen before it is set up for
 -- that agent). A machine that only ever indexed is not a user. Nearly all of the

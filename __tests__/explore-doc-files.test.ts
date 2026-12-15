@@ -1,16 +1,16 @@
 /**
- * Naming a doc file in codegraph_explore (or codegraph_node's file) returns
+ * Naming a doc file in projectmap_explore (or projectmap_node's file) returns
  * its text, line-numbered like code.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 async function run(tool: string, args: Record<string, unknown>, env: Record<string, string> = {}) {
   const saved: Record<string, string | undefined> = {};
@@ -21,20 +21,20 @@ async function run(tool: string, args: Record<string, unknown>, env: Record<stri
     for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
 }
-const explore = async (query: string, env: Record<string, string> = {}) => (await run('codegraph_explore', { query }, env)).content?.[0]?.text ?? '';
+const explore = async (query: string, env: Record<string, string> = {}) => (await run('projectmap_explore', { query }, env)).content?.[0]?.text ?? '';
 
 const README = ['# Shop', 'A small shop.', '', '## Billing', 'Money moves through chargeCustomer.', ''].join('\n');
 const ARCH = Array.from({ length: 10 }, (_, i) => 'arch line ' + (i + 1)).join('\n') + '\n';
 
 beforeAll(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-explore-docfiles-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-explore-docfiles-'));
   fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'docs'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'src', 'billing.ts'), 'export function chargeCustomer(id: string, cents: number) {\n  return Math.round(cents);\n}\n');
   fs.writeFileSync(path.join(dir, 'README.md'), README);
   fs.writeFileSync(path.join(dir, 'docs', 'arch.md'), ARCH);
   fs.writeFileSync(path.join(dir, 'docs', 'long.md'), Array.from({ length: 3000 }, (_, i) => 'long line number ' + (i + 1) + ' with some padding text').join('\n'));
-  cg = CodeGraph.initSync(dir);
+  cg = ProjectMap.initSync(dir);
   await cg.indexAll();
 }, 180_000);
 
@@ -63,7 +63,7 @@ describe('a doc file named in explore', () => {
 
   it('cuts a long doc at a line, says where it continues, and stays under the ceiling', async () => {
     const out = await explore('docs/long.md');
-    expect(out).toMatch(/File continues at line (\d+); ask codegraph_explore for "docs\/long\.md:\1-\d+" to see more\./);
+    expect(out).toMatch(/File continues at line (\d+); ask projectmap_explore for "docs\/long\.md:\1-\d+" to see more\./);
     expect(out.length).toBeLessThanOrEqual(25000);
     expect(out).not.toMatch(/use (the )?Read|Read tool to/i);
   });
@@ -75,14 +75,14 @@ describe('a doc file named in explore', () => {
   });
 
   it('is unchanged with the switch off', async () => {
-    const out = await explore('README.md', { CODEGRAPH_EXPLORE_DOCS: '0' });
+    const out = await explore('README.md', { PROJECTMAP_EXPLORE_DOCS: '0' });
     expect(out).not.toContain('(documentation)');
   });
 });
 
 describe('a doc file that became a link out of the project', () => {
   it('is not printed by explore or node', async () => {
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-docfiles-outside-'));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-docfiles-outside-'));
     const linkDir = path.join(dir, 'docs', 'linked');
     try {
       fs.mkdirSync(linkDir, { recursive: true });
@@ -92,7 +92,7 @@ describe('a doc file that became a link out of the project', () => {
       fs.writeFileSync(path.join(outside, 'notes.md'), '# Notes\nTOPSECRET_VALUE\n');
       fs.symlinkSync(outside, linkDir, 'junction');
       for (const q of ['docs/linked/notes.md', 'notes harmless', 'why notes']) expect(await explore(q)).not.toContain('TOPSECRET_VALUE');
-      const node = await run('codegraph_node', { file: 'docs/linked/notes.md' });
+      const node = await run('projectmap_node', { file: 'docs/linked/notes.md' });
       expect(node.content?.[0]?.text ?? '').not.toContain('TOPSECRET_VALUE');
     } finally {
       fs.rmSync(linkDir, { recursive: true, force: true });
@@ -117,9 +117,9 @@ describe('cost', () => {
   });
 });
 
-describe('codegraph_node with a doc file', () => {
+describe('projectmap_node with a doc file', () => {
   it('returns the same numbered view, success-shaped', async () => {
-    const res = await run('codegraph_node', { file: 'README.md' });
+    const res = await run('projectmap_node', { file: 'README.md' });
     const out = res.content?.[0]?.text ?? '';
     expect(res.isError).toBeFalsy();
     expect(out).toContain('**`README.md`** (documentation)');

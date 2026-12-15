@@ -14,7 +14,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { QueryBuilder } from '../src/db/queries';
 import { referenceNameTail } from '../src/db/reference-tail';
 import { getAllFrameworkResolvers } from '../src/resolution/frameworks';
@@ -422,7 +422,7 @@ const CASES: Case[] = [
 ];
 
 const roots: string[] = [];
-const graphs: CodeGraph[] = [];
+const graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs.splice(0)) graph.close();
@@ -449,14 +449,14 @@ function put(root: string, rel: string, content: string | null): void {
   else write(root, { [rel]: content });
 }
 
-async function index(root: string): Promise<CodeGraph> {
-  const graph = await CodeGraph.init(root, { index: true });
+async function index(root: string): Promise<ProjectMap> {
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   return graph;
 }
 
 /** `<href> → <route>` for every navigation out of `file`. */
-function navigations(graph: CodeGraph, file: string): string[] {
+function navigations(graph: ProjectMap, file: string): string[] {
   const ids = graph.getNodesInFile(file).map((n) => n.id);
   return graph
     .getOutgoingEdgesFrom(ids, ['navigates'])
@@ -471,7 +471,7 @@ async function freshNavigations(files: Record<string, string>, file: string): Pr
   return navigations(await index(root), file);
 }
 
-function internals(graph: CodeGraph): { queries: QueryBuilder; resolver: ReferenceResolver } {
+function internals(graph: ProjectMap): { queries: QueryBuilder; resolver: ReferenceResolver } {
   return graph as unknown as { queries: QueryBuilder; resolver: ReferenceResolver };
 }
 
@@ -560,14 +560,14 @@ describe('reopenNavigationsFor', () => {
       '}\n',
   });
 
-  async function monorepo(): Promise<CodeGraph> {
+  async function monorepo(): Promise<ProjectMap> {
     const root = tempRoot();
     write(root, { 'package.json': JSON.stringify({ name: 'mono', private: true, workspaces: ['apps/*'] }), ...app('web'), ...app('admin') });
     return index(root);
   }
 
   /** `<file> failed` per failed `navigate` call, `<file> → <route>` per navigation. */
-  const navigationState = (graph: CodeGraph): string[] => [
+  const navigationState = (graph: ProjectMap): string[] => [
     ...internals(graph).queries.getFailedCallsByTail(['navigate']).map((ref) => `${ref.filePath} failed`),
     ...internals(graph).queries.getResolvedNavigations().map((e) => `${e.sourceFilePath} → ${graph.getNode(e.target)?.name}`),
   ].sort();

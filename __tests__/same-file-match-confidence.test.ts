@@ -15,7 +15,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 describe('same-file exact-match confidence', () => {
   let dir: string;
@@ -31,7 +31,7 @@ describe('same-file exact-match confidence', () => {
   type CallEdge = { src: string; tgt: string; tgtQn: string; tgtFile: string; confidence: number };
 
   const calls = async (kind = 'calls'): Promise<CallEdge[]> => {
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const db = (cg as any).db.db;
     const rows: CallEdge[] = db

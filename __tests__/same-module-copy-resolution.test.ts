@@ -11,7 +11,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 // Six shared segments already reach the proximity cap.
 const ROOT = 'a/b/c/d/e/f';
@@ -24,10 +24,10 @@ function write(dir: string, rel: string, lines: string[]): void {
 
 describe('exact-name resolution prefers the caller\'s own copy of a duplicated module', () => {
   let tempDir: string;
-  let cg: CodeGraph | null = null;
+  let cg: ProjectMap | null = null;
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-same-module-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-same-module-'));
     for (const mod of ['rc2', 'rcpro2']) {
       write(tempDir, `${ROOT}/${mod}/util.py`, ['def compute():', '    return 1']);
       write(tempDir, `${ROOT}/${mod}/main.py`, ['def run():', '    return compute()']);
@@ -61,7 +61,7 @@ describe('exact-name resolution prefers the caller\'s own copy of a duplicated m
   }
 
   it('resolves each module\'s call to its own copy', async () => {
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     cg.resolveReferences();
 
     const calls = await Promise.all(
@@ -74,7 +74,7 @@ describe('exact-name resolution prefers the caller\'s own copy of a duplicated m
   });
 
   it('keeps the prior choice and confidence when the caller is equidistant', async () => {
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     cg.resolveReferences();
 
     const calls = await callsFrom('top', `${ROOT}/top.py`);
@@ -95,7 +95,7 @@ describe('exact-name resolution prefers the caller\'s own copy of a duplicated m
       write(tempDir, `${dir}/Util.kt`, ['package com.app.util', '', 'fun compute(): Int = 1']);
       write(tempDir, `${dir}/Main.kt`, ['package com.app.util', '', 'fun run(): Int = compute()']);
     }
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     cg.resolveReferences();
 
     const flavors = ['rc2', 'rcpro2'];
@@ -112,7 +112,7 @@ describe('exact-name resolution prefers the caller\'s own copy of a duplicated m
       write(tempDir, `${dir}/Util.java`, ['package com.app.util;', '', 'public class Util {', '  public int compute() { return 1; }', '}']);
       write(tempDir, `${dir}/Main.java`, ['package com.app.util;', '', 'public class Main {', '  int run() { return new Util().compute(); }', '}']);
     }
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     cg.resolveReferences();
 
     for (const flavor of ['rc2', 'rcpro2']) {
@@ -130,7 +130,7 @@ describe('exact-name resolution prefers the caller\'s own copy of a duplicated m
     for (const mod of ['rc2', 'rcpro2']) {
       write(tempDir, `${ROOT}/${mod}/walk.py`, ['def walk(n):', '    return walk(n - 1)']);
     }
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     cg.resolveReferences();
 
     const calls = await callsFrom('walk', `${ROOT}/rcpro2/walk.py`);
@@ -139,7 +139,7 @@ describe('exact-name resolution prefers the caller\'s own copy of a duplicated m
   });
 
   it('leaves a single-candidate name unaffected', async () => {
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     cg.resolveReferences();
 
     const calls = await callsFrom('use_solo', `${ROOT}/rc2/solo_caller.py`);

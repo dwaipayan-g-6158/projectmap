@@ -4,13 +4,13 @@ Date: 2026-12-15. Status: awaiting approval. Size: small change (about 60 lines 
 
 ## Why
 
-A summary is fresh only while the hash it was written from equals the index's `content_hash`. That hash is the sha256 of the file's text, line endings included. On this Windows checkout (`core.autocrlf=true`, 1,723 working files CRLF and 710 LF) a checkout, stash or reset rewrites line endings without changing a line of content. After one such flip a `codegraph sync` made 519 of 828 file summaries stale, and the re-run cost about 10 minutes of plan time and 6.4M input tokens. For 398 of the 402 stale code summaries the stored hash was exactly the hash of the current file with LF endings; only 4 had changed. Docs were not re-checked (the stale state was overwritten by the paid run).
+A summary is fresh only while the hash it was written from equals the index's `content_hash`. That hash is the sha256 of the file's text, line endings included. On this Windows checkout (`core.autocrlf=true`, 1,723 working files CRLF and 710 LF) a checkout, stash or reset rewrites line endings without changing a line of content. After one such flip a `projectmap sync` made 519 of 828 file summaries stale, and the re-run cost about 10 minutes of plan time and 6.4M input tokens. For 398 of the 402 stale code summaries the stored hash was exactly the hash of the current file with LF endings; only 4 had changed. Docs were not re-checked (the stale state was overwritten by the paid run).
 
 A flip in line endings should cost no model call.
 
 ## Goals
 
-- After a flip and a `codegraph sync`, `codegraph summarize` re-stamps the affected rows with the index's new hash and makes no model call, and says how many it re-stamped.
+- After a flip and a `projectmap sync`, `projectmap summarize` re-stamps the affected rows with the index's new hash and makes no model call, and says how many it re-stamped.
 - A file whose content really changed is still summarized again.
 - Explore is unchanged: it never opens a file to judge a summary, and its answers stay byte-identical when no summary is stale.
 
@@ -18,14 +18,14 @@ A flip in line endings should cost no model call.
 
 - No change to `hashContent` or to anything else the engine hashes. Five other places re-hash raw file text against `files.content_hash` (`graph/file-drift.ts`, `mcp/answer-freshness.ts`, `ui-server/api/source.ts`, `mcp/explore-docs.ts`, `mcp/tools.ts`) and `mcp-stale-slice.test.ts` pins their parity with it.
 - No schema change, no new column, no change to what is sent to the model.
-- Not an anti-goal to avoid but to name: explore still hides the affected summaries between a flip and the next `codegraph summarize`. Making that gap vanish needs explore to read files (rejected, see B) or the engine to hash differently (rejected, see A).
+- Not an anti-goal to avoid but to name: explore still hides the affected summaries between a flip and the next `projectmap summarize`. Making that gap vanish needs explore to read files (rejected, see B) or the engine to hash differently (rejected, see A).
 - Config files and outline-only files (code over 200 KB) are not re-stamped. Their summary input is not the file's text (key names from the index, an outline from the index), so there is nothing here to compare. They are summarized again as today.
 
 ## Approaches
 
 - **A. Normalize line endings in `hashContent`.** Fixes the cause at the root. Every existing index sees every file as changed once (full re-parse), the five sites above must change in lockstep, and it is the widest change. Rejected.
 - **B. Summaries keep their own line-ending-neutral hash and explore reads each file to check it.** No engine change, but a whole-project question would open hundreds of files (a directory is fresh only if every child file is) and explore stops being light. Rejected.
-- **C. `codegraph summarize` re-stamps rows whose text differs only in line endings. Chosen.** Explore and the engine are untouched.
+- **C. `projectmap summarize` re-stamps rows whose text differs only in line endings. Chosen.** Explore and the engine are untouched.
 
 ## Design (C)
 
@@ -64,7 +64,7 @@ Then: the six summaries test files, the full suite, `npm run gate` (not expected
 
 ## Calls made without asking (change any of them)
 
-- Re-stamp needs `CODEGRAPH_SUMMARIES=1` like any non-dry run, although it sends nothing, to keep one switch.
+- Re-stamp needs `PROJECTMAP_SUMMARIES=1` like any non-dry run, although it sends nothing, to keep one switch.
 - The index-agrees-with-disk check (item 1) is stricter than the existing run, which pairs the index hash with disk text unchecked.
 - The dry-run plan is an upper bound rather than recomputed.
-- One sentence added to the `src/summaries/` paragraph of `AGENTS.md`; no CHANGELOG entry, because `codegraph summarize` is itself unreleased.
+- One sentence added to the `src/summaries/` paragraph of `AGENTS.md`; no CHANGELOG entry, because `projectmap summarize` is itself unreleased.

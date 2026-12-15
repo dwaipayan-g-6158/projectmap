@@ -17,10 +17,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 const MOCK = 'packages/api/__mocks__/acme-shared.tsx';
 const REAL = 'packages/common/utils.tsx';
@@ -124,7 +124,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 }, 60_000);
 
 afterAll(() => {
@@ -205,7 +205,7 @@ describe('sync: adding or deleting a manual mock leaves production code as it wa
       'packages/api/package.json': FILES['packages/api/package.json']!,
       'packages/api/src/handler.tsx': FILES['packages/api/src/handler.tsx']!,
     });
-    const graph = await CodeGraph.init(dir, { index: true });
+    const graph = await ProjectMap.init(dir, { index: true });
     const production = (): string[] =>
       graph.getNodesInFile('packages/api/src/handler.tsx').flatMap((n) =>
         graph.getOutgoingEdges(n.id).filter((e) => e.kind !== 'contains').map((e) => `${e.kind} ${graph.getNode(e.target)!.name}@${graph.getNode(e.target)!.filePath}`)).sort();

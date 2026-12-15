@@ -153,10 +153,10 @@ Windows a checkout or a `git apply` with `core.autocrlf` on writes CRLF and the 
 
 A native build of these grammars must compile the same scanner bytes.
 
-## Native build (codegraph-kernel)
+## Native build (projectmap-kernel)
 
 The native kernel compiles the cfscript and cfquery grammars from
-`codegraph-kernel/grammars/cfml/` (`build.rs`), laid out as upstream lays them out
+`projectmap-kernel/grammars/cfml/` (`build.rs`), laid out as upstream lays them out
 (`cfscript/src/`, `cfquery/src/`, `common/`), so `cfquery/src/scanner.c`'s
 `#include "../../common/scanner.h"` resolves as it does upstream. Every vendored grammar file is
 byte-identical (LF, as git stores it) to the one above: both `parser.c` files, the cfscript
@@ -232,7 +232,7 @@ eleven only when parsed as UTF-16, as the wasm parses it), on macOS and, with th
 
 Also native only: the tree-sitter runtime's assertions are live in the kernel (no `NDEBUG`),
 and on Windows the kernel sets its C runtime's error mode to stderr when it loads
-(`codegraph-kernel/src/crt_error_mode.c`), so a failed one prints and ends the process instead
+(`projectmap-kernel/src/crt_error_mode.c`), so a failed one prints and ends the process instead
 of opening a dialog. The query grammar's fault above was one: before the patch, five of the nine
 tags made a native cfquery parse of v0.26.29 fail `symbol < self->token_count` (`language.c`) on
 Windows.

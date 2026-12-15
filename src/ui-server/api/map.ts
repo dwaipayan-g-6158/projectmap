@@ -34,7 +34,7 @@
  * excluded rides on the payload so the side panel can say so.
  */
 
-import type { CodeGraph } from '../../index';
+import type { ProjectMap } from '../../index';
 import {
   MAX_DEPTH,
   UNCERTAIN_BELOW,
@@ -226,7 +226,7 @@ export function parseMapQuery(query: URLSearchParams): {
   return { root: rawRoot === null ? null : normalizeRoot(rawRoot), depth };
 }
 
-export function buildMap(cg: CodeGraph, projectRoot: string, query: URLSearchParams): WireMapPayload {
+export function buildMap(cg: ProjectMap, projectRoot: string, query: URLSearchParams): WireMapPayload {
   const started = Date.now();
   const { root: requestedRoot, depth: requestedDepth } = parseMapQuery(query);
 

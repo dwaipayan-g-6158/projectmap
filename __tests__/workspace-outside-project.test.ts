@@ -14,13 +14,13 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { loadWorkspacePackages } from '../src/resolution/workspace-packages';
 
 type Files = Record<string, string>;
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.close();
@@ -53,7 +53,7 @@ function issueLayout(app: Record<string, unknown>, extra: Files = {}): string {
 }
 
 async function calleesOfRun(project: string): Promise<string[]> {
-  const cg = CodeGraph.initSync(project);
+  const cg = ProjectMap.initSync(project);
   graphs.push(cg);
   await cg.indexAll();
   const run = cg.searchNodes('run').find((r) => r.node.name === 'run')!;

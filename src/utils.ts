@@ -1,5 +1,5 @@
 /**
- * CodeGraph Utilities
+ * ProjectMap Utilities
  *
  * Common utility functions for memory management, concurrency, batching,
  * and security validation.
@@ -8,7 +8,7 @@
  *
  * @example
  * ```typescript
- * import { Mutex, processInBatches, MemoryMonitor, validatePathWithinRoot } from 'codegraph';
+ * import { Mutex, processInBatches, MemoryMonitor, validatePathWithinRoot } from 'projectmap';
  *
  * // Use mutex for concurrent safety
  * const mutex = new Mutex();
@@ -75,7 +75,7 @@ export const CONFIG_LEAF_LANGUAGES: ReadonlySet<string> = new Set(['yaml', 'prop
  * A config-leaf node is a single key lifted out of a pure config/data file —
  * `kind: 'constant'` in a {@link CONFIG_LEAF_LANGUAGES} language. Its on-disk
  * line is `key = <value>`, and that value is routinely a secret (DB password,
- * API key, JDBC URL with embedded creds). CodeGraph must surface the KEY only
+ * API key, JDBC URL with embedded creds). ProjectMap must surface the KEY only
  * and never read/return the value, or it pushes secrets into agent context
  * unbidden — the value isn't needed for resolution, and an agent that genuinely
  * needs it can read the file directly. (#383)
@@ -156,7 +156,7 @@ export function isMissingPathError(err: unknown): boolean {
  * logical path is inside the root but whose real target points outside it
  * (issue #527). A symlink that stays within the root is still allowed, so
  * legitimate in-tree symlinks keep working. Both content-serving read sinks
- * (codegraph_node `includeCode`, codegraph_explore source) go through here, so
+ * (projectmap_node `includeCode`, projectmap_explore source) go through here, so
  * this is the chokepoint that keeps out-of-root file contents from leaking.
  *
  * `allowSymlinkEscape` waives **only** the realpath-escape rejection (the
@@ -229,7 +229,7 @@ export function validatePathWithinRoot(
 
   // A missing leaf may still sit below an EXISTING symlink. Resolve the
   // nearest existing ancestor before allowing a write path: otherwise
-  // `project/.codegraph/ui -> /outside` plus a missing `trails/` directory
+  // `project/.projectmap/ui -> /outside` plus a missing `trails/` directory
   // passes the lexical check and mkdir follows the symlink out of the root.
   let ancestor = path.dirname(resolved);
   while (isWithinDir(ancestor, normalizedRoot)) {
@@ -363,7 +363,7 @@ export function validateProjectPath(dirPath: string): string | null {
 
 /**
  * The sensitive-folder half of {@link validateProjectPath}: why `dirPath` is,
- * or is inside, a folder CodeGraph never uses as a project, or null. Unlike
+ * or is inside, a folder ProjectMap never uses as a project, or null. Unlike
  * that function it doesn't require the path to exist or be a directory, so it
  * can vet a path a project root is searched for from.
  */
@@ -515,8 +515,8 @@ export class FileLock {
     if (refusal) {
       const who = refusal.state === 'held' && refusal.pid !== undefined ? ` (PID ${refusal.pid})` : '';
       throw new Error(
-        `CodeGraph database is locked by another process${who}. ` +
-        `If this is stale, run 'codegraph unlock' or delete ${this.lockPath}`
+        `ProjectMap database is locked by another process${who}. ` +
+        `If this is stale, run 'projectmap unlock' or delete ${this.lockPath}`
       );
     }
   }
@@ -594,7 +594,7 @@ export class FileLock {
       content = readRegularFileSync(this.lockPath, 'utf-8').trim();
     } catch (err) {
       // Unreadable (or no regular file: a FIFO would park the read) is not proof
-      // the holder is gone: leave it to `codegraph unlock`.
+      // the holder is gone: leave it to `projectmap unlock`.
       return (err as NodeJS.ErrnoException).code === 'ENOENT' ? { state: 'free' } : { state: 'held' };
     }
     if (content === '') {

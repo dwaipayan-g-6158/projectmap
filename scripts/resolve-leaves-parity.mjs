@@ -102,7 +102,7 @@ function printTable(extra = {}) {
 // ---------------------------------------------------------------------------
 
 const SOURCE = new Set(['.py', '.rb', '.rs', '.erl', '.hrl', '.php', '.go', '.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts', '.java', '.cs', '.swift', '.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.hh', '.hxx', '.inl', '.ipp']);
-const SKIP_DIRS = new Set(['.git', 'node_modules', '.codegraph']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', '.projectmap']);
 
 function* sourceFiles(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {

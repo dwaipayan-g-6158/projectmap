@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // extractImportMappings and extractReExports (src/resolution/import-resolver.ts) against their
-// port in the native kernel (codegraph-kernel/src/resolve/import_mappings.rs), list for list
+// port in the native kernel (projectmap-kernel/src/resolve/import_mappings.rs), list for list
 // (docs/design/kernel-resolution.md, "Import mappings and re-exports"). The reference's answer
 // is computed in two child Nodes, one per V8 regexp engine (the interpreter and the compiled
 // code); a text the two answer differently is reported, never compared.

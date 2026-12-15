@@ -1,5 +1,5 @@
 /**
- * The Docs block of a codegraph_explore answer: the project's own prose
+ * The Docs block of a projectmap_explore answer: the project's own prose
  * sections that mention what the query names, or, failing that, that match its
  * words. Excerpts are re-read from disk; a doc edited since the last sync is
  * re-split in memory, so its lines are current.
@@ -288,7 +288,7 @@ export function renderDocFile(projectRoot: string, file: NamedDocFile, kind: str
   if (body.length === 0) return '';
   const out = [...head, ...body, '```'];
   if (ln <= last) {
-    out.push('', 'File continues at line ' + ln + '; ask codegraph_explore for "' + file.path + ':' + ln + '-' + Math.min(last, ln + body.length - 1) + '" to see more.');
+    out.push('', 'File continues at line ' + ln + '; ask projectmap_explore for "' + file.path + ':' + ln + '-' + Math.min(last, ln + body.length - 1) + '" to see more.');
   }
   return out.join('\n');
 }

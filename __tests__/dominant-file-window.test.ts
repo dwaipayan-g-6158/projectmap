@@ -15,10 +15,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 let root: string | undefined;
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 
 afterEach(() => {
   cg?.close();
@@ -34,20 +34,20 @@ function chain(prefix: string, n: number, header = ''): string {
     + `\nexport function ${prefix}${n}() { return 0; }\n`;
 }
 
-async function project(files: Record<string, string>): Promise<CodeGraph> {
+async function project(files: Record<string, string>): Promise<ProjectMap> {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-2578-'));
   for (const [rel, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), text);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
   return cg;
 }
 
-const queries = (g: CodeGraph) => (g as any).queries;
+const queries = (g: ProjectMap) => (g as any).queries;
 
 /** Edges between two symbols of `file`: what the dominant-file ranking counts. */
-function inFileEdges(g: CodeGraph, file: string): number {
+function inFileEdges(g: ProjectMap, file: string): number {
   return ((g as any).db.db.prepare(`
     SELECT COUNT(*) AS n FROM edges e
     JOIN nodes s ON e.source = s.id JOIN nodes t ON e.target = t.id

@@ -12,21 +12,21 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
-  CODEGRAPH_INSTRUCTIONS_BLOCK,
-  CODEGRAPH_SECTION_START,
-  CODEGRAPH_SECTION_END,
+  PROJECTMAP_INSTRUCTIONS_BLOCK,
+  PROJECTMAP_SECTION_START,
+  PROJECTMAP_SECTION_END,
   OPENCODE_INSTRUCTIONS_BLOCK,
 } from '../instructions-template';
 
 /**
- * The MCP-server config block codegraph injects. Same shape across
+ * The MCP-server config block projectmap injects. Same shape across
  * all JSON-shaped agent configs (Claude, Cursor, opencode), only the
  * surrounding wrapper differs. Codex (TOML) builds its own block.
  */
 export function getMcpServerConfig(): { type: string; command: string; args: string[] } {
   return {
     type: 'stdio',
-    command: 'codegraph',
+    command: 'projectmap',
     args: ['serve', '--mcp'],
   };
 }
@@ -59,26 +59,26 @@ export function configDirFromEnv(name: string, fallback: string): string {
  * have a permissions concept can compose this list directly.
  *
  * One server-scoped wildcard rather than a per-tool list. By default only
- * `codegraph_explore` is even LISTED to the agent (see DEFAULT_MCP_TOOLS in
+ * `projectmap_explore` is even LISTED to the agent (see DEFAULT_MCP_TOOLS in
  * mcp/tools.ts), so in practice explore is the only tool this auto-approves —
  * but the wildcard means that if a user re-enables another tool via
- * CODEGRAPH_MCP_TOOLS, it's already pre-approved (no permission prompt, no
+ * PROJECTMAP_MCP_TOOLS, it's already pre-approved (no permission prompt, no
  * hand-editing settings.json), and future tools are covered too. Claude only
  * honors globs after a literal `mcp__<server>__` prefix, so this exact string
- * is the way to allow-all for one server; a bare `mcp__codegraph` or `*` is
+ * is the way to allow-all for one server; a bare `mcp__projectmap` or `*` is
  * ignored. The allowlist gates PROMPTING, not visibility, so a superset here
  * never makes a hidden tool appear.
  */
-export function getCodeGraphPermissions(): string[] {
-  return ['mcp__codegraph__*'];
+export function getProjectMapPermissions(): string[] {
+  return ['mcp__projectmap__*'];
 }
 
 /**
  * Read a JSON file, returning `{}` when missing or unparseable.
  *
  * Read-only, and deliberately silent: every target's `detect()` reads
- * its agent's config on every `codegraph install`, and most of those
- * agents codegraph was never installed into. A warning about a file we
+ * its agent's config on every `projectmap install`, and most of those
+ * agents projectmap was never installed into. A warning about a file we
  * are not going to touch is noise, and a `<path>.backup` beside it is a
  * bug — `install --refresh` promises unconfigured agents are "skipped
  * untouched", and an empty `~/.gemini/config/mcp_config.json` was
@@ -100,14 +100,14 @@ export function readJsonFile(filePath: string): Record<string, any> {
 
 /**
  * Every spelling of the front-load prompt-hook command an installer has
- * written: the launcher on PATH is `codegraph.cmd` on Windows, and a config
+ * written: the launcher on PATH is `projectmap.cmd` on Windows, and a config
  * file can carry the other platform's form across a sync.
  */
-export const PROMPT_HOOK_FORMS = ['codegraph prompt-hook', 'codegraph.cmd prompt-hook'];
+export const PROMPT_HOOK_FORMS = ['projectmap prompt-hook', 'projectmap.cmd prompt-hook'];
 
 /**
- * Whether a hook command runs `codegraph prompt-hook`. Matched by substring so
- * an `npx @colbymchenry/codegraph prompt-hook` form is recognized too.
+ * Whether a hook command runs `projectmap prompt-hook`. Matched by substring so
+ * an `npx @dwaipayan-g-6158/projectmap prompt-hook` form is recognized too.
  */
 export function isPromptHookCommand(command: unknown): boolean {
   return typeof command === 'string' && PROMPT_HOOK_FORMS.some((f) => command.includes(f));
@@ -198,16 +198,16 @@ function linkWriteError(link: string, target: string, cause: unknown): Error {
     ? `${link} is a symbolic link that can't be followed (${why}).`
     : `${link} is a symbolic link to ${target}, which can't be written (${why}).`;
   return Object.assign(
-    new Error(`${message} CodeGraph writes through links and never replaces one with a copy: fix the link or make its file writable, then run this again.`, { cause }),
+    new Error(`${message} ProjectMap writes through links and never replaces one with a copy: fix the link or make its file writable, then run this again.`, { cause }),
     { code },
   );
 }
 
 /**
- * Delete a file that codegraph's change left with nothing of the user's in
+ * Delete a file that projectmap's change left with nothing of the user's in
  * it. A symbolic link is kept instead and `emptied` is written through it:
  * the link is the user's, usually into a shared dotfiles folder, and
- * deleting it would leave codegraph's entry behind in the shared file
+ * deleting it would leave projectmap's entry behind in the shared file
  * (#2721).
  */
 export function removeFileUnlessLinked(filePath: string, emptied: string): void {
@@ -307,7 +307,7 @@ interface MarkedSection {
 /**
  * True when the marker at `at` is alone on its line: only spaces or tabs
  * around it (plus a file-leading BOM, or the `\r` of a CRLF). Every block
- * codegraph has ever written puts its markers on lines of their own, so a
+ * projectmap has ever written puts its markers on lines of their own, so a
  * marker the user quotes inside a sentence is their text, not a block edge.
  */
 function markerOnOwnLine(content: string, at: number, length: number): boolean {
@@ -390,7 +390,7 @@ function dropMarkedSections(content: string, sections: readonly MarkedSection[],
 /**
  * Replace or append a marker-delimited section in a markdown-ish file.
  *
- * Used for the `<!-- CODEGRAPH_START --> ... <!-- CODEGRAPH_END -->` block
+ * Used for the `<!-- PROJECTMAP_START --> ... <!-- PROJECTMAP_END -->` block
  * every target writes into its instructions file. Only the bytes between the
  * first block's markers change: everything outside them — the user's text,
  * their line endings, a missing final newline, a BOM, a stray marker — is
@@ -452,10 +452,10 @@ export function replaceOrAppendMarkedSection(
 }
 
 /**
- * Upsert the CodeGraph instructions block into an agent instructions
+ * Upsert the ProjectMap instructions block into an agent instructions
  * file (CLAUDE.md / AGENTS.md / GEMINI.md). The one write shared by
  * every target — `install`, and the `install --refresh` that
- * `codegraph upgrade` runs: self-heals a stale pre-#529 long block
+ * `projectmap upgrade` runs: self-heals a stale pre-#529 long block
  * (markers match → replaced by the current short one), appends after
  * existing user content otherwise, never changes a byte outside the
  * block (#2506), and reports `unchanged` on byte-equal re-runs so
@@ -465,13 +465,13 @@ export function replaceOrAppendMarkedSection(
  */
 export function upsertInstructionsEntry(
   file: string,
-  block: string = CODEGRAPH_INSTRUCTIONS_BLOCK,
+  block: string = PROJECTMAP_INSTRUCTIONS_BLOCK,
 ): { path: string; action: 'created' | 'updated' | 'unchanged' } {
   const action = replaceOrAppendMarkedSection(
     file,
     blockToWrite(file, block),
-    CODEGRAPH_SECTION_START,
-    CODEGRAPH_SECTION_END,
+    PROJECTMAP_SECTION_START,
+    PROJECTMAP_SECTION_END,
   );
   return { path: file, action: action === 'appended' ? 'updated' : action };
 }
@@ -486,22 +486,22 @@ export function upsertInstructionsEntry(
  * the other agent's block.
  */
 function blockToWrite(file: string, block: string): string {
-  if (block !== CODEGRAPH_INSTRUCTIONS_BLOCK) return block;
+  if (block !== PROJECTMAP_INSTRUCTIONS_BLOCK) return block;
   let content: string;
   try {
     content = fs.readFileSync(file, 'utf-8');
   } catch {
     return block;
   }
-  const first = findMarkedSections(content, CODEGRAPH_SECTION_START, CODEGRAPH_SECTION_END)[0];
+  const first = findMarkedSections(content, PROJECTMAP_SECTION_START, PROJECTMAP_SECTION_END)[0];
   if (!first) return block;
   const existing = withLineBreaks(content.slice(first.start, first.end), '\n');
   return existing === OPENCODE_INSTRUCTIONS_BLOCK ? OPENCODE_INSTRUCTIONS_BLOCK : block;
 }
 
-/** Inverse of `upsertInstructionsEntry`: strip the CodeGraph block from `file`, if it has one. */
+/** Inverse of `upsertInstructionsEntry`: strip the ProjectMap block from `file`, if it has one. */
 export function removeInstructionsEntry(file: string): { path: string; action: 'removed' | 'not-found' | 'kept' } {
-  return { path: file, action: removeMarkedSection(file, CODEGRAPH_SECTION_START, CODEGRAPH_SECTION_END) };
+  return { path: file, action: removeMarkedSection(file, PROJECTMAP_SECTION_START, PROJECTMAP_SECTION_END) };
 }
 
 /**

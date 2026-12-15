@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ToolHandler } from '../src/mcp/tools';
 import { resetKernelForTests } from '../src/extraction/kernel';
 
@@ -25,12 +25,12 @@ import { resetKernelForTests } from '../src/extraction/kernel';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-const kernelBuilt = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const kernelBuilt = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 const ENGINES = [
   { engine: 'wasm', kernel: '0' as string | undefined },
   ...(kernelBuilt ? [{ engine: 'kernel', kernel: undefined as string | undefined }] : []),
@@ -115,9 +115,9 @@ describe.each(ENGINES)('a wrapper component walks its initializer and renders wh
   let saved: string | undefined;
 
   beforeEach(() => {
-    saved = process.env.CODEGRAPH_KERNEL;
-    if (kernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernel;
+    saved = process.env.PROJECTMAP_KERNEL;
+    if (kernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernel;
     resetKernelForTests();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'react-wrap-'));
     for (const [file, text] of Object.entries(FILES)) fs.writeFileSync(path.join(dir, file), text);
@@ -126,14 +126,14 @@ describe.each(ENGINES)('a wrapper component walks its initializer and renders wh
   afterEach(() => {
     cg?.close?.();
     cg = undefined;
-    if (saved === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = saved;
+    if (saved === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = saved;
     resetKernelForTests();
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
   async function index() {
-    cg = await CodeGraph.init(dir, { silent: true });
+    cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     return (cg as any).db.db;
   }
@@ -218,7 +218,7 @@ describe.each(ENGINES)('a wrapper component walks its initializer and renders wh
 
   it('lets explore follow a render flow through the wrapper to the component it wraps', async () => {
     await index();
-    const res = await new ToolHandler(cg).execute('codegraph_explore', { query: 'Page NudeButton ActionButton' });
+    const res = await new ToolHandler(cg).execute('projectmap_explore', { query: 'Page NudeButton ActionButton' });
     const text: string = res.content?.[0]?.text ?? '';
     const flow = text.slice(text.indexOf('**Flow'));
     expect(text).toContain('**Flow');

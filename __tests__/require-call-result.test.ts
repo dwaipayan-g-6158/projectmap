@@ -15,10 +15,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.close();
@@ -27,7 +27,7 @@ afterEach(() => {
   roots = [];
 });
 
-async function index(files: Record<string, string>): Promise<CodeGraph> {
+async function index(files: Record<string, string>): Promise<ProjectMap> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-require-call-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
@@ -35,13 +35,13 @@ async function index(files: Record<string, string>): Promise<CodeGraph> {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, content);
   }
-  const graph = await CodeGraph.init(root, { index: true });
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   return graph;
 }
 
 /** `caller -> file:qualifiedName` for every `calls` edge out of `file`. */
-function callsFrom(graph: CodeGraph, file: string): string[] {
+function callsFrom(graph: ProjectMap, file: string): string[] {
   const out: string[] = [];
   for (const node of graph.getNodesInFile(file)) {
     for (const e of graph.getOutgoingEdges(node.id)) {

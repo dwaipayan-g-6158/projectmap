@@ -1,5 +1,5 @@
 // dart-local-scope.ts (src/resolution/) held to its port in the native kernel
-// (codegraph-kernel/src/resolve/dart_local_scope.rs), function for function
+// (projectmap-kernel/src/resolve/dart_local_scope.rs), function for function
 // (docs/design/kernel-resolution.md, "Dart's local scopes").
 //
 // Shared by scripts/resolve-dart-scopes-proof.mjs (real projects, every short text, the scope

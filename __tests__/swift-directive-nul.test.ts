@@ -42,8 +42,8 @@ import { parseWithinBudget } from '../src/extraction/parse-budget';
 import type { ExtractionResult } from '../src/types';
 
 const KERNEL_PATH =
-  process.env.CODEGRAPH_KERNEL_PATH ||
-  path.join(__dirname, '..', 'codegraph-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'codegraph-kernel.node');
+  process.env.PROJECTMAP_KERNEL_PATH ||
+  path.join(__dirname, '..', 'projectmap-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'projectmap-kernel.node');
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 const BUDGET_MS = 10_000;
 
@@ -209,18 +209,18 @@ function assertDirectivesPinned(label: string, dump: string, kase: Case): void {
 
 type DebugKernel = { debugTree(language: string, content: string, encoding: string, parseBudgetMs?: number): string };
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 /** The reference's extraction (the wasm path), whatever the environment routes. */
 function viaReference(filePath: string, source: string): ExtractionResult {
-  const before = process.env.CODEGRAPH_KERNEL;
-  process.env.CODEGRAPH_KERNEL = '0';
+  const before = process.env.PROJECTMAP_KERNEL;
+  process.env.PROJECTMAP_KERNEL = '0';
   try {
     return extractFromSource(filePath, source, 'swift');
   } finally {
-    if (before === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = before;
+    if (before === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = before;
   }
 }
 
@@ -280,8 +280,8 @@ describe('a NUL character right after a Swift compiler directive', () => {
         assertDirectivesPinned(`${kase.name}: native UTF-8`, kernel.debugTree('swift', kase.text, 'utf8', BUDGET_MS), kase);
 
         // Swift's policy reads an all-ASCII text natively, error or not.
-        process.env.CODEGRAPH_KERNEL_LANGS = 'swift';
-        delete process.env.CODEGRAPH_KERNEL;
+        process.env.PROJECTMAP_KERNEL_LANGS = 'swift';
+        delete process.env.PROJECTMAP_KERNEL;
         const viaKernel = tryKernelExtract('Sources/Directive.swift', kase.text, 'swift');
         expect(viaKernel, `${kase.name}: the kernel reads the text`).not.toBeNull();
         const k = canon(viaKernel!);

@@ -11,11 +11,11 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 describe('a Python call on an element of a collection', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.destroy();
@@ -28,7 +28,7 @@ describe('a Python call on an element of a collection', () => {
   async function calls(source: string, fn: string): Promise<Array<[number, string]>> {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-py-subscript-'));
     fs.writeFileSync(path.join(root, 'a.py'), source);
-    const graph = (cg = await CodeGraph.init(root, { index: true }));
+    const graph = (cg = await ProjectMap.init(root, { index: true }));
     const node = graph.getNodesByName(fn).find((n) => n.kind === 'function' || n.kind === 'method')!;
     return graph
       .getOutgoingEdges(node.id)
@@ -147,7 +147,7 @@ describe('a Python call on an element of a collection', () => {
       ].join('\n'),
     };
     for (const [rel, content] of Object.entries(files)) fs.writeFileSync(path.join(root, rel), content);
-    const graph = (cg = await CodeGraph.init(root, { index: true }));
+    const graph = (cg = await ProjectMap.init(root, { index: true }));
     const f = graph.getNodesByName('f').find((n) => n.kind === 'function')!;
     expect(graph.getOutgoingEdges(f.id).filter((e) => e.kind === 'calls').map((e) => graph.getNode(e.target)!.qualifiedName))
       .toEqual(['Log::get_message']);

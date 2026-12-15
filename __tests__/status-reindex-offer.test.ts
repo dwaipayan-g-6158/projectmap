@@ -1,10 +1,10 @@
 /**
- * `codegraph status` offers to rebuild an out-of-date index.
+ * `projectmap status` offers to rebuild an out-of-date index.
  *
  * An index an older engine built (or one read before the project's frameworks
  * changed) is not rebuilt silently: status says why, and in an interactive
  * terminal asks once whether to rebuild now. A yes runs the rebuild
- * `codegraph index` runs; a no, or a run nobody can answer, prints the hints
+ * `projectmap index` runs; a no, or a run nobody can answer, prints the hints
  * status always printed. The offer's decisions are tested on the module; the
  * non-interactive path, which scripts and CI see, on the built binary.
  */
@@ -13,7 +13,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { EXTRACTION_VERSION } from '../src/extraction/extraction-version';
 import {
   canAskInTerminal,
@@ -23,15 +23,15 @@ import {
   type ReindexReason,
 } from '../src/bin/reindex-offer';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 const OLDER_ENGINE: ReindexReason = {
   warning: "Index was built by v0.1.0; re-index to pick up this engine's improvements.",
-  hint: 'Run "codegraph index" for a full rebuild',
+  hint: 'Run "projectmap index" for a full rebuild',
 };
 const FRAMEWORKS: ReindexReason = {
   warning: 'Frameworks changed since the last full index (added express); files indexed before then were read without the change.',
-  hint: 'Run "codegraph index" to re-index every file with them',
+  hint: 'Run "projectmap index" to re-index every file with them',
 };
 
 function recorder(interactive: boolean, answer: boolean) {
@@ -101,13 +101,13 @@ describe('offerReindex', () => {
   });
 });
 
-describe('codegraph status on an out-of-date index, not interactive', () => {
+describe('projectmap status on an out-of-date index, not interactive', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-status-offer-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-status-offer-'));
     fs.writeFileSync(path.join(dir, 'a.ts'), 'export function a() { return 1; }\n');
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     await cg.indexAll();
     const writer = cg as unknown as { queries: { setMetadata(key: string, value: string): void } };
     writer.queries.setMetadata('indexed_with_version', '0.1.0');
@@ -124,14 +124,14 @@ describe('codegraph status on an out-of-date index, not interactive', () => {
     return execFileSync(process.execPath, [BIN, 'status', ...args], {
       cwd: dir,
       encoding: 'utf-8',
-      env: { ...process.env, CODEGRAPH_NO_DAEMON: '1' },
+      env: { ...process.env, PROJECTMAP_NO_DAEMON: '1' },
       stdio: ['pipe', 'pipe', 'pipe'],
       input: 'y\n',
     });
   }
 
   function stampedExtractionVersion(): string | null {
-    const cg = CodeGraph.openSync(dir, { readOnly: true });
+    const cg = ProjectMap.openSync(dir, { readOnly: true });
     try {
       return (cg as unknown as { queries: { getMetadata(key: string): string | null } })
         .queries.getMetadata('indexed_with_extraction_version');
@@ -143,7 +143,7 @@ describe('codegraph status on an out-of-date index, not interactive', () => {
   it('prints the warning and the command, asks nothing, and leaves the index alone', () => {
     const out = status();
     expect(out).toContain("Index was built by v0.1.0; re-index to pick up this engine's improvements.");
-    expect(out).toContain('Run "codegraph index" for a full rebuild');
+    expect(out).toContain('Run "projectmap index" for a full rebuild');
     expect(out).not.toContain('Rebuild the index now?');
     expect(out).not.toContain('Indexing project');
     // Never "up to date" above the warning that says it is out of date.

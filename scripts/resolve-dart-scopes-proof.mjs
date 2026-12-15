@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // dart-local-scope.ts (src/resolution/) against its port in the native kernel
-// (codegraph-kernel/src/resolve/dart_local_scope.rs): the scopes of a text, isDartLocallyBound,
+// (projectmap-kernel/src/resolve/dart_local_scope.rs): the scopes of a text, isDartLocallyBound,
 // gateDartLocal's decision, nameColumn, the two blanking passes and every hand-written pattern
 // (docs/design/kernel-resolution.md, "Dart's local scopes").
 //

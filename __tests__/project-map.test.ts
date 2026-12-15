@@ -7,12 +7,12 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { computeProjectMap, readMapFiles, resolveMapView } from '../src/graph/project-map';
 import { buildMap, resetMapCache } from '../src/ui-server/api/map';
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 function put(rel: string, text: string): void {
   const file = path.join(dir, rel);
@@ -25,7 +25,7 @@ beforeAll(async () => {
   put('src/db/store.ts', 'export function openStore() { return 1; }\nexport function readRow() { return openStore(); }\n');
   put('src/api/handler.ts', "import { readRow } from '../db/store';\nexport function handle() { return readRow(); }\n");
   put('src/index.ts', "import { handle } from './api/handler';\nexport function main() { return handle(); }\n");
-  cg = await CodeGraph.init(dir, { index: true });
+  cg = await ProjectMap.init(dir, { index: true });
 });
 
 afterAll(() => {

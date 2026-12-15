@@ -22,7 +22,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { AgentTarget, DetectionResult, InstallOptions, Location, WriteResult } from './types';
-import { hasCodegraphServer, removeCodegraphServer, upsertCodegraphServer } from './json-config';
+import { hasProjectmapServer, removeProjectmapServer, upsertProjectmapServer } from './json-config';
 import { getStdioServerConfig } from './shared';
 
 function configDir(): string {
@@ -47,7 +47,7 @@ class WindsurfTarget implements AgentTarget {
     const file = mcpConfigPath();
     return {
       installed: fs.existsSync(configDir()),
-      alreadyConfigured: hasCodegraphServer(file),
+      alreadyConfigured: hasProjectmapServer(file),
       configPath: file,
     };
   }
@@ -57,19 +57,19 @@ class WindsurfTarget implements AgentTarget {
       return { files: [], notes: ['Windsurf has no project-local MCP config — re-run with --location=global.'] };
     }
     return {
-      files: [upsertCodegraphServer(mcpConfigPath(), getStdioServerConfig())],
-      notes: ['Restart Windsurf, or refresh its MCP list, to load CodeGraph.'],
+      files: [upsertProjectmapServer(mcpConfigPath(), getStdioServerConfig())],
+      notes: ['Restart Windsurf, or refresh its MCP list, to load ProjectMap.'],
     };
   }
 
   uninstall(loc: Location): WriteResult {
     if (loc !== 'global') return { files: [] };
-    return { files: [removeCodegraphServer(mcpConfigPath())] };
+    return { files: [removeProjectmapServer(mcpConfigPath())] };
   }
 
   printConfig(loc: Location): string {
     if (loc !== 'global') return '# Windsurf has no project-local MCP config — use --location=global.\n';
-    const snippet = JSON.stringify({ mcpServers: { codegraph: getStdioServerConfig() } }, null, 2);
+    const snippet = JSON.stringify({ mcpServers: { projectmap: getStdioServerConfig() } }, null, 2);
     return `# Add to ${mcpConfigPath()}\n\n${snippet}\n`;
   }
 

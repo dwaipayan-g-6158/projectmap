@@ -15,11 +15,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 describe('a call written on this never links a lexical binding', () => {
   let dir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-this-binding-'));
@@ -31,17 +31,17 @@ describe('a call written on this never links a lexical binding', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  async function index(files: Record<string, string>): Promise<CodeGraph> {
+  async function index(files: Record<string, string>): Promise<ProjectMap> {
     for (const [rel, body] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), body);
     }
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
     return cg;
   }
 
   /** `kind name@file:line` of every `calls` edge out of the file's nodes (the file itself included), by call line. */
-  function callsFrom(g: CodeGraph, file: string): string[] {
+  function callsFrom(g: ProjectMap, file: string): string[] {
     const sources = new Set([`file:${file}`, ...g.getNodesInFile(file).map((n) => n.id)]);
     return [...sources]
       .flatMap((id) => g.getOutgoingEdges(id).filter((e) => e.kind === 'calls'))

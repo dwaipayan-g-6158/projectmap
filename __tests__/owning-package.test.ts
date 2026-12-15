@@ -1,10 +1,10 @@
 /**
- * `codegraph files --format package` and `codegraph_files` `format: "package"`
+ * `projectmap files --format package` and `projectmap_files` `format: "package"`
  * (#1871): a file's package is the nearest manifest above it that names one.
  *
  * Manifests are not indexed, so the walk reads the disk. These pin what it stops
  * on, what it refuses to read, and that the listing is opt-in: nothing else
- * `codegraph files` prints changes.
+ * `projectmap files` prints changes.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -12,7 +12,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler, tools } from '../src/mcp/tools';
 import { MAX_SOURCE_FILE_SIZE_BYTES } from '../src/file-limits';
 import {
@@ -22,7 +22,7 @@ import {
   packageListingTitle,
 } from '../src/graph/owning-package';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 // These index a project and spawn the real CLI, up to several times a test.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -41,7 +41,7 @@ describe('owning package of a file', () => {
   let root: string;
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-owning-package-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-owning-package-'));
   });
 
   afterEach(() => {
@@ -131,7 +131,7 @@ describe('owning package of a file', () => {
   });
 
   it('does not read a manifest reached through a link out of the project', () => {
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-owning-outside-'));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-owning-outside-'));
     try {
       manifest(outside, 'package.json', { name: 'from-outside' });
       manifest(root, 'package.json', { name: 'workspace-root' });
@@ -204,14 +204,14 @@ describe('listing an indexed project by package', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-files-package-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-files-package-'));
     manifest(dir, 'package.json', { private: true });
     manifest(dir, 'apps/api/package.json', { name: '@acme/api' });
     manifest(dir, 'apps/web/package.json', { name: '@acme/web' });
     write(dir, 'apps/api/src/handler.ts', 'export function handler() { return 1; }\n');
     write(dir, 'apps/web/src/view.ts', 'export function view() { return 2; }\n');
     write(dir, 'scripts/tool.ts', 'export function tool() { return 3; }\n');
-    const cg = await CodeGraph.init(dir, { config: { include: ['**/*.ts'], exclude: [] } });
+    const cg = await ProjectMap.init(dir, { config: { include: ['**/*.ts'], exclude: [] } });
     await cg.indexAll();
     cg.destroy();
   });
@@ -220,19 +220,19 @@ describe('listing an indexed project by package', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  function codegraph(...args: string[]): string {
+  function projectmap(...args: string[]): string {
     return execFileSync(process.execPath, [BIN, ...args, '--path', dir], {
       encoding: 'utf-8',
-      env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', NO_COLOR: '1' },
+      env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', NO_COLOR: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   }
 
-  describe('codegraph_files', () => {
+  describe('projectmap_files', () => {
     async function listed(args: Record<string, unknown>): Promise<string> {
-      const cg = await CodeGraph.open(dir);
+      const cg = await ProjectMap.open(dir);
       try {
-        const result = await new ToolHandler(cg).execute('codegraph_files', { format: 'package', ...args });
+        const result = await new ToolHandler(cg).execute('projectmap_files', { format: 'package', ...args });
         expect(result.isError).toBeFalsy();
         return result.content[0]!.text as string;
       } finally {
@@ -241,7 +241,7 @@ describe('listing an indexed project by package', () => {
     }
 
     it('offers the format in its schema', () => {
-      const files = tools.find((tool) => tool.name === 'codegraph_files')!;
+      const files = tools.find((tool) => tool.name === 'projectmap_files')!;
       expect(files.inputSchema.properties.format.enum).toContain('package');
     });
 
@@ -289,9 +289,9 @@ describe('listing an indexed project by package', () => {
     });
   });
 
-  describe('codegraph files', () => {
+  describe('projectmap files', () => {
     it('prints sections when asked for --format package', () => {
-      const out = codegraph('files', '--format', 'package', '--no-metadata');
+      const out = projectmap('files', '--format', 'package', '--no-metadata');
 
       expect(out).toContain('Files by Package (3 files, 2 packages):');
       expect(out).toContain('@acme/api in apps/api (1 file):\n  apps/api/src/handler.ts\n');
@@ -300,13 +300,13 @@ describe('listing an indexed project by package', () => {
     });
 
     it('shows metadata unless told not to', () => {
-      expect(codegraph('files', '--format', 'package')).toMatch(
+      expect(projectmap('files', '--format', 'package')).toMatch(
         /apps\/api\/src\/handler\.ts \(typescript, \d+ symbols\)/,
       );
     });
 
     it('applies --filter before grouping', () => {
-      const out = codegraph('files', '--format', 'package', '--filter', 'apps/web');
+      const out = projectmap('files', '--format', 'package', '--filter', 'apps/web');
 
       expect(out).toContain('Files by Package (1 file, 1 package):');
       expect(out).not.toContain('@acme/api');
@@ -319,19 +319,19 @@ describe('listing an indexed project by package', () => {
     });
 
     it('still prints a tree by default', () => {
-      const out = codegraph('files');
+      const out = projectmap('files');
 
       expect(out).toContain('Project Structure (3 files):');
       expect(out).not.toContain('Files by Package');
     });
 
     it('keeps the --json shape, with or without the format', () => {
-      const plain = JSON.parse(codegraph('files', '--json')) as Array<Record<string, unknown>>;
+      const plain = JSON.parse(projectmap('files', '--json')) as Array<Record<string, unknown>>;
 
       expect(plain.map((file) => Object.keys(file).sort())).toEqual(
         plain.map(() => ['errors', 'isTest', 'language', 'nodeCount', 'path', 'size']),
       );
-      expect(JSON.parse(codegraph('files', '--json', '--format', 'package'))).toEqual(plain);
+      expect(JSON.parse(projectmap('files', '--json', '--format', 'package'))).toEqual(plain);
     });
   });
 });

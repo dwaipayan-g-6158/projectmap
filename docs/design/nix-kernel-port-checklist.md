@@ -70,7 +70,7 @@ EXTENSION_MAP (grammars.ts:144). No content sniffing, no dialect, no preParse.
   - `LICENSE` `c1b72e50266464ec5118d26200e17bf1f472d142e62ab637e1ffc23986657a78`
   (all LF, from a `core.autocrlf=false` checkout — an autocrlf checkout
   hashes the scanner and LICENSE differently; the generated parser.c is LF
-  either way). Vendored at `codegraph-kernel/grammars/nix/`, compiled in
+  either way). Vendored at `projectmap-kernel/grammars/nix/`, compiled in
   `build.rs`.
 - **Table identity with the shipped wasm (the proof):** the regenerated
   parser.c built to wasm (emsdk 4.0.4) is NOT byte-identical to the shipped
@@ -108,7 +108,7 @@ EXTENSION_MAP (grammars.ts:144). No content sniffing, no dialect, no preParse.
    pass (callback-synthesizer.ts:4876, :5447) — which reads stored
    `variable`/`function` node names after extraction. All stay TS-side; the
    walker only has to emit the same nodes/refs.
-3. **One walker module** `codegraph-kernel/src/nix.rs`, structured like
+3. **One walker module** `projectmap-kernel/src/nix.rs`, structured like
    `rlang.rs`: file node, ONE `visit` implementing dispatchNode's hook-first
    rule, the hook transcription, pre-order recursion over named children.
 4. **Tree ancestors are tracked, not asked for.** nix.ts calls `.parent`
@@ -388,7 +388,7 @@ after the survey.
   nix-darwin 232/232, home-manager 3,980/3,980, **all of nixpkgs
   45,748/45,748** (1,677,028 nodes / 1,631,280 edges / 393,835 refs, the 4
   files over 1 MiB included) — 0 diffs, **0 deferrals** everywhere.
-- **Full-index dumps** (`codegraph init -y` per arm, `dump-graph.mjs`,
+- **Full-index dumps** (`projectmap init -y` per arm, `dump-graph.mjs`,
   compared as streams): byte-identical on nix-darwin (20,548 lines),
   home-manager (193,591), nixpkgs `lib/` (32,411) and nixpkgs
   `nixos/modules/` (455,546), every init exit 0. `compare-graphs.mjs` against

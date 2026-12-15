@@ -103,10 +103,10 @@ npx tree-sitter build --wasm -o tree-sitter-cobol.wasm   # needs emscripten or D
 The patches are written to be upstreamable — each is independent and comes
 with the failing construct documented above.
 
-## Native build (codegraph-kernel)
+## Native build (projectmap-kernel)
 
 The native kernel compiles the same grammar from
-`codegraph-kernel/grammars/cobol/` (`build.rs`): `parser.c` is
+`projectmap-kernel/grammars/cobol/` (`build.rs`): `parser.c` is
 `tree-sitter generate --abi 14` from tree-sitter-cli 0.25.10 on the patched
 `grammar.js` above (sha256 `b36ffd31…`, 39,534,142 bytes; 0.25.10 rather than
 0.24.5, since its tables come out the same: every nextState row and lookahead

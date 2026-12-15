@@ -66,10 +66,10 @@ function startProxy(script: string, env: Record<string, string> = {}): Proxy {
   const child = spawn(process.execPath, ['-e', PRELUDE + script], {
     env: {
       ...process.env,
-      CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_PROMPT_HOOK: '1',
-      CODEGRAPH_NO_WATCHDOG: '1', CODEGRAPH_PPID_POLL_MS: '0',
-      CODEGRAPH_STARTUP_HANDSHAKE_TIMEOUT_MS: '0',
-      CODEGRAPH_DAEMON_RETRY_MS: '200',
+      PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_PROMPT_HOOK: '1',
+      PROJECTMAP_NO_WATCHDOG: '1', PROJECTMAP_PPID_POLL_MS: '0',
+      PROJECTMAP_STARTUP_HANDSHAKE_TIMEOUT_MS: '0',
+      PROJECTMAP_DAEMON_RETRY_MS: '200',
       ...env,
     },
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -148,7 +148,7 @@ describe('local proxy shutdown (#2311)', () => {
         },
         makeEngine: makeEngine({ readOnly: true, callMs: 10000, stopMs: 1500 }),
       }));
-    `, { CODEGRAPH_PPID_POLL_MS: '50', CODEGRAPH_HOST_PPID: String(host.pid) });
+    `, { PROJECTMAP_PPID_POLL_MS: '50', PROJECTMAP_HOST_PPID: String(host.pid) });
     try {
       proxy.write(INITIALIZE);
       proxy.write(toolCall(2));

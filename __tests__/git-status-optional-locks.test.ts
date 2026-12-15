@@ -17,7 +17,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { getGitChangedFiles } from '../src/extraction/index';
 
 function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env): string {
@@ -81,19 +81,19 @@ describe('change detection never takes the git index lock (#3295)', () => {
   });
 
   it('a sync and a status check leave .git/index untouched', async () => {
-    const cg = await CodeGraph.init(root);
+    const cg = await ProjectMap.init(root);
     try {
       await cg.indexAll();
       const file = path.join(root, 'src', 'c.ts');
       expectPlainStatusWritesIndex(file, 3600);
 
-      // `codegraph sync` and the watcher's syncs.
+      // `projectmap sync` and the watcher's syncs.
       staleStatInfo(file, 7200);
       let before = indexBytes();
       await cg.sync();
       expect(indexBytes().equals(before)).toBe(true);
 
-      // `codegraph status` and the MCP freshness checks.
+      // `projectmap status` and the MCP freshness checks.
       staleStatInfo(file, 10800);
       before = indexBytes();
       cg.getChangedFiles();

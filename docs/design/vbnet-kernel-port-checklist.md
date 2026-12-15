@@ -1,9 +1,9 @@
 # VB.NET kernel port — the bug-for-bug checklist
 
-**Status: PORT COMPLETE (2026-11-30)** — walker `codegraph-kernel/src/vbnet.rs`, every gate passed (§Results). This doc stays the quirk reference for the walker.
+**Status: PORT COMPLETE (2026-11-30)** — walker `projectmap-kernel/src/vbnet.rs`, every gate passed (§Results). This doc stays the quirk reference for the walker.
 Survey basis: every TS-side branch a `.vb` file exercises, with file:line
 anchors as of base **`1dd70eb2`** (main, the 1.6.7 release). Every behaviour
-claim below was **probed against the real `dist/` extractor** (`CODEGRAPH_KERNEL=0`,
+claim below was **probed against the real `dist/` extractor** (`PROJECTMAP_KERNEL=0`,
 the shipped wasm) — probe sources and outputs in the kit
 (`D:\cgwork\rkport\vbnet\probes\p1.vb`, `p2.vb`, `*.tree.txt`, `*.ext.txt`;
 `tools/probe.mjs` prints the tree and the reference result). Read WITH
@@ -38,7 +38,7 @@ csharp checklist (format precedent; `csharp.rs` is the walker skeleton).
   (`SYMBOL_COUNT 498 + ALIAS_COUNT 0`), `fieldCount` **52**
   (`FIELD_COUNT 52`), 2 external tokens. The grammar-parity row compares the
   node-kind and field tables id by id.
-- **Route B (vendored C)**, `codegraph-kernel/grammars/vbnet/`, compiled in
+- **Route B (vendored C)**, `projectmap-kernel/grammars/vbnet/`, compiled in
   `build.rs` like kotlin/lua/scala/dart/swift. No crates.io crate exists.
   Scanner is plain C99 (`string.h`, `wctype.h`); no `_Static_assert`.
 - **No wasm change.** No grammar bump, no `EXTRACTION_VERSION` bump.
@@ -405,7 +405,7 @@ label).
   `Update` in both; the parallel resolver pool picks either for `x.Update`
   calls, so three default-mode indexes of the same tree gave three different
   dumps on the reference arm alone (5 edges differ). With
-  `CODEGRAPH_NO_PARALLEL_RESOLVE=1` both arms are deterministic and
+  `PROJECTMAP_NO_PARALLEL_RESOLVE=1` both arms are deterministic and
   identical. Resolution-side, language-independent in principle.
 - The quirk list above (nested-generic `Base)`, alias-as-module, `Const`
   fields as `field`, modifier-as-type signatures, unindexed interface
@@ -417,7 +417,7 @@ label).
   (the 3 warnings are pre-existing, go.rs/rustlang.rs). `cargo clippy
   --release`: nothing in vbnet.rs (one `unnecessary_to_owned` fixed); the 31
   findings it still reports are in other modules and predate this port.
-- **Kernel suites:** `CODEGRAPH_KERNEL_EXPECT=1 npx vitest run
+- **Kernel suites:** `PROJECTMAP_KERNEL_EXPECT=1 npx vitest run
   __tests__/kernel-*.test.ts` — 20 files, 356 tests, all green (incl. the new
   kernel-vbnet-parity suite, the grammar-parity row and vbnet in the
   deep-nesting guard).
@@ -434,14 +434,14 @@ label).
 
   Every deferral count equals the wasm's own parse-error count for those
   files (table above): the walker defers exactly the erroring trees.
-- **Full-index dumps** (`codegraph init -y` per arm, private HOME,
-  `CODEGRAPH_DIR` per arm, every CLI step exit 0): byte-identical on
+- **Full-index dumps** (`projectmap init -y` per arm, private HOME,
+  `PROJECTMAP_DIR` per arm, every CLI step exit 0): byte-identical on
   CompactGUI (9,761 lines), PolicyPlus (16,405), PCL (41,139), staxrip
   (134,141), SCrawler (91,107); roslyn VB Portable (347,505) identical under
-  `CODEGRAPH_NO_PARALLEL_RESOLVE=1` (twice), varying in default mode on both
+  `PROJECTMAP_NO_PARALLEL_RESOLVE=1` (twice), varying in default mode on both
   arms (above). `compare-graphs.mjs` base `dist` (1dd70eb2) against this
   branch's over the six repos + `__tests__/fixtures`: 7 the same, 0 differ,
-  with the kernel and with `CODEGRAPH_KERNEL=0`.
+  with the kernel and with `PROJECTMAP_KERNEL=0`.
 - **Large files** (`other-languages.mjs`, kernel / reference, s):
   `vbnet/members` 1.0 / 1.1 · 2.9 / 3.1 · 6.6 / 7.4 at 0.3 · 1.2 · 3.9 MB;
   `vbnet/hex` 0.4 / 0.4 · 0.5 / 0.5 · 0.6 / 0.7; `vbnet/comments` 0.4 / 0.4 ·

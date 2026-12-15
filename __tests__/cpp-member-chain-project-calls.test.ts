@@ -11,17 +11,17 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { Node } from '../src/types';
 
 const lines = (...l: string[]): string => [...l, ''].join('\n');
 
 describe('a C++ call on a member chain of a project class', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-member-chain-project-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-member-chain-project-'));
     const write = (file: string, text: string): void => {
       fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       fs.writeFileSync(path.join(root, file), text);
@@ -131,7 +131,7 @@ describe('a C++ call on a member chain of a project class', () => {
       '  ThreadState state_;',
       '};',
     ));
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 120_000);
 
   afterAll(() => {

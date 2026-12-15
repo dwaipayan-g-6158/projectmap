@@ -17,7 +17,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { tryKernelExtract, resetKernelForTests } from '../src/extraction/kernel';
@@ -26,12 +26,12 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 
 const GO_MOD = 'module example.com/app\n\ngo 1.22\n';
 
@@ -133,7 +133,7 @@ function runRefs(result: ExtractionResult): string[] {
     .map((r) => `${byId.get(r.fromNodeId)?.name} L${r.line}`);
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 describe('a Go function value keeps its reference past a shadowing local (#2596)', () => {
   let savedEnv: Record<string, string | undefined> = {};
@@ -158,11 +158,11 @@ describe('a Go function value keeps its reference past a shadowing local (#2596)
 
   function extract(backend: 'kernel' | 'wasm', source: string): ExtractionResult {
     if (backend === 'wasm') {
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       return extractFromSource('main.go', source, 'go');
     }
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const result = tryKernelExtract('main.go', source, 'go');
     expect(result, 'kernel extraction of main.go').not.toBeNull();
     return result!;
@@ -214,13 +214,13 @@ describe('a Go function value keeps its reference past a shadowing local (#2596)
 
 describe('the references a function keeps to the package function (#2596)', () => {
   let tempDir: string;
-  let cg: CodeGraph | null = null;
+  let cg: ProjectMap | null = null;
 
   beforeAll(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-2596-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-2596-'));
     fs.writeFileSync(path.join(tempDir, 'go.mod'), GO_MOD);
     fs.writeFileSync(path.join(tempDir, 'main.go'), MAIN_GO);
-    cg = await CodeGraph.init(tempDir, { index: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     cg.resolveReferences();
   }, 120_000);
 

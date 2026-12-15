@@ -37,13 +37,13 @@ import type { ExtractionResult } from '../src/types';
 const DEFAULT_KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-// The loader takes CODEGRAPH_KERNEL_PATH first: the child loads the binary the test process does.
-const KERNEL_PATH = process.env.CODEGRAPH_KERNEL_PATH || DEFAULT_KERNEL_PATH;
+// The loader takes PROJECTMAP_KERNEL_PATH first: the child loads the binary the test process does.
+const KERNEL_PATH = process.env.PROJECTMAP_KERNEL_PATH || DEFAULT_KERNEL_PATH;
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 const BUDGET_MS = 10_000;
 
@@ -158,18 +158,18 @@ function wasmDump(text: string): string {
 
 type DebugKernel = { debugTree(language: string, content: string, encoding: string, parseBudgetMs?: number): string };
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 /** The reference's extraction (the wasm path), whatever the environment routes. */
 function viaReference(filePath: string, source: string): ExtractionResult {
-  const before = process.env.CODEGRAPH_KERNEL;
-  process.env.CODEGRAPH_KERNEL = '0';
+  const before = process.env.PROJECTMAP_KERNEL;
+  process.env.PROJECTMAP_KERNEL = '0';
   try {
     return extractFromSource(filePath, source, 'ruby');
   } finally {
-    if (before === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = before;
+    if (before === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = before;
   }
 }
 
@@ -262,8 +262,8 @@ describe('a Ruby heredoc word of 256 characters or more', () => {
       wasmDump(source)
     );
 
-    process.env.CODEGRAPH_KERNEL_LANGS = 'ruby';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'ruby';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('lib/long_word.rb', source, 'ruby');
     const errorTree = kernel.debugTree('ruby', source, 'utf8', BUDGET_MS).startsWith('E');
     if (viaKernel === null) {

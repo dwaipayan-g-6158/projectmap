@@ -16,13 +16,13 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { DatabaseConnection, getDatabasePath } from '../src/db';
 
 type Files = Record<string, string>;
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.close();
@@ -44,14 +44,14 @@ function write(root: string, files: Files): void {
   }
 }
 
-async function index(root: string): Promise<CodeGraph> {
-  const graph = await CodeGraph.init(root, { index: true });
+async function index(root: string): Promise<ProjectMap> {
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   return graph;
 }
 
 /** Every edge by its ends' natural keys, and every reference left unresolved. */
-function stateOf(root: string, graph: CodeGraph): string[] {
+function stateOf(root: string, graph: ProjectMap): string[] {
   const keys = new Map(
     graph.getFiles()
       .flatMap((file) => graph.getNodesInFile(file.path))
@@ -72,7 +72,7 @@ function stateOf(root: string, graph: CodeGraph): string[] {
 }
 
 /** Where `bar`'s call to `foo` lands: `<file>::<qualified name>`, or nothing. */
-function fooCalledBy(graph: CodeGraph): string[] {
+function fooCalledBy(graph: ProjectMap): string[] {
   const bar = graph.getNodesByQualifiedName('bar')[0]!;
   return graph.getOutgoingEdges(bar.id)
     .filter((e) => e.kind === 'calls')
@@ -81,7 +81,7 @@ function fooCalledBy(graph: CodeGraph): string[] {
 }
 
 /** Index `before`, write `after` over it, sync (scoped to `paths` when given); return the graph and a full index of the final tree. */
-async function syncEdit(before: Files, after: Files, paths?: string[]): Promise<{ root: string; graph: CodeGraph; full: string[] }> {
+async function syncEdit(before: Files, after: Files, paths?: string[]): Promise<{ root: string; graph: ProjectMap; full: string[] }> {
   const root = tempRoot();
   write(root, before);
   const graph = await index(root);
@@ -151,7 +151,7 @@ describe('a sync follows a barrel whose re-export points elsewhere (#2978)', () 
     const root = tempRoot();
     write(root, before);
     const graph = await index(root);
-    const runTargets = (g: CodeGraph) => g.getOutgoingEdges(g.getNodesByQualifiedName('make')[0]!.id)
+    const runTargets = (g: ProjectMap) => g.getOutgoingEdges(g.getNodesByQualifiedName('make')[0]!.id)
       .filter((e) => e.kind === 'calls' && e.metadata?.refName === 'w.run')
       .map((e) => `${g.getNode(e.target)!.filePath}::${g.getNode(e.target)!.qualifiedName}`);
     expect(runTargets(graph)).toEqual(['src/a.ts::Widget::run']);

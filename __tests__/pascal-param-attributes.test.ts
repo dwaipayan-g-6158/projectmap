@@ -13,7 +13,7 @@ import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { preParsePascal } from '../src/extraction/languages/pascal-preparse';
@@ -210,7 +210,7 @@ end.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-pascal-attr-'));
     try {
       fs.writeFileSync(path.join(dir, 'Min.pas'), MIN_PAS);
-      const cg = await CodeGraph.init(dir, { index: true });
+      const cg = await ProjectMap.init(dir, { index: true });
       try {
         const after = cg.getNodesByKind('method').find((n) => n.qualifiedName === 'TMin::After');
         expect(after).toBeDefined();

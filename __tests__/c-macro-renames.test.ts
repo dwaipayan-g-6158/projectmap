@@ -14,11 +14,11 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 describe('a C or C++ type a macro renames', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.destroy();
@@ -34,7 +34,7 @@ describe('a C or C++ type a macro renames', () => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    const graph = (cg = await CodeGraph.init(root, { index: true }));
+    const graph = (cg = await ProjectMap.init(root, { index: true }));
     return (holder) => {
       const node = graph.getNodesByName(holder).find((n) => n.kind === 'struct' || n.kind === 'type_alias' || n.kind === 'class');
       expect(node, holder).toBeDefined();

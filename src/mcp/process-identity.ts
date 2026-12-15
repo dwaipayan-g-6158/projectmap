@@ -2,10 +2,10 @@
  * What the OS says a running process is, for judging a lock file that names it
  * (#2770).
  *
- * A pid in `.codegraph/daemon.pid` proves nothing once the OS has given that
+ * A pid in `.projectmap/daemon.pid` proves nothing once the OS has given that
  * number to another process, and a daemon that does not answer its socket hello
  * cannot vouch for itself (#1553). The process's command line is the evidence
- * left: every CodeGraph daemon runs `<runtime> … codegraph.js serve --mcp --path
+ * left: every ProjectMap daemon runs `<runtime> … projectmap.js serve --mcp --path
  * <root>`. A lock whose live holder runs anything else is as stale as one whose
  * holder has exited. When the OS withholds the command line (another user's or
  * an elevated process), the executable's name can still rule out a holder that
@@ -28,21 +28,21 @@ export interface ProcessDescription {
 }
 
 /**
- * A live lock holder is a CodeGraph MCP server (`codegraph-server`), provably
+ * A live lock holder is a ProjectMap MCP server (`projectmap-server`), provably
  * something else (`other`), or a process the OS won't describe (`unknown`).
  */
-export type LockHolderKind = 'codegraph-server' | 'other' | 'unknown';
+export type LockHolderKind = 'projectmap-server' | 'other' | 'unknown';
 
 const LOOKUP_TIMEOUT_MS = 5_000;
 
 /**
- * How long one OS query may run: 5 s, unless `CODEGRAPH_PROCESS_LOOKUP_TIMEOUT_MS`
+ * How long one OS query may run: 5 s, unless `PROJECTMAP_PROCESS_LOOKUP_TIMEOUT_MS`
  * says otherwise. Tests set it: on a loaded machine PowerShell can take longer
  * than 5 s to start, and a Windows lookup that runs out falls back to tasklist,
  * which has no command line to show.
  */
 function lookupTimeoutMs(): number {
-  const fromEnv = Number(process.env.CODEGRAPH_PROCESS_LOOKUP_TIMEOUT_MS);
+  const fromEnv = Number(process.env.PROJECTMAP_PROCESS_LOOKUP_TIMEOUT_MS);
   return Number.isFinite(fromEnv) && fromEnv > 0 ? fromEnv : LOOKUP_TIMEOUT_MS;
 }
 
@@ -118,19 +118,19 @@ export async function describeProcess(pid: number): Promise<ProcessDescription> 
 }
 
 /**
- * Whether a command line is a CodeGraph MCP server's, the only kind of process
- * that writes `daemon.pid`: it names CodeGraph and has `serve` and `--mcp` as
+ * Whether a command line is a ProjectMap MCP server's, the only kind of process
+ * that writes `daemon.pid`: it names ProjectMap and has `serve` and `--mcp` as
  * arguments.
  */
-export function isCodeGraphServerCommandLine(commandLine: string): boolean {
+export function isProjectMapServerCommandLine(commandLine: string): boolean {
   const args = commandLine.replace(/["']/g, ' ').split(/\s+/);
-  return /codegraph/i.test(commandLine) && args.includes('serve') && args.some((a) => a === '--mcp' || a.startsWith('--mcp='));
+  return /projectmap/i.test(commandLine) && args.includes('serve') && args.some((a) => a === '--mcp' || a.startsWith('--mcp='));
 }
 
-/** Whether an executable could be a JavaScript runtime that runs CodeGraph. */
-function mayRunCodeGraph(name: string): boolean {
+/** Whether an executable could be a JavaScript runtime that runs ProjectMap. */
+function mayRunProjectMap(name: string): boolean {
   const base = path.basename(name.replace(/\\/g, '/')).toLowerCase().replace(/\.exe$/, '');
-  return /node|codegraph|bun|deno/.test(base);
+  return /node|projectmap|bun|deno/.test(base);
 }
 
 /**
@@ -139,8 +139,8 @@ function mayRunCodeGraph(name: string): boolean {
  */
 export function classifyLockHolder(description: ProcessDescription): LockHolderKind {
   if (description.commandLine !== null) {
-    return isCodeGraphServerCommandLine(description.commandLine) ? 'codegraph-server' : 'other';
+    return isProjectMapServerCommandLine(description.commandLine) ? 'projectmap-server' : 'other';
   }
-  if (description.name !== null && !mayRunCodeGraph(description.name)) return 'other';
+  if (description.name !== null && !mayRunProjectMap(description.name)) return 'other';
   return 'unknown';
 }

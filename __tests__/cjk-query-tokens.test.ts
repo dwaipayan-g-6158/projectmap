@@ -2,12 +2,12 @@
  * Chinese, Japanese and Korean names in explore and context queries (#516, #1262).
  *
  * The index already stores a name in any script as one full-text token, and
- * `codegraph query 로그인` found it, but every query tokenizer between a
+ * `projectmap query 로그인` found it, but every query tokenizer between a
  * question and the index knew only ASCII: `extractSearchTerms` split on
  * `[^a-zA-Z0-9]`, context's symbol extraction matched ASCII patterns only, and
  * explore's named-symbol and Flow tokens had to start with `[A-Za-z_$]` and run
- * three characters. So `codegraph_explore 寻路服务` said "No relevant code
- * found", `codegraph context 로그인` printed only its header, and `入口 末端`
+ * three characters. So `projectmap_explore 寻路服务` said "No relevant code
+ * found", `projectmap context 로그인` printed only its header, and `入口 末端`
  * had no Flow. Words in any script are now taken whole; Han, kana and Hangul
  * count from two characters and are cut from a neighbouring script
  * (`NavMeshAgent类型`). An ASCII query reads exactly as it did: the reference
@@ -17,7 +17,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler, exploreQueryTokens } from '../src/mcp/tools';
 import { flowTokens } from '../src/graph/named-symbol-flow';
 import { extractSymbolsFromQuery } from '../src/context';
@@ -118,7 +118,7 @@ describe('an ASCII query reads exactly as before (#516, #1262)', () => {
 
 describe('explore and context on Korean, Chinese and Japanese names (#516, #1262)', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let handler: ToolHandler;
 
   const write = (rel: string, body: string) => {
@@ -126,7 +126,7 @@ describe('explore and context on Korean, Chinese and Japanese names (#516, #1262
     fs.writeFileSync(path.join(root, rel), body);
   };
   const explore = async (query: string): Promise<string> => {
-    const res = await handler.execute('codegraph_explore', { query });
+    const res = await handler.execute('projectmap_explore', { query });
     expect(res.isError).toBeFalsy();
     return res.content?.[0]?.text ?? '';
   };
@@ -134,7 +134,7 @@ describe('explore and context on Korean, Chinese and Japanese names (#516, #1262
     String(await cg.buildContext(query, { format: 'markdown' }));
 
   beforeAll(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cjk-query-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cjk-query-'));
     // #516's Korean fixture.
     write('src/auth.ts', [
       'export function 로그인(사용자명: string): boolean {',
@@ -183,7 +183,7 @@ describe('explore and context on Korean, Chinese and Japanese names (#516, #1262
       '',
     ].join('\n'));
     write('src/other.ts', 'export function unrelatedHelper(): number {\n  return 42;\n}\n');
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     await cg.indexAll();
     handler = new ToolHandler(cg);
   }, 60_000);

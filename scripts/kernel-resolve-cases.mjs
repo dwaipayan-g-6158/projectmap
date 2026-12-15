@@ -1,6 +1,6 @@
 // The cases the native kernel's resolution functions are held to
 // (docs/design/kernel-resolution.md): writes __tests__/fixtures/kernel-resolve/cases.json,
-// read by the Rust unit tests (codegraph-kernel/src/resolve/mod.rs) and by
+// read by the Rust unit tests (projectmap-kernel/src/resolve/mod.rs) and by
 // __tests__/kernel-resolve-parity.test.ts. Every expectation is the answer of
 // the TypeScript reference function, run here; none is written by hand.
 //
@@ -16,7 +16,7 @@
 //    gives; the case is the reference, the recorded answers and the result.
 //
 // `dataContext(data)` is the context a case's data makes, for the reference;
-// codegraph-kernel/src/resolve/data_context.rs makes the same for the port.
+// projectmap-kernel/src/resolve/data_context.rs makes the same for the port.
 import { createRequire } from 'node:module';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -436,7 +436,7 @@ const PROJECTS = {
 
 async function recordedCases(dist, tmp) {
   const req = createRequire(join(dist, 'index.js'));
-  const { CodeGraph } = req(join(dist, 'index.js'));
+  const { ProjectMap } = req(join(dist, 'index.js'));
   const { DatabaseConnection } = req(join(dist, 'db/index.js'));
   const { QueryBuilder } = req(join(dist, 'db/queries.js'));
   const { createResolver } = req(join(dist, 'resolution/index.js'));
@@ -463,10 +463,10 @@ async function recordedCases(dist, tmp) {
         mkdirSync(dirname(join(root, file)), { recursive: true });
         writeFileSync(join(root, file), text);
       }
-      process.env.CODEGRAPH_KERNEL_RESOLVE = '0';
-      const graph = await CodeGraph.init(root, { index: true });
+      process.env.PROJECTMAP_KERNEL_RESOLVE = '0';
+      const graph = await ProjectMap.init(root, { index: true });
       graph.close();
-      const db = DatabaseConnection.open(join(root, '.codegraph', 'codegraph.db'));
+      const db = DatabaseConnection.open(join(root, '.projectmap', 'projectmap.db'));
       const resolver = createResolver(root, new QueryBuilder(db.getDb()));
       resolver.warmCaches();
       const perFunction = new Map();

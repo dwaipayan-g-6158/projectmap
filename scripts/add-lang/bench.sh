@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Add-lang benchmark for ONE repo:
-#   clone -> wipe+index (with the codegraph on PATH) -> verify extraction ->
+#   clone -> wipe+index (with the projectmap on PATH) -> verify extraction ->
 #   with/without retrieval A/B (reuses scripts/agent-eval/run-all.sh).
 #
-# Assumes the codegraph dev build is already built + linked on PATH — the skill
+# Assumes the projectmap dev build is already built + linked on PATH — the skill
 # runs `npm run build && ./scripts/local-install.sh` ONCE before looping repos.
 # The A/B is skipped if extraction fails its critical checks (don't burn $ on a
 # broken extractor); set FORCE_AB=1 to run it anyway.
 #
 # Usage: bench.sh <lang> <repo-name> <repo-url> "<question>" [headless|tmux|all]
-# Env:   CORPUS   corpus dir (default /tmp/codegraph-corpus, shared with agent-eval)
-#        CODEGRAPH_BIN  index and verify with this codegraph instead of the one on
-#                 PATH: a binary, or a build's dist/bin/codegraph.js (run with
+# Env:   CORPUS   corpus dir (default /tmp/projectmap-corpus, shared with agent-eval)
+#        PROJECTMAP_BIN  index and verify with this projectmap instead of the one on
+#                 PATH: a binary, or a build's dist/bin/projectmap.js (run with
 #                 node). Exported, so verify-extraction.mjs uses it too. The A/B's
-#                 MCP server is run-all.sh's own CG_BIN (default: codegraph on PATH).
+#                 MCP server is run-all.sh's own CG_BIN (default: projectmap on PATH).
 set -uo pipefail
 
 LANG_TOKEN="${1:?usage: bench.sh <lang> <repo-name> <repo-url> \"<question>\" [mode]}"
@@ -24,28 +24,28 @@ MODE="${5:-headless}"
 
 HARNESS="$(cd "$(dirname "$0")" && pwd)"
 AGENT_EVAL="$(cd "$HARNESS/../agent-eval" && pwd)"
-CORPUS="${CORPUS:-/tmp/codegraph-corpus}"
+CORPUS="${CORPUS:-/tmp/projectmap-corpus}"
 REPO="$CORPUS/$NAME"
 
-if [ -n "${CODEGRAPH_BIN:-}" ]; then
+if [ -n "${PROJECTMAP_BIN:-}" ]; then
   # A path is made absolute, since indexing runs from inside the repo.
-  if [ -e "$CODEGRAPH_BIN" ]; then
-    CODEGRAPH_BIN="$(cd "$(dirname "$CODEGRAPH_BIN")" && pwd)/$(basename "$CODEGRAPH_BIN")"
+  if [ -e "$PROJECTMAP_BIN" ]; then
+    PROJECTMAP_BIN="$(cd "$(dirname "$PROJECTMAP_BIN")" && pwd)/$(basename "$PROJECTMAP_BIN")"
   else
-    command -v "$CODEGRAPH_BIN" >/dev/null || { echo "CODEGRAPH_BIN not found: $CODEGRAPH_BIN"; exit 1; }
+    command -v "$PROJECTMAP_BIN" >/dev/null || { echo "PROJECTMAP_BIN not found: $PROJECTMAP_BIN"; exit 1; }
   fi
-  export CODEGRAPH_BIN
-  # Stands in for the PATH codegraph in this script's own calls.
-  case "$CODEGRAPH_BIN" in
-    *.js|*.mjs|*.cjs) codegraph() { node "$CODEGRAPH_BIN" "$@"; } ;;
-    *) codegraph() { "$CODEGRAPH_BIN" "$@"; } ;;
+  export PROJECTMAP_BIN
+  # Stands in for the PATH projectmap in this script's own calls.
+  case "$PROJECTMAP_BIN" in
+    *.js|*.mjs|*.cjs) projectmap() { node "$PROJECTMAP_BIN" "$@"; } ;;
+    *) projectmap() { "$PROJECTMAP_BIN" "$@"; } ;;
   esac
 else
-  command -v codegraph >/dev/null || { echo "no codegraph on PATH (build + ./scripts/local-install.sh first)"; exit 1; }
+  command -v projectmap >/dev/null || { echo "no projectmap on PATH (build + ./scripts/local-install.sh first)"; exit 1; }
 fi
 
 echo "==================== add-lang bench: $NAME ($LANG_TOKEN) ===================="
-echo "codegraph: ${CODEGRAPH_BIN:-$(command -v codegraph)} -> $(codegraph --version 2>/dev/null || echo '?')"
+echo "projectmap: ${PROJECTMAP_BIN:-$(command -v projectmap)} -> $(projectmap --version 2>/dev/null || echo '?')"
 
 # 1. Ensure the repo (shallow clone, reuse if present).
 mkdir -p "$CORPUS"
@@ -57,9 +57,9 @@ else
 fi
 
 # 2. Wipe + index with the binary under test.
-echo "→ wiping .codegraph and indexing"
-rm -rf "$REPO/.codegraph"
-( cd "$REPO" && codegraph init ) || { echo "indexing failed"; exit 1; }
+echo "→ wiping .projectmap and indexing"
+rm -rf "$REPO/.projectmap"
+( cd "$REPO" && projectmap init ) || { echo "indexing failed"; exit 1; }
 
 # 3. Verify extraction (cheap guard before the paid A/B).
 echo "→ verifying extraction"

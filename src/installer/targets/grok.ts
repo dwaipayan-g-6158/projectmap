@@ -1,11 +1,11 @@
 /**
  * Grok Build target (the `grok` CLI).
  *
- *   - MCP server entry as the `[mcp_servers.codegraph]` table of `config.toml`:
+ *   - MCP server entry as the `[mcp_servers.projectmap]` table of `config.toml`:
  *     `$GROK_HOME` (default `~/.grok`) when global, `./.grok` when local.
  *     Written with the same helpers as Codex (`./toml.ts`), so a table in any
  *     other form or a parent that rules it out is never defined twice (#2562).
- *   - Instructions to `rules/codegraph.md` in the same folder. Grok loads every
+ *   - Instructions to `rules/projectmap.md` in the same folder. Grok loads every
  *     `*.md` in `$GROK_HOME/rules/` for all projects, and every `*.md` in a
  *     project's `.grok/rules/`.
  *
@@ -33,7 +33,7 @@ import {
 } from './shared';
 import { buildTomlTable, deleteTomlTable, tomlDefinesTable, writeTomlTable } from './toml';
 
-const TOML_HEADER = 'mcp_servers.codegraph';
+const TOML_HEADER = 'mcp_servers.projectmap';
 
 function configDir(loc: Location): string {
   return loc === 'global'
@@ -46,10 +46,10 @@ function tomlConfigPath(loc: Location): string {
 }
 
 function instructionsPath(loc: Location): string {
-  return path.join(configDir(loc), 'rules', 'codegraph.md');
+  return path.join(configDir(loc), 'rules', 'projectmap.md');
 }
 
-function buildCodegraphBlock(): string {
+function buildProjectmapBlock(): string {
   const { command, args } = getMcpServerConfig();
   return buildTomlTable(TOML_HEADER, { command, args });
 }
@@ -73,7 +73,7 @@ class GrokTarget implements AgentTarget {
   }
 
   install(loc: Location, _opts: InstallOptions): WriteResult {
-    const mcp = writeTomlTable(tomlConfigPath(loc), TOML_HEADER, buildCodegraphBlock(), { keepExisting: true });
+    const mcp = writeTomlTable(tomlConfigPath(loc), TOML_HEADER, buildProjectmapBlock(), { keepExisting: true });
     const notes = ['Start a new Grok session, or press r in /mcps, to pick up the MCP server.'];
     if (mcp.note) notes.unshift(mcp.note);
     if (loc === 'local') notes.push(`Grok applies ${tomlConfigPath('local')} only in a trusted folder: run /hooks-trust there, or start grok with --trust.`);
@@ -87,7 +87,7 @@ class GrokTarget implements AgentTarget {
   }
 
   printConfig(loc: Location): string {
-    return `# Add to ${tomlConfigPath(loc)}\n\n${buildCodegraphBlock()}\n`;
+    return `# Add to ${tomlConfigPath(loc)}\n\n${buildProjectmapBlock()}\n`;
   }
 
   describePaths(loc: Location): string[] {

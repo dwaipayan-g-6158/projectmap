@@ -16,7 +16,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import type { Node } from '../src/types';
 
 const lines = (...l: string[]): string => [...l, ''].join('\n');
@@ -128,7 +128,7 @@ const COUNTER_CPP = lines(
 
 describe('a method whose name is not a plain word', () => {
   const roots: string[] = [];
-  const graphs: CodeGraph[] = [];
+  const graphs: ProjectMap[] = [];
 
   afterEach(() => {
     for (const cg of graphs.splice(0)) cg.close();
@@ -136,7 +136,7 @@ describe('a method whose name is not a plain word', () => {
   });
 
   const project = (files: Record<string, string>): string => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-operator-names-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-operator-names-'));
     roots.push(root);
     for (const [rel, text] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
@@ -145,14 +145,14 @@ describe('a method whose name is not a plain word', () => {
     return root;
   };
 
-  const index = async (root: string): Promise<CodeGraph> => {
-    const cg = await CodeGraph.init(root, { index: true });
+  const index = async (root: string): Promise<ProjectMap> => {
+    const cg = await ProjectMap.init(root, { index: true });
     graphs.push(cg);
     return cg;
   };
 
   /** `<qualified name>@<file>:<line>` of each call from the node at `file`:`line`. */
-  const callsFrom = (cg: CodeGraph, file: string, line: number): string[] => {
+  const callsFrom = (cg: ProjectMap, file: string, line: number): string[] => {
     const from = cg.getNodesInFile(file).find((n: Node) => n.startLine === line && (n.kind === 'method' || n.kind === 'function'));
     expect(from, `${file}:${line}`).toBeDefined();
     return cg.getCallees(from!.id).filter((r) => r.edge.kind === 'calls')

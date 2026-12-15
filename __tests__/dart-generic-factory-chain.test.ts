@@ -29,7 +29,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const PUBSPEC = 'name: app\nenvironment:\n  sdk: ">=3.0.0 <4.0.0"\n';
 
@@ -156,22 +156,22 @@ class CounterPage {
 
 describe('Dart chains on a generic static factory', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   let kernel: string | undefined;
 
-  const index = async (files: Record<string, string>, backend: string): Promise<CodeGraph> => {
+  const index = async (files: Record<string, string>, backend: string): Promise<ProjectMap> => {
     for (const [rel, content] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-    else delete process.env.CODEGRAPH_KERNEL;
-    cg = await CodeGraph.init(root, { index: true });
+    if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+    else delete process.env.PROJECTMAP_KERNEL;
+    cg = await ProjectMap.init(root, { index: true });
     return cg;
   };
 
   /** `caller -> Owner::name` for every call edge out of a file. */
-  const callsFrom = (graph: CodeGraph, file: string): string[] => {
+  const callsFrom = (graph: ProjectMap, file: string): string[] => {
     const ids = graph.getNodesInFile(file).map((n) => n.id);
     return graph
       .getOutgoingEdgesFrom(ids)
@@ -182,15 +182,15 @@ describe('Dart chains on a generic static factory', () => {
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-dart-generic-factory-'));
-    kernel = process.env.CODEGRAPH_KERNEL;
+    kernel = process.env.PROJECTMAP_KERNEL;
   });
 
   afterEach(() => {
     cg?.close();
     cg = undefined;
     fs.rmSync(root, { recursive: true, force: true });
-    if (kernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernel;
+    if (kernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernel;
   });
 
   it.each(['default', 'wasm'])('call a member of the type argument a project factory is given (%s)', async (backend) => {

@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph, { LockUnavailableError } from '../src';
+import ProjectMap, { LockUnavailableError } from '../src';
 import type { ExtractionOrchestrator } from '../src/extraction';
 
 /**
- * `CodeGraph.indexFiles` holds the cross-process write lock until its files
+ * `ProjectMap.indexFiles` holds the cross-process write lock until its files
  * are stored, as `indexAll` and `sync` do: another process's sync or index of
  * the same project is refused while it runs, and admitted after. It used to
  * return the indexing promise from inside the `try` whose `finally` releases
@@ -16,7 +16,7 @@ import type { ExtractionOrchestrator } from '../src/extraction';
  */
 describe('indexFiles holds the write lock while it indexes', () => {
   const dirs: string[] = [];
-  const graphs: CodeGraph[] = [];
+  const graphs: ProjectMap[] = [];
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -33,7 +33,7 @@ describe('indexFiles holds the write lock while it indexes', () => {
     dirs.push(dir);
     fs.mkdirSync(path.join(dir, 'src'));
     fs.writeFileSync(path.join(dir, 'src', 'a.ts'), 'export function before() { return 1; }\n');
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     graphs.push(cg);
     await cg.indexAll();
     fs.writeFileSync(path.join(dir, 'src', 'a.ts'), 'export function after() { return 2; }\n');
@@ -47,7 +47,7 @@ describe('indexFiles holds the write lock while it indexes', () => {
       if (fail) throw new Error('extraction failed');
       return real(filePaths);
     });
-    const other = CodeGraph.openSync(dir);
+    const other = ProjectMap.openSync(dir);
     graphs.push(other);
     return { cg, other, indexing, open };
   }

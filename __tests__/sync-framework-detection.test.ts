@@ -2,10 +2,10 @@
  * A long-lived graph keeps framework detection current across syncs (#2516,
  * #2519).
  *
- * The MCP server's watcher holds one CodeGraph for the whole session. Its
+ * The MCP server's watcher holds one ProjectMap for the whole session. Its
  * framework detection used to be cached from the first time it ran, so a
  * framework that arrived mid-session, like Express in a new `package.json`,
- * was missing from every file synced after it until `codegraph index`. A sync
+ * was missing from every file synced after it until `projectmap index`. A sync
  * now detects again when what detection read changed, without walking the
  * project on a watcher's scoped sync, and says when files indexed earlier
  * were read without the change.
@@ -15,7 +15,7 @@ import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { detectFrameworks } from '../src/resolution/frameworks';
 import { clearDeclaredDependencies, declaredDependencies } from '../src/resolution/frameworks/package-deps';
 import { readBoundedSourceSync } from '../src/file-limits';
@@ -41,7 +41,7 @@ const ROUTES = "const app = express();\napp.get('/hello', function hello(req, re
 
 describe('framework detection in a long-lived graph (#2516)', () => {
   let root: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   const write = (rel: string, body: string) => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), body);
@@ -60,7 +60,7 @@ describe('framework detection in a long-lived graph (#2516)', () => {
 
   it.each(['full', 'scoped'] as const)('reads a file added with a new framework using it (%s sync)', async (mode) => {
     write('src/app.ts', 'export function boot() { return 1; }\n');
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     await cg.indexAll();
     // An ordinary edit first, so this graph has detected (no frameworks) and cached it.
     write('src/app.ts', 'export function boot() { return 2; }\n');
@@ -76,7 +76,7 @@ describe('framework detection in a long-lived graph (#2516)', () => {
 
   it('detects again when a file is added, with no manifest change', async () => {
     write('src/app.ts', 'export function boot() { return 1; }\n');
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     await cg.indexAll();
     expect(cg.getDetectedFrameworks()).not.toContain('svelte');
     // Svelte is detected from a .svelte file alone.
@@ -87,7 +87,7 @@ describe('framework detection in a long-lived graph (#2516)', () => {
 
   it('detects again when a source file detection read is edited', async () => {
     write('src/app.ts', 'export function boot() { return 1; }\n');
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     await cg.indexAll();
     expect(cg.getDetectedFrameworks()).not.toContain('react-native-bridge');
     // The bridge is detected from a TurboModule spec in the first files' source.
@@ -99,7 +99,7 @@ describe('framework detection in a long-lived graph (#2516)', () => {
   it('notices a manifest edit at the next sync, and says what the files indexed before it lack', async () => {
     write('src/server.js', ROUTES);
     write('src/util.js', 'function util() { return 1; }\n');
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     await cg.indexAll();
     expect(routes('src/server.js')).toEqual([]);
     expect(cg.getFrameworkChangesSinceIndex()).toBeNull();
@@ -123,7 +123,7 @@ describe('framework detection in a long-lived graph (#2516)', () => {
     // A full re-index reads every file with the new frameworks, and the note goes.
     write('package.json', EXPRESS);
     cg.close();
-    cg = await CodeGraph.recreate(root);
+    cg = await ProjectMap.recreate(root);
     await cg.indexAll();
     expect(routes('src/server.js')).toEqual(['GET /hello']);
     expect(cg.getFrameworkChangesSinceIndex()).toBeNull();
@@ -132,7 +132,7 @@ describe('framework detection in a long-lived graph (#2516)', () => {
 
 describe('a scoped sync in a fresh process keeps off the full scan (#2516)', () => {
   let root: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   const git = (...args: string[]) => cp.execFileSync('git', args, { cwd: root, stdio: 'pipe' });
   // The full scan's untracked listing. (The scope matcher's embedded-repo
   // discovery lists with `--directory`, once per process, by design.)
@@ -153,18 +153,18 @@ describe('a scoped sync in a fresh process keeps off the full scan (#2516)', () 
     git('init', '-q');
     git('config', 'user.email', 'test@example.invalid');
     git('config', 'user.name', 'Test');
-    fs.writeFileSync(path.join(root, '.gitignore'), '.codegraph/\n');
+    fs.writeFileSync(path.join(root, '.gitignore'), '.projectmap/\n');
     fs.writeFileSync(path.join(root, 'package.json'), EXPRESS);
     fs.mkdirSync(path.join(root, 'src'));
     fs.writeFileSync(path.join(root, 'src', 'routes.js'), ROUTES);
     git('add', '-A');
     git('commit', '-qm', 'init');
-    const built = CodeGraph.initSync(root);
+    const built = ProjectMap.initSync(root);
     await built.indexAll();
     built.close();
 
     // The watcher's process: open, then sync one edited file at a time.
-    cg = CodeGraph.openSync(root);
+    cg = ProjectMap.openSync(root);
     vi.mocked(cp.execFileSync).mockClear();
     vi.mocked(detectFrameworks).mockClear();
     for (const n of [2, 3]) {
@@ -182,7 +182,7 @@ describe('what framework detection read is kept only by a graph that watches (#2
   // reads every `.java` file of a project without Spring) only raised the
   // sync's peak memory; a watching graph detects again, so it keeps them.
   let root: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   const write = (rel: string, body: string) => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), body);
@@ -206,7 +206,7 @@ describe('what framework detection read is kept only by a graph that watches (#2
   });
 
   it('keeps none of the files a detection read in a graph that does not watch', async () => {
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     await cg.indexAll();
     expect(orchestrator().detectionReads.size).toBeGreaterThan(0);
     expect(kept()).toEqual([]);
@@ -218,7 +218,7 @@ describe('what framework detection read is kept only by a graph that watches (#2
   });
 
   it('keeps them while it watches, so detecting again reads only what changed, and lets them go after', async () => {
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     await cg.indexAll();
     expect(cg.watch({ debounceMs: 600_000 })).toBe(true);
     expect(orchestrator().keepDetectionContents).toBe(true);
@@ -255,7 +255,7 @@ describe('what framework detection read is kept only by a graph that watches (#2
 
 describe('declared dependencies in a long-lived graph (#2519)', () => {
   let root: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   const write = (rel: string, body: string) => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), body);
@@ -275,7 +275,7 @@ describe('declared dependencies in a long-lived graph (#2519)', () => {
     write('web/package.json', JSON.stringify({ dependencies: { react: '^18.0.0' } }));
     write('web/a.js', 'export function a() { return 1; }\n');
     write('web/b.js', 'export function b() { return 2; }\n');
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     await cg.indexAll();
     expect(cg.getDetectedFrameworks()).toContain('react');
 

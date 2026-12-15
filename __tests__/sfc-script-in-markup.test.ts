@@ -26,7 +26,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
 import { syntaxRegionsFor } from '../src/extraction/syntax-tokens';
@@ -377,13 +377,13 @@ describe('the viewer highlights the scripts the extractor read', () => {
 
 describe.each(['default', 'wasm'])('an indexed project with a <script> inside {@html} (%s)', (backend) => {
   let root: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   let kernel: string | undefined;
 
   beforeAll(async () => {
-    kernel = process.env.CODEGRAPH_KERNEL;
-    if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-    else delete process.env.CODEGRAPH_KERNEL;
+    kernel = process.env.PROJECTMAP_KERNEL;
+    if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+    else delete process.env.PROJECTMAP_KERNEL;
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-sfc-script-in-markup-'));
     const files: Record<string, string> = {
       'a-literal.svelte': LITERAL,
@@ -402,14 +402,14 @@ describe.each(['default', 'wasm'])('an indexed project with a <script> inside {@
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {
     cg?.close();
     fs.rmSync(root, { recursive: true, force: true });
-    if (kernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernel;
+    if (kernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernel;
   });
 
   it('lists no file as unparsed', () => {

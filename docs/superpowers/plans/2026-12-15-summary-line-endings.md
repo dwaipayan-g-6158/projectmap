@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** `codegraph summarize` re-stamps a stored summary whose file differs from it only in line endings (CRLF/LF), with no model call, instead of writing it again.
+**Goal:** `projectmap summarize` re-stamps a stored summary whose file differs from it only in line endings (CRLF/LF), with no model call, instead of writing it again.
 
 **Architecture:** One exported function, `reconcileLineEndings`, in `src/summaries/summarize.ts` compares each stored file row with the file's text in both line-ending forms and rewrites the row's hash, then does the same for the directory rows above. `summarizeCommand` calls it before it plans. Explore and the engine are untouched.
 
@@ -17,9 +17,9 @@
 - Explore is unchanged: it never opens a file to judge a summary, and its answers are byte-identical when no summary is stale.
 - Only inputs of kind `code` and `prose` are re-stamped; `config` and `outline` inputs are not.
 - A file is re-stamped only when `sha256(text)` equals the input's hash (index and disk agree) and `sha256` of the text with CRLF made LF, or with every LF made CRLF, equals the stored hash.
-- Re-stamping needs `CODEGRAPH_SUMMARIES=1` (it runs after the command's on-switch check), is skipped by `--force`, and `--dry-run` writes nothing.
+- Re-stamping needs `PROJECTMAP_SUMMARIES=1` (it runs after the command's on-switch check), is skipped by `--force`, and `--dry-run` writes nothing.
 - Report line, verbatim: `Re-stamped N file(s) and M directory(ies): only their line endings changed, no model call.`
-- Repo rules: no `git push`, `git tag` or `npm publish`; no version bump; no CHANGELOG entry (`codegraph summarize` is itself unreleased). End commit messages with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
+- Repo rules: no `git push`, `git tag` or `npm publish`; no version bump; no CHANGELOG entry (`projectmap summarize` is itself unreleased). End commit messages with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
 
@@ -140,7 +140,7 @@ git commit -m "feat(summaries): re-stamp the directories above re-stamped files"
 - Consumes: `reconcileLineEndings(inputs, store, { write })` from Task 2.
 - Produces: the report line and the dry-run note below.
 
-- [ ] **Step 1: Write the failing command tests** in a new `describe('summarizeCommand after a line-ending flip')` at the end of `__tests__/summarize-command.test.ts`, with its own temp project (indexed in `beforeAll` like the file's existing one: `src/a.ts` and `README.md`, LF) and a `flip(crlf: boolean)` helper that rewrites both files in that form and runs `CodeGraph.openSync(dir)`, `await cg.sync()`, `cg.close()`. A first `summarizeCommand(dir, { yes: true }, ...)` in `beforeAll` writes the summaries. Then, in order:
+- [ ] **Step 1: Write the failing command tests** in a new `describe('summarizeCommand after a line-ending flip')` at the end of `__tests__/summarize-command.test.ts`, with its own temp project (indexed in `beforeAll` like the file's existing one: `src/a.ts` and `README.md`, LF) and a `flip(crlf: boolean)` helper that rewrites both files in that form and runs `ProjectMap.openSync(dir)`, `await cg.sync()`, `cg.close()`. A first `summarizeCommand(dir, { yes: true }, ...)` in `beforeAll` writes the summaries. Then, in order:
   - `a flip is re-stamped with no model call`: `flip(true)`; `summarizeCommand(dir, { yes: true }, d.deps)`; `d.calls()` is 0 and `d.made()` is 0; the output contains `Re-stamped 2 file(s) and 2 directory(ies): only their line endings changed, no model call.` and `Nothing to summarize: every summary is up to date.`. This also proves the helper hash equals the index's for a code file and a doc file.
   - `a second run has nothing to re-stamp`: same call; output has no `Re-stamped`.
   - `--dry-run says what a real run would re-stamp and writes nothing`: `flip(false)`; open the store, take `store.all()`, run `{ dryRun: true }`; the output matches `/2 file\(s\) differ from their summary only in line endings/` and `store.all()` is deeply equal to before.
@@ -155,14 +155,14 @@ Expected: the four command tests FAIL (no re-stamp line, the client is called). 
 
 - [ ] **Step 4: Wire the command in `src/summaries/command.ts`.** Right after the store is opened, `restamp = opts.force ? { files: [], dirs: [] } : reconcileLineEndings(inputs, store, { write: !opts.dryRun })`. When not a dry run and `restamp.files.length > 0`, print the report line from Global Constraints before the `Model:` line. When a dry run and the count is above 0, print, right after the `About … tokens` line: `N file(s) differ from their summary only in line endings; a real run re-stamps them with no model call, so it plans fewer than the figures above.`
 
-- [ ] **Step 5: Document.** Append to the `src/summaries/` paragraph of `AGENTS.md`: ``codegraph summarize` re-stamps, with no model call, a summary whose file differs from it only in line endings (`reconcileLineEndings`): the index hashes the text as written, so a CRLF/LF flip would otherwise make every summary stale.`
+- [ ] **Step 5: Document.** Append to the `src/summaries/` paragraph of `AGENTS.md`: ``projectmap summarize` re-stamps, with no model call, a summary whose file differs from it only in line endings (`reconcileLineEndings`): the index hashes the text as written, so a CRLF/LF flip would otherwise make every summary stale.`
 
 - [ ] **Step 6: Run to verify they pass, then the wider checks**
 
 Run: `npx vitest run __tests__/summarize-line-endings.test.ts __tests__/summarize-command.test.ts __tests__/summarize-run.test.ts __tests__/explore-summaries.test.ts __tests__/summary-select.test.ts __tests__/summary-store.test.ts __tests__/lazy-engine.test.ts`
 Expected: all PASS.
 
-Run: `npm run build`, then `node dist/bin/codegraph.js sync` and `node dist/bin/codegraph.js summarize --dry-run` in this repo.
+Run: `npm run build`, then `node dist/bin/projectmap.js sync` and `node dist/bin/projectmap.js summarize --dry-run` in this repo.
 Expected: build succeeds; the dry run prints no line-ending note. A false positive would show here, because this repo's summaries match the index except for the files this work added or edited, which are the only ones planned.
 
 Run: `npm test`, then `npm run gate`.

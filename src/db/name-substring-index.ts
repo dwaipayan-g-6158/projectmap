@@ -1,5 +1,5 @@
 /**
- * An in-memory answer to the substring lookup `codegraph_explore` runs for
+ * An in-memory answer to the substring lookup `projectmap_explore` runs for
  * every word of its query (#2620):
  *
  *   SELECT … FROM nodes WHERE name LIKE '%word%' [AND name NOT LIKE 'word%']

@@ -19,7 +19,7 @@
  * Two sizes. The default keeps the file to about 25 seconds on a laptop:
  * every inventoried pattern and every trap template still runs against V8,
  * on fewer texts each, and the fuzz runs fewer patterns.
- * CODEGRAPH_JSRE_PROOF=full runs the earlier, larger size (texts a pattern,
+ * PROJECTMAP_JSRE_PROOF=full runs the earlier, larger size (texts a pattern,
  * fuzz patterns, trap variants, random strings of section 5).
  *
  * The longer sweep is `node scripts/jsre-sweep.mjs inventory|fuzz`.
@@ -57,7 +57,7 @@ const kernel = loadKernel();
 const describeKernel = kernel ? describe : describe.skip;
 /**
  * The proof runs under a V8 version the kernel lists (V8 12.4), or under any
- * other with CODEGRAPH_JSRE_PROVE_V8=1 (to prove it before adding it). Under
+ * other with PROJECTMAP_JSRE_PROVE_V8=1 (to prove it before adding it). Under
  * an unlisted V8 the kernel refuses every pattern, which the default run
  * asserts instead (section 0).
  */
@@ -65,11 +65,11 @@ const PROOF = proofRuns(kernel);
 const describeProof = PROOF ? describe : describe.skip;
 const itProof = PROOF ? it : it.skip;
 /**
- * The test's size: the default, or the full size with CODEGRAPH_JSRE_PROOF=full.
+ * The test's size: the default, or the full size with PROJECTMAP_JSRE_PROOF=full.
  * Fewer texts a pattern and fewer random cases, never fewer patterns of the
  * inventory or fewer trap templates.
  */
-const FULL = process.env.CODEGRAPH_JSRE_PROOF === 'full';
+const FULL = process.env.PROJECTMAP_JSRE_PROOF === 'full';
 const SIZE = FULL
   ? { whole: 2, lines: 30, cap: 12_000, random: 30, batch: 100, fuzz: 700, trapVariants: 6, strings: 1 }
   : { whole: 1, lines: 4, cap: 1_500, random: 8, batch: 3_000, fuzz: 200, trapVariants: 2, strings: 0.25 };
@@ -234,7 +234,7 @@ describeKernel('2b. what depends on the Unicode version follows the running Node
     // A child Node that loads the kernel through the built loader alone.
     const loader = path.join(REPO, 'dist', 'extraction', 'kernel', 'loader.js');
     const code = `const { getKernel } = require(${JSON.stringify(loader)}); const k = getKernel(); process.stdout.write(k ? JSON.stringify({ p: JSON.parse(k.debugJsRegexInfo('\\\\p{L}', 'u')).tier, w: JSON.parse(k.debugJsRegexInfo('\\\\w+', 'g')).tier }) : 'null');`;
-    const r = spawnSync(process.execPath, ['-e', code], { encoding: 'utf8', env: { ...process.env, CODEGRAPH_KERNEL_PATH: kernelPath() } });
+    const r = spawnSync(process.execPath, ['-e', code], { encoding: 'utf8', env: { ...process.env, PROJECTMAP_KERNEL_PATH: kernelPath() } });
     expect(r.status, r.stderr).toBe(0);
     const unicodeHeld = JSON.parse(kernel.debugJsUnicode(process.versions.unicode)).versions.includes(process.versions.unicode);
     const v8Listed = (kernel.debugJsV8Proven() as string[]).some((mm) => process.versions.v8.startsWith(mm + '.'));

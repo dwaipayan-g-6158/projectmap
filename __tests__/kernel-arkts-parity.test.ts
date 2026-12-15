@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm ArkTS extraction parity.
  *
- * ArkTS is a dialect of the native TS/JS walker (codegraph-kernel/src/tsjs/,
+ * ArkTS is a dialect of the native TS/JS walker (projectmap-kernel/src/tsjs/,
  * `Variant::Arkts` and tsjs/arkts.rs). This asserts it produces the SAME
  * ExtractionResult as the wasm TreeSitterExtractor — nodes, edges and
  * unresolved refs as full objects, IN EMISSION ORDER (resolution reads refs
@@ -34,7 +34,7 @@
  * CRLF variants are derived in memory so no checkout can normalize them away.
  * The full-repo sweep lives in scripts/kernel-parity.mjs; this suite keeps the
  * invariant in `npm test`. Skips when no kernel binary is staged;
- * CODEGRAPH_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
+ * PROJECTMAP_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
@@ -48,10 +48,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -67,7 +67,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel ArkTS extraction parity', () => {
@@ -90,14 +90,14 @@ describe.skipIf(!kernelBuilt)('kernel ArkTS extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 2): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'arkts');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'arkts');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -127,10 +127,10 @@ describe.skipIf(!kernelBuilt)('kernel ArkTS extraction parity', () => {
   }
 
   it('the fixtures hold what they are there for (the wasm arm is the oracle)', () => {
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const ui = extractFromSource('ui.ets', fs.readFileSync(path.join(FIXTURE_DIR, 'torture.ets'), 'utf8'), 'arkts');
     const ts = extractFromSource('ts.ets', fs.readFileSync(path.join(FIXTURE_DIR, 'torture-ts.ets'), 'utf8'), 'arkts');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     const index = ui.nodes.find((n) => n.kind === 'struct' && n.name === 'Index');
     expect(index?.decorators).toEqual(['Entry', 'Component']);
     expect(ui.nodes.find((n) => n.qualifiedName === 'Index::count')?.decorators).toEqual(['Watch', 'State']);
@@ -186,24 +186,24 @@ describe.skipIf(!kernelBuilt)('kernel ArkTS extraction parity', () => {
     // A tree with an error is parsed again as UTF-16, the reference's own tree
     // (policy Ascii: only an all-ASCII text; docs/design/kernel-error-trees.md).
     const broken = 'function plain() {\n  Column() { Text(\'x\') }.width(1)\n}\n';
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/Broken.ets', broken, 'arkts');
     expect(viaKernel).not.toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/Broken.ets', broken, 'arkts');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
     expect(canon(viaKernel!)).toEqual(canon(viaWasm));
     expect(viaKernel!.errors).toEqual(viaWasm.errors);
 
     // The same with a character outside ASCII: deferred, served by the wasm path.
     const wide = 'function plain() {\n  Column() { Text(\'é\') }.width(1)\n}\n';
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     expect(tryKernelExtract('src/BrokenWide.ets', wide, 'arkts')).toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const wideViaWasm = extractFromSource('src/BrokenWide.ets', wide, 'arkts');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(wideViaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
   });
 });

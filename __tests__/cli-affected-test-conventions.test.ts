@@ -1,5 +1,5 @@
 /**
- * `codegraph affected` recognises every ecosystem's test-file convention (#1507).
+ * `projectmap affected` recognises every ecosystem's test-file convention (#1507).
  *
  * The command used to carry its own six regexes — `.test.`, `.spec.`,
  * `/tests/`… — so a Go `foo_test.go`, a Python `test_foo.py` or a JVM
@@ -12,24 +12,24 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 function affected(cwd: string, args: string[]): string[] {
   const out = execFileSync(process.execPath, [BIN, 'affected', ...args, '--quiet', '-p', cwd], {
     encoding: 'utf-8',
-    env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_WASM_RELAUNCHED: '1' },
+    env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_WASM_RELAUNCHED: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   return out.split('\n').map((s) => s.trim()).filter(Boolean);
 }
 
-describe('codegraph affected — test-file conventions (#1507)', () => {
+describe('projectmap affected — test-file conventions (#1507)', () => {
   let dir: string;
 
   beforeAll(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-affected-conv-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-affected-conv-'));
     const w = (rel: string, body: string) => {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), body);
@@ -47,7 +47,7 @@ describe('codegraph affected — test-file conventions (#1507)', () => {
     w('include/llvm/ADT/FoldingSet.h', '#pragma once\n\nint FoldingSetSize();\n');
     w('lib/Support/FoldingSet.cpp', '#include "llvm/ADT/FoldingSet.h"\n\nint FoldingSetSize() { return 0; }\n');
     w('unittests/ADT/FoldingSet.cpp', '#include "llvm/ADT/FoldingSet.h"\n\nvoid SizesTheSet() { FoldingSetSize(); }\n');
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     await cg.indexAll();
     cg.close();
   }, 60_000);

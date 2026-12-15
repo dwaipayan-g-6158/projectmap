@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm Rust extraction parity (R7b of the kernel migration).
  *
- * Asserts the native walker (codegraph-kernel/src/rustlang.rs) produces the
+ * Asserts the native walker (projectmap-kernel/src/rustlang.rs) produces the
  * SAME ExtractionResult as the wasm TreeSitterExtractor — nodes, edges, and
  * unresolved refs compared as canonicalized multisets — over the checked-in
  * torture fixture (torture.rs: impl/trait quirks incl. generic / lifetime /
@@ -15,7 +15,7 @@
  *
  * The full-repo sweep lives in scripts/kernel-parity.mjs (ripgrep/tokio/
  * rust-analyzer for the §5 gate); this suite keeps the invariant alive in
- * `npm test`. Skips when no kernel binary is staged; CODEGRAPH_KERNEL_EXPECT=1
+ * `npm test`. Skips when no kernel binary is staged; PROJECTMAP_KERNEL_EXPECT=1
  * turns that into a failure (kernel-scaffold.test.ts).
  */
 
@@ -30,10 +30,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -51,7 +51,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel Rust extraction parity', () => {
@@ -74,14 +74,14 @@ describe.skipIf(!kernelBuilt)('kernel Rust extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): void {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'rust');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'rust');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -140,9 +140,9 @@ fn uses() {
     // a struct literal and a `use` is a `references` ref to its receiver
     // (`Self` read as the impl's type; none in a trait). The resolver decides
     // which of them name a project enum's variant.
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const refs = extractFromSource('variants.rs', source, 'rust').unresolvedReferences;
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     const lines = source.split('\n');
     const paths = refs
       .filter((r) => r.referenceKind === 'references' && /^\w+\s*::/.test(lines[r.line - 1]!.slice(r.column)))
@@ -176,10 +176,10 @@ impl Svc {
     assertParity('chains.rs', source.replace(/\n/g, '\r\n'));
 
     // Not vacuous: the chains are kept, the other receivers keep their old names.
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const names = new Set(extractFromSource('chains.rs', source, 'rust').unresolvedReferences
       .filter((r) => r.referenceKind === 'calls').map((r) => r.referenceName));
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     for (const name of [
       'self.services.store.put', 'self.store().put', 'self.store.put', 'self.put', 'vis.put', 'vis.map.get',
       'vis.map.get().get', 'self.0.len', 'self.pair.1.port', 'vis.get', 'vis.get().put', 'vis.a.b().c.d',
@@ -210,8 +210,8 @@ fn report(g: Option<&Graph>, v: Vec<u32>, mut h: Holder) {
     assertParity('path-values.rs', source.replace(/\n/g, '\r\n'));
 
     // Not vacuous: the kernel itself emits each path value, at its last segment.
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('path-values.rs', source, 'rust')!;
     const lines = source.split('\n');
     const values = viaKernel.unresolvedReferences
@@ -247,8 +247,8 @@ fn shapes(f: &mut Formatter, v: &Vis, x: Option<u8>) {
 
     // Not vacuous: the kernel itself reads the macros' arguments, the
     // expression macros' only, each where its expression starts.
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('macros.rs', source, 'rust')!;
     const lines = source.split('\n');
     const got = viaKernel.unresolvedReferences
@@ -310,8 +310,8 @@ fn shapes(items: Vec<u64>, opt: Option<u64>) -> bool {
 
     // Not vacuous: the kernel itself reads the values, each at its name (a
     // path's at its last segment), and the calls of a macro the file declares.
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('macro-values.rs', source, 'rust')!;
     const lines = source.split('\n');
     const values = viaKernel.unresolvedReferences
@@ -344,13 +344,13 @@ fn shapes(items: Vec<u64>, opt: Option<u64>) -> bool {
   // wasm extractor; one with a character outside ASCII still defers to it.
   it('files with parse errors: an all-ASCII one at parity, one outside ASCII defers to the wasm extractor', () => {
     const broken = 'fn f( {\n  return }} 12 (\n';
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/broken.rs', broken, 'rust');
     expect(viaKernel).not.toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/broken.rs', broken, 'rust');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -361,9 +361,9 @@ fn shapes(items: Vec<u64>, opt: Option<u64>) -> bool {
 
     const wide = 'fn f( {\n  return }} "é" 12 (\n';
     expect(tryKernelExtract('src/broken-wide.rs', wide, 'rust')).toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const wideViaWasm = extractFromSource('src/broken-wide.rs', wide, 'rust');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(wideViaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
   });
 });

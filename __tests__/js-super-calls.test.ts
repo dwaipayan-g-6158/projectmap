@@ -10,7 +10,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const BASE = `export class Base {
   run() { return 1; }
@@ -80,7 +80,7 @@ export class Panel {
 
 describe.each(['js', 'ts'])('a super call reaches the parent class (#2497): %s', (ext) => {
   let root = '';
-  let graph: CodeGraph | null = null;
+  let graph: ProjectMap | null = null;
 
   afterEach(() => {
     graph?.close();
@@ -90,7 +90,7 @@ describe.each(['js', 'ts'])('a super call reaches the parent class (#2497): %s',
   });
 
   /** Every `calls` edge the index resolved (synthesized dispatch left out), by qualified names. */
-  function calls(g: CodeGraph): string[] {
+  function calls(g: ProjectMap): string[] {
     const out: string[] = [];
     const label = (id: string) => {
       const n = g.getNode(id)!;
@@ -114,7 +114,7 @@ describe.each(['js', 'ts'])('a super call reaches the parent class (#2497): %s',
     fs.writeFileSync(path.join(root, `src/base.${ext}`), BASE);
     fs.writeFileSync(path.join(root, `src/children.${ext}`), CHILDREN);
     fs.writeFileSync(path.join(root, `src/outside.${ext}`), OUTSIDE);
-    graph = await CodeGraph.init(root, { index: true });
+    graph = await ProjectMap.init(root, { index: true });
 
     expect(calls(graph)).toEqual([
       // The issue's override, and its renamed form: not the sibling Decoy's
@@ -148,7 +148,7 @@ describe.each(['js', 'ts'])('a super call reaches the parent class (#2497): %s',
 
 it('a super call in a class expression is not read as the enclosing class\'s (#2497)', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-super-call-expr-'));
-  let graph: CodeGraph | null = null;
+  let graph: ProjectMap | null = null;
   try {
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app' }));
     fs.mkdirSync(path.join(root, 'src'));
@@ -163,7 +163,7 @@ it('a super call in a class expression is not read as the enclosing class\'s (#2
       '}',
       '',
     ].join('\n'));
-    graph = await CodeGraph.init(root, { index: true });
+    graph = await ProjectMap.init(root, { index: true });
     // The class expression's methods have no nodes, so its call is recorded
     // from `make`; its `super` is Other, never Holder's parent.
     const make = graph.getNodesByQualifiedName('Holder::make')[0]!;
@@ -177,7 +177,7 @@ it('a super call in a class expression is not read as the enclosing class\'s (#2
 
 it('a TypeScript class reaches the class it extends, not an interface it implements (#2497)', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-super-call-ts-'));
-  let graph: CodeGraph | null = null;
+  let graph: ProjectMap | null = null;
   try {
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app' }));
     fs.mkdirSync(path.join(root, 'src'));
@@ -190,7 +190,7 @@ it('a TypeScript class reaches the class it extends, not an interface it impleme
       '}',
       '',
     ].join('\n'));
-    graph = await CodeGraph.init(root, { index: true });
+    graph = await ProjectMap.init(root, { index: true });
     const both = graph.getNodesByQualifiedName('Both::run')[0]!;
     const targets = graph.getOutgoingEdges(both.id)
       .filter((e) => e.kind === 'calls')

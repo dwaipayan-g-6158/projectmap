@@ -11,10 +11,10 @@ import { describe, it, expect, afterAll, afterEach, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 const PKG = JSON.stringify({ name: 'shop', private: true, dependencies: { react: '^18', 'react-router': '^7', '@mui/material': '^6' } });
 const TSCONFIG = JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '@/*': ['./src/*'] } } });
@@ -108,7 +108,7 @@ export { AdminLayout, UserLayout }
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 }, 60_000);
 
 afterAll(() => {
@@ -175,7 +175,7 @@ export const router = createBrowserRouter([
   const PAGE: Files = { 'src/auth/login/Login.tsx': 'export default function Login() {\n  return null;\n}\n' };
 
   let dirs: string[] = [];
-  let graphs: CodeGraph[] = [];
+  let graphs: ProjectMap[] = [];
   afterEach(() => {
     for (const graph of graphs) graph.close();
     for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
@@ -190,16 +190,16 @@ export const router = createBrowserRouter([
     }
   };
   /** A project of `files`, indexed from scratch in a folder of its own. */
-  const indexed = async (files: Files): Promise<{ dir: string; graph: CodeGraph }> => {
+  const indexed = async (files: Files): Promise<{ dir: string; graph: ProjectMap }> => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rr-barrel-imports-sync-'));
     dirs.push(dir);
     write(dir, files);
-    const graph = await CodeGraph.init(dir, { index: true });
+    const graph = await ProjectMap.init(dir, { index: true });
     graphs.push(graph);
     return { dir, graph };
   };
   /** Each route's `references` edges, as `name@file`. */
-  const routeLinks = (graph: CodeGraph): Record<string, string[]> => Object.fromEntries(
+  const routeLinks = (graph: ProjectMap): Record<string, string[]> => Object.fromEntries(
     graph.getNodesByKind('route').map((route) => [route.name, graph.getOutgoingEdges(route.id)
       .filter((e) => e.kind === 'references')
       .map((e) => graph.getNode(e.target)!)

@@ -1,21 +1,21 @@
 /**
  * Native-kernel loader — finds, loads, and contract-verifies the
- * codegraph-kernel .node addon.
+ * projectmap-kernel .node addon.
  *
  * The kernel is OPTIONAL everywhere. Every failure mode here (no binary for
  * this platform, dlopen error, ABI/kind-table mismatch) resolves to `null`
  * and the extraction path silently keeps using the wasm pipeline — a missing
  * or stale kernel must never break indexing, only skip the speedup. Set
- * CODEGRAPH_KERNEL_DEBUG=1 to see why a kernel didn't load.
+ * PROJECTMAP_KERNEL_DEBUG=1 to see why a kernel didn't load.
  *
- * Kill switch: CODEGRAPH_KERNEL=0 disables the kernel entirely (checked per
+ * Kill switch: PROJECTMAP_KERNEL=0 disables the kernel entirely (checked per
  * call so tests and embedders can flip it at runtime).
  *
  * Search order:
- *   1. CODEGRAPH_KERNEL_PATH — explicit .node path (dev/testing override)
- *   2. <up3>/kernel/codegraph-kernel.node — the release bundle layout
+ *   1. PROJECTMAP_KERNEL_PATH — explicit .node path (dev/testing override)
+ *   2. <up3>/kernel/projectmap-kernel.node — the release bundle layout
  *      (lib/dist/** next to lib/kernel/; see scripts/build-bundle.sh)
- *   3. <up3>/codegraph-kernel/prebuilds/<platform>-<arch>/codegraph-kernel.node
+ *   3. <up3>/projectmap-kernel/prebuilds/<platform>-<arch>/projectmap-kernel.node
  *      — from-source runs and tests (staged by scripts/build-kernel.sh)
  *
  * "up3" = three directories above this file, which is the package root both
@@ -105,7 +105,7 @@ export interface CfnptrFileIn {
 }
 
 /** Per-file facts from the native cFnPtr extraction sweep — mirror of the
- *  Rust `CfnptrFacts` (see codegraph-kernel/src/cfnptr.rs); semantics match
+ *  Rust `CfnptrFacts` (see projectmap-kernel/src/cfnptr.rs); semantics match
  *  the JS sweep in src/resolution/c-fnptr-synthesizer.ts. */
 export interface CfnptrFactsOut {
   fnPtrTypedefs: string[];
@@ -419,9 +419,9 @@ export interface KernelModule {
   debugJsPath?(flavour: string, func: string, cases: string, cwd: string, drives: string, isWindows: boolean, unicode: string): string;
 }
 
-const debugEnabled = () => process.env.CODEGRAPH_KERNEL_DEBUG === '1';
+const debugEnabled = () => process.env.PROJECTMAP_KERNEL_DEBUG === '1';
 function debug(msg: string): void {
-  if (debugEnabled()) process.stderr.write(`[codegraph-kernel] ${msg}\n`);
+  if (debugEnabled()) process.stderr.write(`[projectmap-kernel] ${msg}\n`);
 }
 
 /** Languages the loaded binary supports (contract-verified). Empty when no kernel. */
@@ -443,16 +443,16 @@ let cached: KernelModule | null | undefined;
 
 function candidatePaths(): string[] {
   const candidates: string[] = [];
-  if (process.env.CODEGRAPH_KERNEL_PATH) candidates.push(process.env.CODEGRAPH_KERNEL_PATH);
+  if (process.env.PROJECTMAP_KERNEL_PATH) candidates.push(process.env.PROJECTMAP_KERNEL_PATH);
   const packageRoot = path.resolve(__dirname, '..', '..', '..');
-  candidates.push(path.join(packageRoot, 'kernel', 'codegraph-kernel.node'));
+  candidates.push(path.join(packageRoot, 'kernel', 'projectmap-kernel.node'));
   candidates.push(
     path.join(
       packageRoot,
-      'codegraph-kernel',
+      'projectmap-kernel',
       'prebuilds',
       `${process.platform}-${process.arch}`,
-      'codegraph-kernel.node'
+      'projectmap-kernel.node'
     )
   );
   return candidates;
@@ -551,7 +551,7 @@ export function getKernel(): KernelModule | null {
  * supports `language` (a grammar language it extracts).
  */
 export function kernelSupports(language: string): boolean {
-  if (process.env.CODEGRAPH_KERNEL === '0') return false;
+  if (process.env.PROJECTMAP_KERNEL === '0') return false;
   return getKernel() !== null && kernelLanguages.has(language);
 }
 
@@ -560,7 +560,7 @@ export function kernelSupports(language: string): boolean {
  * documents of `kind` (a template format) whole, through `extractDocument`.
  */
 export function kernelReadsDocument(kind: string): boolean {
-  if (process.env.CODEGRAPH_KERNEL === '0') return false;
+  if (process.env.PROJECTMAP_KERNEL === '0') return false;
   const kernel = getKernel();
   return kernel !== null && typeof kernel.extractDocument === 'function' && kernelDocuments.has(kind);
 }
@@ -571,7 +571,7 @@ export function kernelReadsDocument(kind: string): boolean {
  * route hands it the file's text as written instead of the hook's output.
  */
 export function kernelAppliesPreParse(language: string): boolean {
-  if (process.env.CODEGRAPH_KERNEL === '0') return false;
+  if (process.env.PROJECTMAP_KERNEL === '0') return false;
   return getKernel() !== null && kernelPreParse.has(language);
 }
 
@@ -582,7 +582,7 @@ export function kernelAppliesPreParse(language: string): boolean {
  * hands it as written needs none read beside the tables.
  */
 export function kernelWritesCommonJsRequires(language: string): boolean {
-  if (process.env.CODEGRAPH_KERNEL === '0') return false;
+  if (process.env.PROJECTMAP_KERNEL === '0') return false;
   return getKernel() !== null && kernelCommonJs.has(language);
 }
 
@@ -592,17 +592,17 @@ export function kernelWritesCommonJsRequires(language: string): boolean {
  * `language` itself (`contractInfo().cppMacroMethods`), when asked.
  */
 export function kernelMintsCppMacroMethods(language: string): boolean {
-  if (process.env.CODEGRAPH_KERNEL === '0') return false;
+  if (process.env.PROJECTMAP_KERNEL === '0') return false;
   return getKernel() !== null && kernelMacroMethods.has(language);
 }
 
 /**
  * The id `resolveRun` takes for the resolution function `name`, when the kill
  * switch is off and a verified binary answers it; undefined otherwise.
- * (`CODEGRAPH_KERNEL_RESOLVE` is the route's own switch, read there.)
+ * (`PROJECTMAP_KERNEL_RESOLVE` is the route's own switch, read there.)
  */
 export function kernelResolveId(name: string): number | undefined {
-  if (process.env.CODEGRAPH_KERNEL === '0') return undefined;
+  if (process.env.PROJECTMAP_KERNEL === '0') return undefined;
   if (getKernel() === null) return undefined;
   return kernelResolve.get(name);
 }

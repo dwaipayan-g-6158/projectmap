@@ -13,7 +13,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const CTX = `export interface PaletteCtx {
   open: boolean;
@@ -65,7 +65,7 @@ export function Dialog(xs: number[]) {
 
 describe('a call that is the body of a braceless if/while/for/do (#2585)', () => {
   let tmpDir: string | undefined;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.close();
@@ -75,7 +75,7 @@ describe('a call that is the body of a braceless if/while/for/do (#2585)', () =>
   });
 
   /** `calls` targets of the function `name`, as `<kind>:<name>`. */
-  const callees = (graph: CodeGraph, name: string): string[] => {
+  const callees = (graph: ProjectMap, name: string): string[] => {
     const from = graph.getNodesByName(name).find((n) => n.kind === 'function')!;
     return graph.getOutgoingEdges(from.id).filter((e) => e.kind === 'calls')
       .map((e) => graph.getNode(e.target)!)
@@ -87,7 +87,7 @@ describe('a call that is the body of a braceless if/while/for/do (#2585)', () =>
     fs.mkdirSync(path.join(tmpDir, 'src'));
     fs.writeFileSync(path.join(tmpDir, 'src/ctx.ts'), CTX);
     fs.writeFileSync(path.join(tmpDir, 'src/Dialog.tsx'), DIALOG);
-    cg = await CodeGraph.init(tmpDir, { index: true });
+    cg = await ProjectMap.init(tmpDir, { index: true });
 
     for (const fn of ['a', 'b', 'c', 'w', 'f', 'g', 'h', 'k', 'm', 'n']) {
       expect(callees(cg, fn), fn).not.toContain('property:setOpen');
@@ -101,7 +101,7 @@ export function use(open: boolean) {
   if (open) helper();
 }
 `);
-    cg = await CodeGraph.init(tmpDir, { index: true });
+    cg = await ProjectMap.init(tmpDir, { index: true });
 
     expect(callees(cg, 'use')).toEqual(['function:helper']);
   });
@@ -116,7 +116,7 @@ export function use() {
   return (make()).run();
 }
 `);
-    cg = await CodeGraph.init(tmpDir, { index: true });
+    cg = await ProjectMap.init(tmpDir, { index: true });
 
     expect(callees(cg, 'use')).toContain('function:make');
   });
@@ -132,7 +132,7 @@ export function use(svc: Svc, open: boolean) {
   while (open) svc.run();
 }
 `);
-    cg = await CodeGraph.init(tmpDir, { index: true });
+    cg = await ProjectMap.init(tmpDir, { index: true });
 
     expect(callees(cg, 'use').sort()).toEqual(['method:run', 'method:setOpen']);
   });

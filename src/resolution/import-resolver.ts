@@ -437,7 +437,7 @@ export function clearImportResolverMemos(context: ResolutionContext): void {
 
 /**
  * The languages the native kernel's port of `resolveImportPath` answers for
- * (codegraph-kernel/src/resolve/import_path.rs): every language the index
+ * (projectmap-kernel/src/resolve/import_path.rs): every language the index
  * knows. Any other string stays with the reference, which reads
  * `EXTENSION_RESOLUTION[language]` from `Object.prototype` for a name such as
  * `constructor`.
@@ -2295,7 +2295,7 @@ function resolvePhpIncludePath(
 ): string | null {
   const projectRoot = context.getProjectRoot();
   // The web server's root is in its own configuration, not the project's
-  // code (#3298): a `codegraph.json` `webRoot` names it, or the project's own
+  // code (#3298): a `projectmap.json` `webRoot` names it, or the project's own
   // includes show it clearly enough (php-web-root.ts). A guess at the project
   // root would link `public/index.php`'s include of
   // `$_SERVER['DOCUMENT_ROOT'] . '/config.php'` to the root's config.php,
@@ -3589,7 +3589,7 @@ function namespaceExportModule(
 /**
  * A reference resolved through the imports of the file it is written in: the
  * reference below, answered by the native kernel's port where it is loaded
- * (codegraph-kernel/src/resolve/via_import.rs; kernel-route.ts, `routed`).
+ * (projectmap-kernel/src/resolve/via_import.rs; kernel-route.ts, `routed`).
  * The function has no first refusal of its own that the reference alone
  * shows (every branch asks the context), so the gate passes every reference,
  * and `null` is its answer when nothing resolves.
@@ -3602,7 +3602,7 @@ export const resolveViaImport: (ref: UnresolvedRef, context: ResolutionContext) 
 );
 
 // The name matcher's functions the port of resolveViaImport calls back, until
-// the name-matching packages port them (codegraph-kernel/src/resolve/context.rs,
+// the name-matching packages port them (projectmap-kernel/src/resolve/context.rs,
 // `HELPERS`): each is the reference's own function, run for the run's
 // reference and through the same context view. Arguments arrive as JSON (a
 // node as its handle in the route, so the very object is handed on); answers
@@ -5390,7 +5390,7 @@ const MEMBER_RECEIVER = /^([A-Za-z_$][\w$]*)\.[A-Za-z_$][\w$]*$/;
 /**
  * Test support: the functions and tables of this module that the native
  * kernel's port of `resolveImportPath` is held to one by one
- * (codegraph-kernel/src/resolve/import_path.rs, python_modules.rs;
+ * (projectmap-kernel/src/resolve/import_path.rs, python_modules.rs;
  * __tests__/kernel-resolve-import-path.test.ts). Nothing else reads it.
  */
 export const IMPORT_PATH_INTERNALS_FOR_TESTS = {

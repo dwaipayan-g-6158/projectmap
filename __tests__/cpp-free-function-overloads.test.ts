@@ -15,17 +15,17 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import type { Node } from '../src/types';
 
 const lines = (...l: string[]): string => [...l, ''].join('\n');
 
 describe('a C++ call picks the free-function overload its arguments fit', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-free-overloads-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-free-overloads-'));
     const write = (file: string, text: string): void => {
       fs.mkdirSync(path.dirname(path.join(root, 'src', file)), { recursive: true });
       fs.writeFileSync(path.join(root, 'src', file), text);
@@ -187,7 +187,7 @@ describe('a C++ call picks the free-function overload its arguments fit', () => 
       '#include "src/fmtlike.h"',
       'void WriteCount(char* out, int count) { mylib::write(out, count); }',
     ));
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 120_000);
 
   afterAll(() => {

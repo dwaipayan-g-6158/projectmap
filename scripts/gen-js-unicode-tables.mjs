@@ -1,6 +1,6 @@
 /**
  * JavaScript's Unicode data, per Unicode version, for the kernel
- * (codegraph-kernel/src/jsunicode_tables.rs, docs/design/kernel-js-semantics.md).
+ * (projectmap-kernel/src/jsunicode_tables.rs, docs/design/kernel-js-semantics.md).
  *
  * What the kernel reads that depends on the Unicode version follows the
  * RUNNING Node's version (`process.versions.unicode`, handed to the kernel
@@ -32,7 +32,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(REPO, 'codegraph-kernel', 'src', 'jsunicode_tables.rs');
+const OUT = path.join(REPO, 'projectmap-kernel', 'src', 'jsunicode_tables.rs');
 
 /** The \p{…} properties held: the resolution layer's (L, Lu, Nd, ID_Start, ID_Continue), Ll, and Final_Sigma's two. */
 export const PROPS = ['L', 'Lu', 'Ll', 'Nd', 'ID_Start', 'ID_Continue', 'Cased', 'Case_Ignorable'];

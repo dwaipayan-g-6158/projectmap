@@ -7,36 +7,36 @@ description: Full index, incremental sync, and the file watcher.
 
 ```bash
 cd your-project
-codegraph init      # creates .codegraph/ and builds the full graph — one step
+projectmap init      # creates .projectmap/ and builds the full graph — one step
 ```
 
-`codegraph init` creates the local `.codegraph/` directory and builds the full graph in the same step — one command, done. There's no separate index step to run afterward, and from here the graph [stays fresh automatically](#stay-fresh-automatically).
+`projectmap init` creates the local `.projectmap/` directory and builds the full graph in the same step — one command, done. There's no separate index step to run afterward, and from here the graph [stays fresh automatically](#stay-fresh-automatically).
 
 ## Full vs. incremental
 
 ```bash
-codegraph index   # full rebuild of the whole project
-codegraph sync    # incremental — only changed files
+projectmap index   # full rebuild of the whole project
+projectmap sync    # incremental — only changed files
 ```
 
 `sync` is fast because it only reparses what changed — it's what the file watcher runs for you on every edit (see [Stay fresh automatically](#stay-fresh-automatically)). You rarely need to run it by hand.
 
 ## After an upgrade
 
-A new CodeGraph release often reads code better than the last, and an index built by the older engine misses what the new one adds. `codegraph upgrade` reminds you to rebuild, and `codegraph status` tells you when an index predates the engine you're running, naming the version that built it. Your agent is told too: in each session, the first answer CodeGraph gives it for such a project opens with a one-time warning like this one:
+A new ProjectMap release often reads code better than the last, and an index built by the older engine misses what the new one adds. `projectmap upgrade` reminds you to rebuild, and `projectmap status` tells you when an index predates the engine you're running, naming the version that built it. Your agent is told too: in each session, the first answer ProjectMap gives it for such a project opens with a one-time warning like this one:
 
 ```
-⚠️ This project's CodeGraph index predates the running extraction engine. It was built
-with CodeGraph v1.6.3 (extraction 28); the running engine is CodeGraph v1.6.4 (extraction 29).
+⚠️ This project's ProjectMap index predates the running extraction engine. It was built
+with ProjectMap v1.6.3 (extraction 28); the running engine is ProjectMap v1.6.4 (extraction 29).
 Answers can miss symbols and relationships this engine adds. Indexing is the user's decision:
-they can run `codegraph index` in the project to rebuild it.
+they can run `projectmap index` in the project to rebuild it.
 ```
 
-Run `codegraph index` to rebuild. Only a full index picks up the new engine's improvements: `sync` leaves files that didn't change as the older engine read them, and says so when it finishes.
+Run `projectmap index` to rebuild. Only a full index picks up the new engine's improvements: `sync` leaves files that didn't change as the older engine read them, and says so when it finishes.
 
 ## Stay fresh automatically
 
-**You don't need to run `codegraph sync` by hand during an agent session.** When your agent (Claude Code, Cursor, Codex, opencode, Hermes, Gemini, Antigravity, Kiro, GitHub Copilot, IBM Bob, Factory Droid, Windsurf, Qwen Code, DeepSeek Harness, Grok Build, Kimi Code, Qoder CLI, Pi) launches `codegraph serve --mcp`, three layers cooperate to keep the index in step with your code — and to never give the agent a quiet wrong answer in the small window between an edit and the next sync.
+**You don't need to run `projectmap sync` by hand during an agent session.** When your agent (Claude Code, Cursor, Codex, opencode, Hermes, Gemini, Antigravity, Kiro, GitHub Copilot, IBM Bob, Factory Droid, Windsurf, Qwen Code, DeepSeek Harness, Grok Build, Kimi Code, Qoder CLI, Pi) launches `projectmap serve --mcp`, three layers cooperate to keep the index in step with your code — and to never give the agent a quiet wrong answer in the small window between an edit and the next sync.
 
 ### 1. File watcher with debounced auto-sync (always on)
 
@@ -50,17 +50,17 @@ agent writes src/Widget.ts
   → next agent query sees it
 ```
 
-**Tunable**: `CODEGRAPH_WATCH_DEBOUNCE_MS` overrides the default 2000ms, clamped to `[100ms, 60s]`. Useful when a build step or formatter writes many files in a tight burst — bump it to `5000` or `10000` so the watcher coalesces them into one sync.
+**Tunable**: `PROJECTMAP_WATCH_DEBOUNCE_MS` overrides the default 2000ms, clamped to `[100ms, 60s]`. Useful when a build step or formatter writes many files in a tight burst — bump it to `5000` or `10000` so the watcher coalesces them into one sync.
 
-**Tunable for large projects**: some of the graph's links are rebuilt across the whole project rather than file by file — the hops through callbacks, events and other dynamic dispatch that static parsing can't see. On a large TypeScript or Vue repository nearly every sync rebuilds them. `CODEGRAPH_SYNTH_MIN_INTERVAL_MS` sets the least time, in milliseconds, between two of those rebuilds in a running server: from `1000` (one second) to `86400000` (24 hours). A rebuild that comes due sooner is put off, not dropped: a later sync runs it once the interval is up, or a timer does if no edit follows. A full `codegraph index` is never held back. Unset, or outside that range, every sync rebuilds them as before. The cost: until a put-off rebuild runs, those callback and event links can be up to the interval behind your code, and tool output doesn't say so.
+**Tunable for large projects**: some of the graph's links are rebuilt across the whole project rather than file by file — the hops through callbacks, events and other dynamic dispatch that static parsing can't see. On a large TypeScript or Vue repository nearly every sync rebuilds them. `PROJECTMAP_SYNTH_MIN_INTERVAL_MS` sets the least time, in milliseconds, between two of those rebuilds in a running server: from `1000` (one second) to `86400000` (24 hours). A rebuild that comes due sooner is put off, not dropped: a later sync runs it once the interval is up, or a timer does if no edit follows. A full `projectmap index` is never held back. Unset, or outside that range, every sync rebuilds them as before. The cost: until a put-off rebuild runs, those callback and event links can be up to the interval behind your code, and tool output doesn't say so.
 
 ### 2. Per-file staleness banner — covers the debounce window
 
-The watcher debounce introduces a small window (under a second for a lone save, about 2s for a burst) where a freshly-edited file is on disk but not yet in the index. CodeGraph closes that window with a per-file staleness banner: if any MCP tool response would reference a file that's currently pending re-index, the response prepends a `⚠️` banner naming the stale file:
+The watcher debounce introduces a small window (under a second for a lone save, about 2s for a burst) where a freshly-edited file is on disk but not yet in the index. ProjectMap closes that window with a per-file staleness banner: if any MCP tool response would reference a file that's currently pending re-index, the response prepends a `⚠️` banner naming the stale file:
 
 ```
 ⚠️ Some files referenced below were edited since the last index sync —
-their codegraph entries may be stale:
+their projectmap entries may be stale:
   - src/Widget.ts (edited 800ms ago, pending sync)
 For accurate content of those specific files, Read them directly.
 The rest of this response is fresh.
@@ -75,18 +75,18 @@ Pending files **not** referenced by the response surface as a small footer inste
 
 ### 3. Connect-time catch-up — covers gaps when the MCP server wasn't running
 
-When your editor / agent (re)connects to the MCP server, codegraph runs a fast filesystem-based reconciliation (a `(size, mtime)` stat pre-filter, then a content hash on the rest) before answering the first query. So files changed while no MCP server was running — a `git pull` from the terminal, an edit from another editor, an agent that finished and exited — are caught up automatically on the next session's first tool call.
+When your editor / agent (re)connects to the MCP server, projectmap runs a fast filesystem-based reconciliation (a `(size, mtime)` stat pre-filter, then a content hash on the rest) before answering the first query. So files changed while no MCP server was running — a `git pull` from the terminal, an edit from another editor, an agent that finished and exited — are caught up automatically on the next session's first tool call.
 
 ### Verify what the watcher sees
 
-`codegraph_status` exposes the pending set first-class — useful for an agent asking "is the index caught up?" in one call. It also shows which CodeGraph built the index and which one is running, so the agent can see when an index predates the engine ([After an upgrade](#after-an-upgrade)):
+`projectmap_status` exposes the pending set first-class — useful for an agent asking "is the index caught up?" in one call. It also shows which ProjectMap built the index and which one is running, so the agent can see when an index predates the engine ([After an upgrade](#after-an-upgrade)):
 
 ```
-codegraph_status →
-  **CodeGraph Status**
+projectmap_status →
+  **ProjectMap Status**
   …
-  **Index built with:** CodeGraph v1.6.4 (extraction 29)
-  **Running CodeGraph:** v1.6.4 (extraction 29)
+  **Index built with:** ProjectMap v1.6.4 (extraction 29)
+  **Running ProjectMap:** v1.6.4 (extraction 29)
   **Re-index recommended:** no
   …
   **Pending sync:**
@@ -95,12 +95,12 @@ codegraph_status →
 
 If **Pending sync:** isn't in the response, nothing is in flight.
 
-### When manual `codegraph sync` makes sense
+### When manual `projectmap sync` makes sense
 
 Almost never. The edge cases:
 
-- **The watcher is disabled.** Sandboxes that block local fs watchers, or you've set `CODEGRAPH_NO_DAEMON=1` to opt out of the shared daemon. In those cases `codegraph sync` is the manual fallback.
-- **Pre-flight before a CI run.** If you're scripting against the index outside an agent session, a single `codegraph sync` at the start of the script guarantees the index reflects the current working tree.
+- **The watcher is disabled.** Sandboxes that block local fs watchers, or you've set `PROJECTMAP_NO_DAEMON=1` to opt out of the shared daemon. In those cases `projectmap sync` is the manual fallback.
+- **Pre-flight before a CI run.** If you're scripting against the index outside an agent session, a single `projectmap sync` at the start of the script guarantees the index reflects the current working tree.
 
 Otherwise: just use it. The watcher + banner + connect-sync covers the AI-assisted workflow end-to-end. If you're seeing files genuinely missed after the debounce window has passed, that's a bug — please file an issue with a reproduction.
 
@@ -109,11 +109,11 @@ Otherwise: just use it. The watcher + banner + connect-sync covers the AI-assist
 ## Check status
 
 ```bash
-codegraph status
+projectmap status
 ```
 
-Reports node/edge/file counts, the active SQLite backend, and the journal mode. It also says when something needs attention: indexed files that are missing their symbols, named with what to run; a language none of whose files yielded a symbol; a `codegraph index` rebuilding the project in another process, which makes the numbers a snapshot of the rebuild; or an index built by an older CodeGraph. See the [CLI reference](/codegraph/reference/cli/#status) for the details and `--strict`. In an agent session, the MCP-side `codegraph_status` additionally surfaces the **Pending sync:** block described above.
+Reports node/edge/file counts, the active SQLite backend, and the journal mode. It also says when something needs attention: indexed files that are missing their symbols, named with what to run; a language none of whose files yielded a symbol; a `projectmap index` rebuilding the project in another process, which makes the numbers a snapshot of the rebuild; or an index built by an older ProjectMap. See the [CLI reference](/projectmap/reference/cli/#status) for the details and `--strict`. In an agent session, the MCP-side `projectmap_status` additionally surfaces the **Pending sync:** block described above.
 
 ## What gets indexed
 
-Every file whose extension maps to a [supported language](/codegraph/reference/languages/), minus dependency/build directories excluded by default (`node_modules`, `vendor`, `dist`, …), anything your `.gitignore` excludes, and files over 1 MB. See [Configuration](/codegraph/getting-started/configuration/).
+Every file whose extension maps to a [supported language](/projectmap/reference/languages/), minus dependency/build directories excluded by default (`node_modules`, `vendor`, `dist`, …), anything your `.gitignore` excludes, and files over 1 MB. See [Configuration](/projectmap/getting-started/configuration/).

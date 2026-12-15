@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** CodeGraph indexes markdown / text / rst / adoc files as heading-split sections, links them to the code they name in backticks, and `codegraph_explore` shows the relevant sections (and whole doc files when named) without costing any named definition.
+**Goal:** ProjectMap indexes markdown / text / rst / adoc files as heading-split sections, links them to the code they name in backticks, and `projectmap_explore` shows the relevant sections (and whole doc files when named) without costing any named definition.
 
 **Architecture:** Prose lives in its own tables (`doc_files`, `doc_sections`, `doc_sections_fts`, `doc_mentions`), never in `files`/`nodes`, so the graph hash, file counts and explore tiers do not move. A light read module (`src/docs/doc-store.ts`) serves explore; the scanner, splitter and indexer run only through `engine()`. Explore adds a **Docs** block after Flow and before Source. Code queries fund it from leftover room only; prose-only queries and named doc files get a small up-front share.
 
@@ -14,7 +14,7 @@
 
 - Prose files get **no** `files` row and **no** file node. `npm run gate` GRAPH must not move. `stats.fileCount`, `index_files_discovered` and `index_files_accounted` are unchanged by docs.
 - Discovery: extensions `.md .mdx .markdown .txt .rst .adoc .asciidoc`, plus these basenames with no extension or a doc extension, case-insensitive: `README LICENSE LICENCE CHANGELOG CHANGES HISTORY CONTRIBUTING AUTHORS NOTICE COPYING`. `isSourceFile` wins over `isDocumentFile`.
-- Ignore rules are the same as for code: git ls-files / `.gitignore`, `.codegraph`, `codegraph.json` excludes, `node_modules`.
+- Ignore rules are the same as for code: git ls-files / `.gitignore`, `.projectmap`, `projectmap.json` excludes, `node_modules`.
 - Skip files over 2 MB (`2 * 1024 * 1024` bytes) and count them.
 - Skip binaries: a NUL byte in the first 8 KB.
 - Secret-shaped names are never indexed, even in this phase: basename `/^(credentials|secrets)([._-].*)?$/i`.
@@ -23,7 +23,7 @@
 - Docs block cap is `min(round(0.15 * budget.maxOutputChars), 3000)`.
   - Lean frame (`budget.maxOutputChars < 18000`): at most 2 entries; otherwise at most 5.
   - Placed after Flow and before `**Source Code**`.
-- `CODEGRAPH_EXPLORE_DOCS=0` turns off every doc behaviour in explore and node. With it set, answers are byte-identical to master.
+- `PROJECTMAP_EXPLORE_DOCS=0` turns off every doc behaviour in explore and node. With it set, answers are byte-identical to master.
 - Never tell the agent to "use Read". No `isError`. A database without the doc tables answers exactly as before.
 - Schema v18 goes in `migrations.ts` and `schema.sql` in lockstep. `EXTRACTION_VERSION` 31 → 32.
 - Indexing-only code is reached through `engine()` (`src/engine.ts`). `__tests__/lazy-engine.test.ts` stays green.
@@ -66,7 +66,7 @@
 - [ ] **Step 1: Failing tests**
   - `isDocumentFile` is true for `README.md`, `docs/a.MDX`, `notes.txt`, `x.rst`, `y.adoc`, `README`, `LICENSE`, `sub/CHANGELOG`, `Readme.markdown`.
   - It is false for `a.ts`, `a.json`, `a.yaml`, `credentials.txt`, `secrets.md`, `SECRETS`, `image.png`, `Makefile`.
-  - It is false for an extension that a `codegraph.json` override maps to a language.
+  - It is false for an extension that a `projectmap.json` override maps to a language.
   - `docKindOf`: md/mdx/markdown → markdown; rst → rst; adoc/asciidoc → adoc; txt and extensionless → text.
   - `isReferenceDoc('CHANGELOG.md')` is true; `isReferenceDoc('docs/design.md')` is false.
   - `looksBinary` is true when a NUL occurs in the first 8192 bytes, false otherwise.
@@ -178,7 +178,7 @@ CREATE TRIGGER IF NOT EXISTS doc_sections_ad AFTER DELETE ON doc_sections BEGIN 
   - `src/index.ts`: call the indexer after a successful `indexAll` and after `sync`.
   - `src/sync/watcher.ts:678`: accept `isDocumentFile` paths.
   - `src/extraction/extraction-version.ts`: 32.
-  - `src/bin/codegraph.ts`: status, human and `--json`.
+  - `src/bin/projectmap.ts`: status, human and `--json`.
 - Test `__tests__/doc-indexing.test.ts`.
 
 **Interfaces:**
@@ -192,7 +192,7 @@ CREATE TRIGGER IF NOT EXISTS doc_sections_ad AFTER DELETE ON doc_sections BEGIN 
   - It writes metadata `doc_files_oversize`.
 - Status prints `Docs:      N files, M sections`, adding `(K over 2 MB skipped)` when K > 0. The JSON gains `docFiles`, `docSections` and `docOversize`.
 
-- [ ] **Step 1: Failing tests** (real temp project, `CodeGraph.init` + `indexAll`)
+- [ ] **Step 1: Failing tests** (real temp project, `ProjectMap.init` + `indexAll`)
   - A project with `README.md`, `docs/arch.md` and `src/a.ts`:
     - both docs get rows;
     - `getStats().fileCount` and the node count equal those of the same project indexed with the two docs removed.
@@ -269,9 +269,9 @@ CREATE TRIGGER IF NOT EXISTS doc_sections_ad AFTER DELETE ON doc_sections BEGIN 
   - **One-symbol query** `chargeCustomer`: the answer contains `**Docs`, `README.md:` and `Billing`. The Docs block never contains `CHANGELOG.md:`.
   - **Anchored query** `chargeCustomer applyCharge`: the Docs block is present, after Flow and before `**Source Code**`, and every named definition's first line is shown.
   - **Prose query** `why is there a daemon`: `docs/daemon.md:` is in Docs. When no code matches, the answer is success-shaped and contains the Docs block, not "No relevant code found" alone.
-  - **Superset guard** (reuse `shownLines` from `explore-doc-comments.test.ts`): for the Phase 1 fixture queries and 3 anchored queries here, every code line shown with `CODEGRAPH_EXPLORE_DOCS=0` is shown with docs on.
-  - **Switch off:** with `CODEGRAPH_EXPLORE_DOCS=0` there is no `**Docs`, and the answer is byte-identical to the answer with the doc tables dropped.
-  - **Lean frame:** at most 2 entries, and the block is no longer than the cap. With `CODEGRAPH_EXPLORE_MAX_CHARS=6000` the whole answer stays under its hard ceiling.
+  - **Superset guard** (reuse `shownLines` from `explore-doc-comments.test.ts`): for the Phase 1 fixture queries and 3 anchored queries here, every code line shown with `PROJECTMAP_EXPLORE_DOCS=0` is shown with docs on.
+  - **Switch off:** with `PROJECTMAP_EXPLORE_DOCS=0` there is no `**Docs`, and the answer is byte-identical to the answer with the doc tables dropped.
+  - **Lean frame:** at most 2 entries, and the block is no longer than the cap. With `PROJECTMAP_EXPLORE_MAX_CHARS=6000` the whole answer stays under its hard ceiling.
   - **Stale doc:** insert 5 lines above `## Billing` in the README without syncing. The excerpt still shows the Billing text, with the new line numbers.
   - **No doc tables** (drop them): the explore answer equals the docs-off answer and has no `isError`. The text never contains "use Read" or "Read tool to".
   - **Second pass:** an anchored query that triggers the named-sizing retry (reuse a shape from `explore-named-sizing.test.ts`) still carries the Docs block.
@@ -280,10 +280,10 @@ CREATE TRIGGER IF NOT EXISTS doc_sections_ad AFTER DELETE ON doc_sections BEGIN 
 - [ ] **Step 4:** `npx vitest run __tests__/explore-docs.test.ts __tests__/explore-doc-comments.test.ts __tests__/explore-named-sizing.test.ts`, then the full `npm test` → PASS.
 - [ ] **Step 5:** Commit `feat(explore): show project docs that mention the queried code`.
 
-### Task 6: Naming a doc file in explore (and in codegraph_node)
+### Task 6: Naming a doc file in explore (and in projectmap_node)
 
 **Files:**
-- Modify `src/mcp/tools.ts`: before `extractQueryPaths`, and in the `codegraph_node` file handling.
+- Modify `src/mcp/tools.ts`: before `extractQueryPaths`, and in the `projectmap_node` file handling.
 - Modify `src/mcp/explore-docs.ts`.
 - Test `__tests__/explore-doc-files.test.ts`.
 
@@ -295,7 +295,7 @@ CREATE TRIGGER IF NOT EXISTS doc_sections_ad AFTER DELETE ON doc_sections BEGIN 
 - `renderDocFile(projectRoot, path, room, start?, end?): string`
   - The header is the file path in backticks, in bold, followed by "(documentation)".
   - The text is line-numbered in the same format as code sections.
-  - It is cut at a line boundary, with the note: `File continues at line N; ask codegraph_explore for "README.md:N-M" to see more.`
+  - It is cut at a line boundary, with the note: `File continues at line N; ask projectmap_explore for "README.md:N-M" to see more.`
 
 **Budget:**
 - A query that names only doc files shares the whole `budget.maxOutputChars` among them.
@@ -306,8 +306,8 @@ CREATE TRIGGER IF NOT EXISTS doc_sections_ad AFTER DELETE ON doc_sections BEGIN 
   - `docs/arch.md:3-5` → exactly lines 3–5.
   - A long doc → the cut note is present and the answer is under the hard ceiling.
   - `README.md chargeCustomer` → both the README text and `chargeCustomer`'s definition.
-  - `CODEGRAPH_EXPLORE_DOCS=0` → unchanged from master's behaviour.
-  - `codegraph_node` with `file: 'README.md'` → the same line-numbered view, success-shaped.
+  - `PROJECTMAP_EXPLORE_DOCS=0` → unchanged from master's behaviour.
+  - `projectmap_node` with `file: 'README.md'` → the same line-numbered view, success-shaped.
 - [ ] **Step 2:** FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** The test file, then the full `npm test` → PASS.
@@ -317,7 +317,7 @@ CREATE TRIGGER IF NOT EXISTS doc_sections_ad AFTER DELETE ON doc_sections BEGIN 
 
 **Files:**
 - `src/mcp/server-instructions.ts` (line ~71): docs are indexed; explore answers "why" questions from them and returns a doc file named in the query.
-- `CHANGELOG.md`: one New Features bullet under `[Unreleased]`. It names `CODEGRAPH_EXPLORE_DOCS=0` and says a re-index is needed.
+- `CHANGELOG.md`: one New Features bullet under `[Unreleased]`. It names `PROJECTMAP_EXPLORE_DOCS=0` and says a re-index is needed.
 - Any tests that pin the instruction text.
 
 - [ ] **Step 1:** Update the text. Run the tests that snapshot server instructions; change an expectation only where the new sentence is the cause.

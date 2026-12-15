@@ -18,7 +18,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 describe('vuex-dispatch synthesizer', () => {
   let dir: string;
@@ -71,7 +71,7 @@ export function bootstrap() {
 `
     );
 
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const db = (cg as any).db.db;
 
@@ -166,7 +166,7 @@ export default {
 `
     );
 
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const db = (cg as any).db.db;
     const edges = db
@@ -209,7 +209,7 @@ export default { namespaced: true, state: { user: null }, getters, actions, muta
 export function start() { return store.dispatch('user/load'); }
 `
     );
-    const cg = await CodeGraph.init(dir, { silent: true });
+    const cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     const db = (cg as any).db.db;
     const edges = db

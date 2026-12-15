@@ -27,7 +27,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 import type { ExploreDiagnosticReport } from '../src/mcp/explore-diagnostics';
 
@@ -76,29 +76,29 @@ function responseSource(interleave: boolean): string {
 
 interface Run {
   dir: string;
-  cg: CodeGraph;
+  cg: ProjectMap;
   response: string;
   report: ExploreDiagnosticReport;
 }
 
 async function runExplore(interleave: boolean, query: string): Promise<Run> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-isolated-named-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-isolated-named-'));
   fs.mkdirSync(path.join(dir, 'lib'));
   fs.writeFileSync(path.join(dir, TARGET), responseSource(interleave));
   fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"isolated-named","version":"1.0.0"}\n');
-  const cg = CodeGraph.initSync(dir);
+  const cg = ProjectMap.initSync(dir);
   await cg.indexAll();
 
   const sidecar = path.join(dir, 'explore-diag.jsonl');
-  const previous = process.env.CODEGRAPH_EXPLORE_DEBUG;
-  process.env.CODEGRAPH_EXPLORE_DEBUG = sidecar;
+  const previous = process.env.PROJECTMAP_EXPLORE_DEBUG;
+  process.env.PROJECTMAP_EXPLORE_DEBUG = sidecar;
   let response: string;
   try {
-    response = (await new ToolHandler(cg).execute('codegraph_explore', { query }))
+    response = (await new ToolHandler(cg).execute('projectmap_explore', { query }))
       .content?.[0]?.text ?? '';
   } finally {
-    if (previous === undefined) delete process.env.CODEGRAPH_EXPLORE_DEBUG;
-    else process.env.CODEGRAPH_EXPLORE_DEBUG = previous;
+    if (previous === undefined) delete process.env.PROJECTMAP_EXPLORE_DEBUG;
+    else process.env.PROJECTMAP_EXPLORE_DEBUG = previous;
   }
   const written = fs.readFileSync(sidecar, 'utf-8').trim().split('\n').filter(Boolean);
   return { dir, cg, response, report: JSON.parse(written[written.length - 1]!) };
@@ -251,15 +251,15 @@ describe('a named cluster with nothing named below it keeps its incidental conte
   // (#3407, explore-one-symbol.test.ts). The cluster merge pinned here is the
   // ranked answer's, which a one-name query still reaches when the name has
   // several definitions, so this run turns the one-symbol answer off.
-  const oneSymbol = process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL;
+  const oneSymbol = process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL;
 
   beforeAll(async () => {
-    process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL = '0';
+    process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL = '0';
     try {
       run = await runExplore(true, 'renderView');
     } finally {
-      if (oneSymbol === undefined) delete process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL;
-      else process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL = oneSymbol;
+      if (oneSymbol === undefined) delete process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL;
+      else process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL = oneSymbol;
     }
   }, 120_000);
 

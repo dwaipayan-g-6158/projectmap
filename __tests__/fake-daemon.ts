@@ -3,7 +3,7 @@
  * real socket server (a named pipe on Windows) on the path the daemon binds
  * for the project, speaking the daemon's handshake. That is the in-project
  * socket, or the temp-directory one when other users can write to
- * `.codegraph/`, as under a umask of 0002 (#3417). It says hello, reads the client-hello, and
+ * `.projectmap/`, as under a umask of 0002 (#3417). It says hello, reads the client-hello, and
  * answers a client-hello's challenge with a proof line the way `proof` says:
  *   - `valid`: this user's key, this path, as the real daemon answers;
  *   - `other-key`: another key, as a stand-in another user put there would;
@@ -19,7 +19,7 @@ import * as path from 'path';
 import { randomBytes } from 'crypto';
 import { getDaemonBindCandidates, getDaemonSocketCandidates } from '../src/mcp/daemon-paths';
 import { daemonKey, daemonProof } from '../src/mcp/daemon-proof';
-import { CodeGraphPackageVersion } from '../src/mcp/version';
+import { ProjectMapPackageVersion } from '../src/mcp/version';
 
 export type FakeProof = 'valid' | 'other-key' | 'other-path' | 'none';
 
@@ -56,9 +56,9 @@ export interface FakeDaemon {
 }
 
 /**
- * Where the daemon binds for `root`. It reads the mode of `.codegraph/`, which
+ * Where the daemon binds for `root`. It reads the mode of `.projectmap/`, which
  * a project has by the time a daemon runs for it, so the folder is created
- * first, as `codegraph init` would, with the mode the umask gives it.
+ * first, as `projectmap init` would, with the mode the umask gives it.
  */
 export function daemonBindPath(root: string): string {
   if (process.platform !== 'win32') fs.mkdirSync(path.dirname(getDaemonSocketCandidates(root)[0]!), { recursive: true });
@@ -83,7 +83,7 @@ export async function startFakeDaemon(root: string, opts: FakeDaemonOptions): Pr
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     socket.on('error', () => { /* a client that hung up */ });
-    socket.write(JSON.stringify({ codegraph: opts.version ?? CodeGraphPackageVersion, pid: process.pid, socketPath, protocol: 1 }) + '\n');
+    socket.write(JSON.stringify({ projectmap: opts.version ?? ProjectMapPackageVersion, pid: process.pid, socketPath, protocol: 1 }) + '\n');
     let buffer = '';
     socket.on('data', (chunk) => {
       buffer += chunk.toString('utf8');
@@ -91,11 +91,11 @@ export async function startFakeDaemon(root: string, opts: FakeDaemonOptions): Pr
       while ((newline = buffer.indexOf('\n')) !== -1) {
         const message = JSON.parse(buffer.slice(0, newline));
         buffer = buffer.slice(newline + 1);
-        if (message.codegraph_client) {
+        if (message.projectmap_client) {
           if (typeof message.challenge === 'string') {
             challenges.push(message.challenge);
             const proof = proofFor(message.challenge);
-            if (proof !== null) socket.write(JSON.stringify({ codegraph_proof: proof }) + '\n');
+            if (proof !== null) socket.write(JSON.stringify({ projectmap_proof: proof }) + '\n');
           }
           continue;
         }

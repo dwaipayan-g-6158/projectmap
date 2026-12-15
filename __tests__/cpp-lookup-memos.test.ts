@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ReferenceResolver } from '../src/resolution';
 import { cppClassWritten } from '../src/resolution/cpp-supertypes';
 import { resolveImportPath } from '../src/resolution/import-resolver';
@@ -17,18 +17,18 @@ type Queries = ConstructorParameters<typeof ReferenceResolver>[1];
 
 describe('C++ lookups', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let context: ResolutionContext;
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-memos-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-memos-'));
     fs.mkdirSync(path.join(root, 'include/acme'), { recursive: true });
     fs.mkdirSync(path.join(root, 'src/a'), { recursive: true });
     fs.mkdirSync(path.join(root, 'src/b'), { recursive: true });
     fs.writeFileSync(path.join(root, 'include/acme/base.h'), 'namespace acme { class Base {}; }\n');
     fs.writeFileSync(path.join(root, 'src/a/one.cc'), '#include "acme/base.h"\nacme::Base one;\n');
     fs.writeFileSync(path.join(root, 'src/b/two.cc'), '#include "acme/base.h"\nacme::Base two;\n');
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     const resolver = new ReferenceResolver(root, (cg as unknown as { queries: Queries }).queries);
     resolver.initialize([]);
     context = resolver.getResolutionContext();

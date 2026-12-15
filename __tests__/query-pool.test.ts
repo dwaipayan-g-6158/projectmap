@@ -13,7 +13,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { Worker } from 'worker_threads';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ExploreSessionState, EXPLORE_EMISSION_KEY } from '../src/mcp/explore-session-state';
 import type { MCPEngine } from '../src/mcp/engine';
 import { QueryPool, resolvePoolSize, type PoolWorker } from '../src/mcp/query-pool';
@@ -109,8 +109,8 @@ describe('resolvePoolSize', () => {
 describe('QueryPool', () => {
   it('dispatches a call and returns the worker result', async () => {
     const pool = new QueryPool({ root: '/x', size: 1, createWorker: () => new FakeWorker((m) => ({ result: ok(`r:${m.toolName}`) })) });
-    const res = await pool.run('codegraph_explore', { query: 'q' });
-    expect(res.content[0].text).toBe('r:codegraph_explore');
+    const res = await pool.run('projectmap_explore', { query: 'q' });
+    expect(res.content[0].text).toBe('r:projectmap_explore');
     await pool.destroy();
   });
 
@@ -129,7 +129,7 @@ describe('QueryPool', () => {
       })(),
     });
     const pool = new QueryPool({ root: '/x', size: 5, createWorker: () => new FakeWorker(behavior) });
-    const calls = Promise.all(Array.from({ length: 5 }, (_, i) => pool.run('codegraph_search', { i })));
+    const calls = Promise.all(Array.from({ length: 5 }, (_, i) => pool.run('projectmap_search', { i })));
     // The workers start two at a time, so a few generations of cold starts come
     // first, each a timer turn that an idle process can take 150 ms to reach on
     // Windows: wait for all five calls to be in flight at once, the gate still shut.
@@ -143,7 +143,7 @@ describe('QueryPool', () => {
   it('does not spawn the whole pool for a single call (pending-aware growth)', async () => {
     let created = 0;
     const pool = new QueryPool({ root: '/x', size: 8, createWorker: () => { created++; return new FakeWorker((m) => ({ result: ok(`r${m.id}`) })); } });
-    await pool.run('codegraph_node', { symbol: 's' });
+    await pool.run('projectmap_node', { symbol: 's' });
     // One eager worker + at most the cold-start cap — never all 8.
     expect(created).toBeLessThanOrEqual(2);
     await pool.destroy();
@@ -164,7 +164,7 @@ describe('QueryPool', () => {
       },
     });
 
-    const calls = Promise.all(Array.from({ length: 4 }, (_, i) => pool.run('codegraph_search', { i })));
+    const calls = Promise.all(Array.from({ length: 4 }, (_, i) => pool.run('projectmap_search', { i })));
     await sleep(40);
     expect(pool.liveWorkers).toBe(4);
     release();
@@ -182,7 +182,7 @@ describe('QueryPool', () => {
     // Each used worker exited by itself on 'close'; none was terminated.
     expect(workers.slice(0, 4).every((w) => w.exitCode === 0 && !w.terminated)).toBe(true);
     expect(pool.ready).toBe(true);
-    const again = await pool.run('codegraph_node', { symbol: 's' });
+    const again = await pool.run('projectmap_node', { symbol: 's' });
     expect(again.isError).toBeFalsy();
     await pool.destroy();
   });
@@ -199,7 +199,7 @@ describe('QueryPool', () => {
       },
     });
 
-    await pool.run('codegraph_search', {});
+    await pool.run('projectmap_search', {});
     await vi.waitFor(() => expect(workers).toHaveLength(2)); // retired, replaced
     expect(workers[0].terminated).toBe(false); // still has time to exit
     await vi.waitFor(() => expect(workers[0].terminated).toBe(true));
@@ -222,7 +222,7 @@ describe('QueryPool', () => {
     });
 
     await vi.waitFor(() => expect(pool.ready).toBe(true));
-    const calls = Promise.all([pool.run('codegraph_search', { i: 0 }), pool.run('codegraph_search', { i: 1 })]);
+    const calls = Promise.all([pool.run('projectmap_search', { i: 0 }), pool.run('projectmap_search', { i: 1 })]);
     await vi.waitFor(() => expect(workers).toHaveLength(2));
     release();
     await sleep(40);
@@ -250,7 +250,7 @@ describe('QueryPool', () => {
     expect(workers).toHaveLength(1);
 
     // A recycle leaves one clean worker, which then stays until it is used.
-    await pool.run('codegraph_search', {});
+    await pool.run('projectmap_search', {});
     await vi.waitFor(() => expect(workers).toHaveLength(2));
     await sleep(40);
     expect(workers).toHaveLength(2);
@@ -269,7 +269,7 @@ describe('QueryPool', () => {
       },
     });
 
-    await pool.run('codegraph_search', {});
+    await pool.run('projectmap_search', {});
     await vi.waitFor(() => expect(workers).toHaveLength(2));
     await pool.destroy();
     expect(workers[0]!.terminated).toBe(true); // the timeout ended it, inside destroy()
@@ -296,11 +296,11 @@ describe('QueryPool', () => {
 
     it('answers the first call after idle on the worker already running, starting none', async () => {
       const { pool, workers } = keepingPool(2);
-      await pool.run('codegraph_search', {});
+      await pool.run('projectmap_search', {});
       await vi.waitFor(() => expect(workers[0]!.trims).toBe(1));
       expect(workers).toHaveLength(1);
       expect(workers[0]!.alive).toBe(true);
-      expect((await pool.run('codegraph_search', {})).content[0].text).toBe('worker 0');
+      expect((await pool.run('projectmap_search', {})).content[0].text).toBe('worker 0');
       expect(workers).toHaveLength(1);
       await pool.destroy();
     });
@@ -308,11 +308,11 @@ describe('QueryPool', () => {
     it('stays ready through the shrink, so a call then never falls back to in-process', async () => {
       // Any worker started here would never report ready, as if still loading.
       const { pool, workers } = keepingPool(2, (index) => (index === 0 ? true : null));
-      await pool.run('codegraph_search', {});
+      await pool.run('projectmap_search', {});
       await sleep(30); // well past the deadline
       expect(pool.ready).toBe(true);
       expect(workers).toHaveLength(1);
-      expect((await pool.run('codegraph_search', {})).content[0].text).toBe('worker 0');
+      expect((await pool.run('projectmap_search', {})).content[0].text).toBe('worker 0');
       await pool.destroy();
     });
 
@@ -329,7 +329,7 @@ describe('QueryPool', () => {
           return worker;
         },
       });
-      const calls = Promise.all(Array.from({ length: 3 }, (_, i) => pool.run('codegraph_search', { i })));
+      const calls = Promise.all(Array.from({ length: 3 }, (_, i) => pool.run('projectmap_search', { i })));
       await vi.waitFor(() => expect(releases.filter(Boolean)).toHaveLength(3));
       for (const index of [2, 0, 1]) {
         releases[index]!();
@@ -352,40 +352,40 @@ describe('QueryPool', () => {
       // The second worker reports ready after the last result, so it is the newest idle one.
       const { pool, workers } = keepingPool(2, (index) => (index === 0 ? true : null));
       await vi.waitFor(() => expect(pool.ready).toBe(true));
-      await Promise.all([pool.run('codegraph_search', { i: 0 }), pool.run('codegraph_search', { i: 1 })]);
+      await Promise.all([pool.run('projectmap_search', { i: 0 }), pool.run('projectmap_search', { i: 1 })]);
       expect(workers).toHaveLength(2);
       workers[1]!.emitMessage({ type: 'ready', ok: true });
       await vi.waitFor(() => expect(workers[0]!.trims).toBe(1));
       await vi.waitFor(() => expect(workers[1]!.exitCode).toBe(0));
       expect(pool.liveWorkers).toBe(1);
-      expect((await pool.run('codegraph_search', {})).content[0].text).toBe('worker 0');
+      expect((await pool.run('projectmap_search', {})).content[0].text).toBe('worker 0');
       await pool.destroy();
     });
 
     it('trims once per quiet spell, and again only after serving', async () => {
       const { pool, workers } = keepingPool(1);
-      await pool.run('codegraph_search', {});
+      await pool.run('projectmap_search', {});
       await vi.waitFor(() => expect(workers[0]!.trims).toBe(1));
       await sleep(30);
       expect(workers[0]!.trims).toBe(1);
-      await pool.run('codegraph_search', {});
+      await pool.run('projectmap_search', {});
       await vi.waitFor(() => expect(workers[0]!.trims).toBe(2));
       await pool.destroy();
     });
 
     it('replaces a worker that holds more than the limit after its trim, not one at it', async () => {
       const { pool, workers } = keepingPool(1);
-      await pool.run('codegraph_search', {});
+      await pool.run('projectmap_search', {});
       await vi.waitFor(() => expect(workers[0]!.trims).toBe(1));
       await sleep(10);
       expect(workers).toHaveLength(1); // exactly at the limit: kept
 
       workers[0]!.heldBytes = light + 1;
-      await pool.run('codegraph_search', {});
+      await pool.run('projectmap_search', {});
       await vi.waitFor(() => expect(workers).toHaveLength(2));
       await vi.waitFor(() => expect(workers[0]!.exitCode).toBe(0));
       expect(workers[0]!.terminated).toBe(false);
-      expect((await pool.run('codegraph_search', {})).content[0].text).toBe('worker 1');
+      expect((await pool.run('projectmap_search', {})).content[0].text).toBe('worker 1');
       await pool.destroy();
     });
 
@@ -393,12 +393,12 @@ describe('QueryPool', () => {
       const { pool, workers } = keepingPool(1);
       const worker = workers[0]!;
       worker.holdsTrimReport = true;
-      await pool.run('codegraph_search', {});
+      await pool.run('projectmap_search', {});
       await vi.waitFor(() => expect(worker.trims).toBe(1));
       let finish!: (r: ToolResult) => void;
       const held = new Promise<ToolResult>((resolve) => { finish = resolve; });
       (worker as unknown as { behavior: (m: CallMsg) => Action }).behavior = () => ({ wait: held });
-      const call = pool.run('codegraph_search', {});
+      const call = pool.run('projectmap_search', {});
       worker.emitMessage({ type: 'trimmed', heldBytes: Number.MAX_SAFE_INTEGER });
       await sleep(10);
       expect(workers).toHaveLength(1); // no replacement, and the call is still its own
@@ -411,27 +411,27 @@ describe('QueryPool', () => {
     it('serves a call that arrives in the middle of the trim', async () => {
       const { pool, workers } = keepingPool(1);
       workers[0]!.holdsTrimReport = true;
-      await pool.run('codegraph_search', {});
+      await pool.run('projectmap_search', {});
       await vi.waitFor(() => expect(workers[0]!.trims).toBe(1));
-      expect((await pool.run('codegraph_search', {})).content[0].text).toBe('worker 0');
+      expect((await pool.run('projectmap_search', {})).content[0].text).toBe('worker 0');
       expect(workers).toHaveLength(1);
       await pool.destroy();
     });
 
     it('recovers when the kept worker dies while idle', async () => {
       const { pool, workers } = keepingPool(1);
-      await pool.run('codegraph_search', {});
+      await pool.run('projectmap_search', {});
       await vi.waitFor(() => expect(workers[0]!.trims).toBe(1));
       workers[0]!.alive = false;
       workers[0]!.emitExit();
-      expect((await pool.run('codegraph_search', {})).content[0].text).toBe('worker 1');
+      expect((await pool.run('projectmap_search', {})).content[0].text).toBe('worker 1');
       expect(pool.healthy).toBe(true);
       await pool.destroy();
     });
 
     it('ignores a late report from a worker it has let go of', async () => {
       const { pool, workers } = keepingPool(2);
-      await pool.run('codegraph_search', {});
+      await pool.run('projectmap_search', {});
       await vi.waitFor(() => expect(workers[0]!.trims).toBe(1));
       await pool.destroy();
       workers[0]!.emitMessage({ type: 'trimmed', heldBytes: Number.MAX_SAFE_INTEGER });
@@ -446,7 +446,7 @@ describe('QueryPool', () => {
       // First dispatch crashes its worker; the retry (on a respawn/other worker) succeeds.
       createWorker: () => new FakeWorker((m) => (++calls === 1 ? { crash: true } : { result: ok(`recovered:${m.id}`) })),
     });
-    const res = await pool.run('codegraph_explore', { query: 'q' });
+    const res = await pool.run('projectmap_explore', { query: 'q' });
     expect(res.isError).toBeFalsy();
     expect(res.content[0].text).toBe('recovered:1');
     await sleep(10);
@@ -455,21 +455,21 @@ describe('QueryPool', () => {
     // keeps serving.
     expect(pool.liveWorkers).toBeGreaterThanOrEqual(1);
     expect(pool.healthy).toBe(true);
-    const again = await pool.run('codegraph_node', { symbol: 's' });
+    const again = await pool.run('projectmap_node', { symbol: 's' });
     expect(again.isError).toBeFalsy();
     await pool.destroy();
   });
 
   it('fails a poison call gracefully without wedging the pool', async () => {
     // This specific call always crashes its worker; a normal call still works.
-    const poison = (m: CallMsg) => m.toolName === 'codegraph_explore';
+    const poison = (m: CallMsg) => m.toolName === 'projectmap_explore';
     const pool = new QueryPool({
       root: '/x', size: 3, maxRetries: 1,
       createWorker: () => new FakeWorker((m) => (poison(m) ? { crash: true } : { result: ok(`ok:${m.id}`) })),
     });
-    const bad = await pool.run('codegraph_explore', { query: 'boom' });
+    const bad = await pool.run('projectmap_explore', { query: 'boom' });
     expect(bad.isError).toBe(true); // graceful, after retries
-    const good = await pool.run('codegraph_search', { query: 'fine' });
+    const good = await pool.run('projectmap_search', { query: 'fine' });
     expect(good.isError).toBeFalsy();
     expect(good.content[0].text).toMatch(/^ok:/);
     await pool.destroy();
@@ -479,7 +479,7 @@ describe('QueryPool', () => {
     // 1 worker, every call hangs; soft-timeout small → the caller gets guidance,
     // never a hard error, never a hang.
     const pool = new QueryPool({ root: '/x', size: 1, softTimeoutMs: 60, createWorker: () => new FakeWorker(() => ({ hang: true })) });
-    const res = await pool.run('codegraph_explore', { query: 'q' });
+    const res = await pool.run('projectmap_explore', { query: 'q' });
     expect(res.isError).toBeFalsy();            // NOT an error (abandonment rule)
     expect(res.content[0].text).toMatch(/busy|retry/i);
     await pool.destroy();
@@ -492,14 +492,14 @@ describe('QueryPool', () => {
       const lines: string[] = [];
       // One worker, and the first call never comes back from it.
       const pool = new QueryPool({ root: '/x', size: 1, softTimeoutMs: 80, log: (l) => lines.push(l), createWorker: () => new FakeWorker(() => ({ hang: true })) });
-      const first = pool.run('codegraph_explore', { query: 'first' });
+      const first = pool.run('projectmap_explore', { query: 'first' });
       await sleep(20);
-      const second = await pool.run('codegraph_search', { query: 'second' });
+      const second = await pool.run('projectmap_search', { query: 'second' });
       expect(second.isError).toBeFalsy();
       expect(text(second)).toMatch(/busy serving other concurrent requests right now \(this call waited \d+s in the queue\)/);
       expect(text(second)).not.toMatch(/still working on this call/);
-      expect(lines.find((l) => l.startsWith('codegraph_search'))).toMatch(
-        /^codegraph_search was answered "busy" after \d+\.\ds in the queue: no worker was free \(1 of 1 running a call, 1 waiting\)\.$/,
+      expect(lines.find((l) => l.startsWith('projectmap_search'))).toMatch(
+        /^projectmap_search was answered "busy" after \d+\.\ds in the queue: no worker was free \(1 of 1 running a call, 1 waiting\)\.$/,
       );
       await first;
       await pool.destroy();
@@ -508,15 +508,15 @@ describe('QueryPool', () => {
     it('a call a worker is still on is told it is running, not that it waited in a queue', async () => {
       const lines: string[] = [];
       const pool = new QueryPool({ root: '/x', size: 4, softTimeoutMs: 80, log: (l) => lines.push(l), createWorker: () => new FakeWorker(() => ({ hang: true })) });
-      const res = await pool.run('codegraph_explore', { query: 'ScheduleRuntimeTask' });
+      const res = await pool.run('projectmap_explore', { query: 'ScheduleRuntimeTask' });
       expect(res.isError).toBeFalsy(); // success-shaped still: the abandonment rule
-      expect(text(res)).toMatch(/^CodeGraph is still working on this call: it has run for \d+s without finishing\. This is NOT an error/);
+      expect(text(res)).toMatch(/^ProjectMap is still working on this call: it has run for \d+s without finishing\. This is NOT an error/);
       expect(text(res)).toMatch(/retry this exact call/);
       // The words that sent a reader looking for traffic that was not there.
       expect(text(res)).not.toMatch(/in the queue|busy serving other concurrent requests/);
       expect(lines).toHaveLength(1);
       expect(lines[0]).toMatch(
-        /^codegraph_explore was answered "busy" after \d+\.\ds: it waited 0\.\ds for a worker and has been running for \d+\.\ds\. The worker stays on it until it finishes\.$/,
+        /^projectmap_explore was answered "busy" after \d+\.\ds: it waited 0\.\ds for a worker and has been running for \d+\.\ds\. The worker stays on it until it finishes\.$/,
       );
       await pool.destroy();
     });
@@ -530,8 +530,8 @@ describe('QueryPool', () => {
         root: '/x', size: 1, softTimeoutMs: 1300, log: () => {},
         createWorker: () => new FakeWorker(() => (calls++ === 0 ? { wait: held } : { hang: true })),
       });
-      const first = pool.run('codegraph_search', { query: 'first' });
-      const second = pool.run('codegraph_explore', { query: 'second' });
+      const first = pool.run('projectmap_search', { query: 'first' });
+      const second = pool.run('projectmap_explore', { query: 'second' });
       await sleep(1050);
       release(ok('first'));
       expect(text(await first)).toBe('first');
@@ -544,12 +544,12 @@ describe('QueryPool', () => {
       let release!: (r: ToolResult) => void;
       const slow = new Promise<ToolResult>((resolve) => { release = resolve; });
       const pool = new QueryPool({ root: '/x', size: 1, softTimeoutMs: 60, log: (l) => lines.push(l), createWorker: () => new FakeWorker(() => ({ wait: slow })) });
-      const res = await pool.run('codegraph_explore', { query: 'q' });
+      const res = await pool.run('projectmap_explore', { query: 'q' });
       expect(text(res)).toMatch(/still working on this call/);
       await sleep(40);
       release(ok('late'));
       await vi.waitFor(() => expect(lines).toHaveLength(2));
-      expect(lines[1]).toMatch(/^codegraph_explore finished after running \d+\.\ds; its caller had been answered "busy" \d+\.\ds earlier\.$/);
+      expect(lines[1]).toMatch(/^projectmap_explore finished after running \d+\.\ds; its caller had been answered "busy" \d+\.\ds earlier\.$/);
       // The worker is free again and the next call is served.
       await pool.destroy();
     });
@@ -568,13 +568,13 @@ describe('QueryPool', () => {
           root: '/x', size: 1, softTimeoutMs: 5000, slowCallLogMs: 50, log: (l) => lines.push(l),
           createWorker: () => new FakeWorker(() => (calls++ === 0 ? { result: ok('quick') } : { wait: slow })),
         });
-        expect(text(await pool.run('codegraph_search', { query: 'q' }))).toBe('quick');
+        expect(text(await pool.run('projectmap_search', { query: 'q' }))).toBe('quick');
         expect(lines).toEqual([]);
-        const pending = pool.run('codegraph_explore', { query: 'q' });
+        const pending = pool.run('projectmap_explore', { query: 'q' });
         vi.advanceTimersByTime(90);
         release(ok('slow'));
         expect(text(await pending)).toBe('slow');
-        expect(lines).toEqual(['Slow call: codegraph_explore took 0.1s (waited 0.0s for a worker, ran 0.1s).']);
+        expect(lines).toEqual(['Slow call: projectmap_explore took 0.1s (waited 0.0s for a worker, ran 0.1s).']);
         await pool.destroy();
       } finally {
         vi.useRealTimers();
@@ -585,8 +585,8 @@ describe('QueryPool', () => {
       const lines: string[] = [];
       const pool = new QueryPool({ root: '/x', size: 1, softTimeoutMs: 60, log: (l) => lines.push(l), createWorker: () => new FakeWorker(() => ({ hang: true })) });
       await Promise.all([
-        pool.run('codegraph_explore', { query: 'SECRET_INTERNAL_NAME', projectPath: '/home/me/private-repo' }),
-        pool.run('codegraph_search', { query: 'OTHER_SECRET_NAME' }),
+        pool.run('projectmap_explore', { query: 'SECRET_INTERNAL_NAME', projectPath: '/home/me/private-repo' }),
+        pool.run('projectmap_search', { query: 'OTHER_SECRET_NAME' }),
       ]);
       expect(lines).toHaveLength(2);
       expect(lines.join('\n')).not.toMatch(/SECRET|private-repo/);
@@ -603,7 +603,7 @@ describe('QueryPool', () => {
       });
       // A warm worker takes the call at once, so its crash is due before the backstop however late timers fire.
       await vi.waitFor(() => expect(pool.ready).toBe(true));
-      const res = await pool.run('codegraph_explore', { query: 'q' });
+      const res = await pool.run('projectmap_explore', { query: 'q' });
       expect(text(res)).toMatch(/waited \d+s in the queue/);
       expect(lines[0]).toMatch(/in the queue: no worker was free/);
       await pool.destroy();
@@ -612,7 +612,7 @@ describe('QueryPool', () => {
 
   it('destroy settles outstanding calls instead of hanging', async () => {
     const pool = new QueryPool({ root: '/x', size: 1, softTimeoutMs: 10_000, createWorker: () => new FakeWorker(() => ({ hang: true })) });
-    const pending = pool.run('codegraph_explore', { query: 'q' });
+    const pending = pool.run('projectmap_explore', { query: 'q' });
     await sleep(5);
     await pool.destroy();
     const res = await pending; // must resolve, not hang
@@ -630,7 +630,7 @@ describe('QueryPool', () => {
         root: '/x', size: 1, softTimeoutMs: 10_000,
         createWorker: () => (worker = new FakeWorker(() => ({ hang: true }), null)),
       });
-      const pending = pool.run('codegraph_explore', { query: 'q' });
+      const pending = pool.run('projectmap_explore', { query: 'q' });
       let destroyed = false;
       const down = pool.destroy().then(() => { destroyed = true; });
       expect((await pending).isError).toBe(true); // not held behind the start
@@ -688,8 +688,8 @@ describe('QueryPool', () => {
     expect(pool.ready).toBe(false); // eager worker spawned but not yet warm
     await sleep(5);                 // let the ready handshake land
     expect(pool.ready).toBe(true);
-    const res = await pool.run('codegraph_status', {});
-    expect(res.content[0].text).toBe('r:codegraph_status');
+    const res = await pool.run('projectmap_status', {});
+    expect(res.content[0].text).toBe('r:projectmap_status');
     await pool.destroy();
     expect(pool.ready).toBe(false); // destroyed pool must not be selected
   });
@@ -705,7 +705,7 @@ describe('QueryPool', () => {
       },
     });
     try {
-      const call = pool.run('codegraph_search', {});
+      const call = pool.run('projectmap_search', {});
       workers[0].emitMessage({ type: 'ready', ok: false });
       expect(workers[0].alive).toBe(false);
       expect(pool.ready).toBe(false);
@@ -731,7 +731,7 @@ describe('QueryPool', () => {
     });
     try {
       workers[0].emitMessage({ type: 'ready', ok: true });
-      const calls = Array.from({ length: 20 }, () => pool.run('codegraph_search', {}));
+      const calls = Array.from({ length: 20 }, () => pool.run('projectmap_search', {}));
       const failed = workers[1];
       failed.emitMessage({ type: 'ready', ok: false });
       expect(failed.alive).toBe(false);
@@ -765,7 +765,7 @@ describe('QueryPool', () => {
       },
     });
     try {
-      const calls = Array.from({ length: 20 }, () => pool.run('codegraph_search', {}));
+      const calls = Array.from({ length: 20 }, () => pool.run('projectmap_search', {}));
       expect(workers).toHaveLength(2); // bounded concurrent cold starts
       for (let i = 0; i < workers.length; i++) {
         expect(i).toBeLessThan(13);
@@ -791,7 +791,7 @@ describe('QueryPool', () => {
 // Use the built engine so its pool loads the real compiled worker sibling.
 const BuiltEngine: typeof MCPEngine = require('../dist/mcp/engine').MCPEngine;
 const BuiltHandler: typeof ToolHandler = require('../dist/mcp/tools').ToolHandler;
-const BuiltGraph: typeof CodeGraph = require('../dist/index').default;
+const BuiltGraph: typeof ProjectMap = require('../dist/index').default;
 
 describe('MCP query pool with real projects (#1465)', () => {
   let tempDir: string;
@@ -799,9 +799,9 @@ describe('MCP query pool with real projects (#1465)', () => {
   let pool: QueryPool | null;
 
   beforeEach(() => {
-    tempDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-query-pool-')));
+    tempDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-query-pool-')));
     pool = null;
-    vi.stubEnv('CODEGRAPH_QUERY_POOL_SIZE', '2');
+    vi.stubEnv('PROJECTMAP_QUERY_POOL_SIZE', '2');
   });
 
   afterEach(async () => {
@@ -816,7 +816,7 @@ describe('MCP query pool with real projects (#1465)', () => {
     const root = path.join(tempDir, name);
     fs.mkdirSync(root, { recursive: true });
     fs.writeFileSync(path.join(root, 'app.ts'), `export function ${symbol}() { return 42; }\n`);
-    const cg = await CodeGraph.init(root);
+    const cg = await ProjectMap.init(root);
     try { await cg.indexAll(); } finally { cg.close(); }
     return root;
   }
@@ -838,12 +838,12 @@ describe('MCP query pool with real projects (#1465)', () => {
     await vi.waitFor(() => expect(pool!.ready).toBe(true), { timeout: 15000 });
     const handler = activeEngine.getToolHandler();
     // Drain catch-up before comparing the worker and in-process paths.
-    await handler.execute('codegraph_status', { projectPath: alpha });
+    await handler.execute('projectmap_status', { projectPath: alpha });
     const session = new ExploreSessionState();
     const calls = Array.from({ length: 6 }, (_, i) => {
       const projectPath = i % 2 ? beta : alpha;
       const query = i % 2 ? 'betaSymbol' : 'alphaSymbol';
-      return handler.execute('codegraph_explore', { projectPath, query }, session);
+      return handler.execute('projectmap_explore', { projectPath, query }, session);
     });
     const results = await Promise.all(calls);
     // Explicit projects pass an asynchronous catch-up gate before dispatch.
@@ -858,19 +858,19 @@ describe('MCP query pool with real projects (#1465)', () => {
     expect(session.callCount(alpha)).toBe(3);
     expect(session.callCount(beta)).toBe(3);
     const args = { projectPath: beta, query: 'betaSymbol' };
-    const pooled = await handler.execute('codegraph_explore', args);
+    const pooled = await handler.execute('projectmap_explore', args);
     handler.setQueryPool(null);
-    expect(await handler.execute('codegraph_explore', args)).toEqual(pooled);
+    expect(await handler.execute('projectmap_explore', args)).toEqual(pooled);
     handler.setQueryPool(pool);
     if (!hasDefault) {
-      const missing = await handler.execute('codegraph_explore', { query: 'alphaSymbol' });
+      const missing = await handler.execute('projectmap_explore', { query: 'alphaSymbol' });
       expect(missing.isError).toBeFalsy();
       expect(missing.content[0].text).toContain(workspace);
-      expect(missing.content[0].text).toContain('No CodeGraph project');
+      expect(missing.content[0].text).toContain('No ProjectMap project');
       // A default index can appear after rootless workers are already warm.
       await indexProject('workspace', 'lateSymbol');
       activeEngine.retryInitializeSync(workspace);
-      const late = await handler.execute('codegraph_explore', { query: 'lateSymbol' });
+      const late = await handler.execute('projectmap_explore', { query: 'lateSymbol' });
       expect(late.isError).toBeFalsy();
       expect(late.content[0].text).toContain('lateSymbol');
     }
@@ -892,7 +892,7 @@ describe('MCP query pool with real projects (#1465)', () => {
       },
     });
     try {
-      const result = await pool.run('codegraph_search', { query: 'alphaSymbol' });
+      const result = await pool.run('projectmap_search', { query: 'alphaSymbol' });
       expect(result.isError).toBeFalsy();
       expect(result.content[0].text).toContain('alphaSymbol');
       expect(workers).toHaveLength(2);
@@ -910,7 +910,7 @@ describe('MCP query pool with real projects (#1465)', () => {
     const beta = await indexProject('beta', 'betaSymbol');
     const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
     const triggers = (root: string): number => {
-      const db = new DatabaseSync(path.join(root, '.codegraph', 'codegraph.db'), { readOnly: true });
+      const db = new DatabaseSync(path.join(root, '.projectmap', 'projectmap.db'), { readOnly: true });
       try {
         return Number((db.prepare(`SELECT count(*) AS c FROM sqlite_master WHERE type = 'trigger' AND name IN ('nodes_ai','nodes_ad','nodes_au')`).get() as { c: number }).c);
       } finally { db.close(); }
@@ -920,7 +920,7 @@ describe('MCP query pool with real projects (#1465)', () => {
     // that for a crash and rebuilds the search table to put them back.
     for (const root of [alpha, beta]) {
       expect(triggers(root)).toBe(3);
-      const db = new DatabaseSync(path.join(root, '.codegraph', 'codegraph.db'));
+      const db = new DatabaseSync(path.join(root, '.projectmap', 'projectmap.db'));
       try { db.exec('DROP TRIGGER nodes_ai; DROP TRIGGER nodes_ad; DROP TRIGGER nodes_au;'); } finally { db.close(); }
       expect(triggers(root)).toBe(0);
     }
@@ -936,10 +936,10 @@ describe('MCP query pool with real projects (#1465)', () => {
     try {
       // The project the worker opens as it starts, and one it reaches through projectPath.
       for (const [projectPath, symbol] of [[alpha, 'alphaSymbol'], [beta, 'betaSymbol']] as const) {
-        const result = await pool.run('codegraph_search', { projectPath, query: symbol });
+        const result = await pool.run('projectmap_search', { projectPath, query: symbol });
         expect(result.isError).toBeFalsy();
         expect(result.content[0].text).toContain(symbol);
-        const explored = await pool.run('codegraph_explore', { projectPath, query: symbol });
+        const explored = await pool.run('projectmap_explore', { projectPath, query: symbol });
         expect(explored.isError).toBeFalsy();
         expect(explored.content[0].text).toContain(symbol);
       }
@@ -971,7 +971,7 @@ describe('MCP query pool with real projects (#1465)', () => {
         return worker;
       },
     });
-    const result = await pool.run('codegraph_search', { query: 'alphaSymbol' });
+    const result = await pool.run('projectmap_search', { query: 'alphaSymbol' });
     expect(result.isError).toBeFalsy();
     expect(await exits[0]).toBe(0);
     expect(terminated[0]).toBe(false);
@@ -1006,14 +1006,14 @@ describe('MCP query pool with real projects (#1465)', () => {
         return worker;
       },
     });
-    const first = await pool.run('codegraph_explore', { query: 'alphaSymbol' });
+    const first = await pool.run('projectmap_explore', { query: 'alphaSymbol' });
     expect(first.content[0].text).toContain('alphaSymbol');
     await vi.waitFor(() => expect(held).toHaveLength(1), { timeout: 15000 });
     expect(released).toBe(1);
     expect(held[0]).toBeGreaterThan(0);
     expect(held[0]).toBeLessThan(256 * 1024 * 1024);
 
-    const after = await pool.run('codegraph_explore', { query: 'alphaSymbol' });
+    const after = await pool.run('projectmap_explore', { query: 'alphaSymbol' });
     expect(after).toEqual(first);
     expect(started).toHaveLength(1);
     expect(started[0]!.threadId).toBeGreaterThan(0); // -1 once a worker has exited
@@ -1026,9 +1026,9 @@ describe('MCP query pool with real projects (#1465)', () => {
     const cg = BuiltGraph.openSync(alpha);
     const handler = new BuiltHandler(cg);
     try {
-      await handler.executeReadTool('codegraph_search', { projectPath: beta, query: 'betaSymbol' });
-      await handler.executeReadTool('codegraph_search', { projectPath: gamma, query: 'gammaSymbol' });
-      const open = (handler as unknown as { projectCache: Map<string, CodeGraph> }).projectCache;
+      await handler.executeReadTool('projectmap_search', { projectPath: beta, query: 'betaSymbol' });
+      await handler.executeReadTool('projectmap_search', { projectPath: gamma, query: 'gammaSymbol' });
+      const open = (handler as unknown as { projectCache: Map<string, ProjectMap> }).projectCache;
       const betaGraph = [...open.values()][0]!;
       expect(open.size).toBe(2);
 
@@ -1037,7 +1037,7 @@ describe('MCP query pool with real projects (#1465)', () => {
       expect([...open.keys()]).toEqual([gamma]);
       expect(() => betaGraph.searchNodes('betaSymbol')).toThrow();
       for (const [projectPath, symbol] of [[gamma, 'gammaSymbol'], [alpha, 'alphaSymbol'], [beta, 'betaSymbol']]) {
-        const result = await handler.executeReadTool('codegraph_search', { projectPath, query: symbol });
+        const result = await handler.executeReadTool('projectmap_search', { projectPath, query: symbol });
         expect(result.content[0].text).toContain(symbol);
       }
     } finally {
@@ -1094,10 +1094,10 @@ describe('MCP query pool with real projects (#1465)', () => {
     const alpha = await indexProject('alpha', 'alphaSymbol');
     const workspace = path.join(tempDir, 'workspace');
     fs.mkdirSync(workspace);
-    vi.stubEnv('CODEGRAPH_QUERY_POOL_SIZE', '0');
+    vi.stubEnv('PROJECTMAP_QUERY_POOL_SIZE', '0');
     const activeEngine = await start(workspace);
     expect(pool).toBeNull();
-    const result = await activeEngine.getToolHandler().execute('codegraph_explore', {
+    const result = await activeEngine.getToolHandler().execute('projectmap_explore', {
       projectPath: alpha, query: 'alphaSymbol',
     });
     expect(result.isError).toBeFalsy();
@@ -1108,7 +1108,7 @@ describe('MCP query pool with real projects (#1465)', () => {
     const alpha = await indexProject('alpha', 'alphaSymbol');
     const activeEngine = await start(alpha);
     expect(pool).not.toBeNull();
-    const calls = Array.from({ length: 6 }, () => pool!.run('codegraph_explore', { query: 'alphaSymbol' }));
+    const calls = Array.from({ length: 6 }, () => pool!.run('projectmap_explore', { query: 'alphaSymbol' }));
     const workers = (pool as unknown as { workers: Set<import('worker_threads').Worker> }).workers;
     const exits = [...workers].map((worker) => new Promise<void>((resolve) => worker.once('exit', () => resolve())));
     activeEngine.stop();

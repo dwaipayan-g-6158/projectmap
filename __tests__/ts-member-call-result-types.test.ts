@@ -14,10 +14,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.close();
@@ -34,17 +34,17 @@ function write(root: string, files: Record<string, string>): void {
   }
 }
 
-async function index(files: Record<string, string>): Promise<{ graph: CodeGraph; root: string }> {
+async function index(files: Record<string, string>): Promise<{ graph: ProjectMap; root: string }> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-ts-member-results-'));
   roots.push(root);
   write(root, files);
-  const graph = await CodeGraph.init(root, { index: true });
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   return { graph, root };
 }
 
 /** What the function `name` calls that is a method named `method`: `Owner::method (file:line) confidence`. */
-function calls(graph: CodeGraph, name: string, method: string): string[] {
+function calls(graph: ProjectMap, name: string, method: string): string[] {
   const from = graph.getNodesByKind('function').find((n) => n.name === name);
   expect(from, `${name} should be indexed`).toBeDefined();
   return graph.getOutgoingEdges(from!.id).filter((e) => e.kind === 'calls')

@@ -4,7 +4,7 @@
 The walker is in the kernel and at parity, and Objective-C is ROUTED BY
 DEFAULT since 2026-12-02, when the kernel began to read its trees with errors
 itself (`kernel-error-trees.md`, Objective-C). §Routing records the decision
-of 2026-12-01 that this replaced.** `CODEGRAPH_KERNEL=0` sends it to the
+of 2026-12-01 that this replaced.** `PROJECTMAP_KERNEL=0` sends it to the
 reference.
 Survey basis: every TS-side branch an Objective-C file exercises, with
 file:line anchors as of **`d322a6d3`** (the base, clean main). Every
@@ -86,7 +86,7 @@ bytes, sha256 `7c1b5bfdca7e64b6c63b6040bb7ba0afc347df116f9030ca32f8535d7377f6ff`
   - `tree_sitter/parser.h` `83a7aebb8067b898fa0975e4c627148ec2407617865b42edc91537f6bf651591`
   - `LICENSE` (MIT, Amaan Qureshi) `099c44248f8cf353123211318680e93465587c005a4b3730ce8cb5334de043d6`
   (all LF, byte-copied from the npm tarball; identical in the crate tarball).
-  At `codegraph-kernel/grammars/objc/`, compiled in `build.rs`.
+  At `projectmap-kernel/grammars/objc/`, compiled in `build.rs`.
 - **Fingerprint and table identity with the shipped wasm.** ABI 14, **9,561
   states** (6,215 large), 567 symbols + 3 aliases = **570 node kinds**, **46
   fields**, no supertypes. The vendored parser.c built to wasm here
@@ -234,7 +234,7 @@ ancestor path itself (no `parent()` / `prev_named_sibling()` per node).
 
 ## Architecture decisions
 
-1. **Walker:** `codegraph-kernel/src/objc.rs`, a new module (no shared code
+1. **Walker:** `projectmap-kernel/src/objc.rs`, a new module (no shared code
    moved out of ccpp/: the C helpers it needs — cDeclaratorIdentifier,
    the member/alias type-name collectors, stripCppTemplateArgs — are copied).
 2. **Ancestors and comment runs carried, not asked:** `anc` (the tree path,
@@ -287,7 +287,7 @@ ancestor path itself (no `parent()` / `prev_named_sibling()` per node).
   N-link `g()()()…` chain emits N `calls` refs whose names add up to N²
   characters (a 60 KB file of 30,000 links: a 900 MB arena on the kernel arm,
   whose walker reaches the end; the reference overflows the JS stack near
-  2,150 links and still writes 2.2 GB through `codegraph init`). The arena is
+  2,150 links and still writes 2.2 GB through `projectmap init`). The arena is
   exactly those names plus 69 bytes (kit `tools/call-chain.mjs`), so nothing
   in the walker grows beyond the output. Fix on both sides (a cap on the
   callee text); pinned at 300 links in kernel-objc-parity.
@@ -317,7 +317,7 @@ suite.
 
 ## Results
 
-Walker `codegraph-kernel/src/objc.rs`, registered in `lib.rs` / `langs.rs`
+Walker `projectmap-kernel/src/objc.rs`, registered in `lib.rs` / `langs.rs`
 / `build.rs`; routed on request only at first (§Routing; by default since 2026-12-02);
 the parse worker's undecoded path steps aside for `.mm`. First-run parity:
 no walker fix was needed. Every gate below ran with Objective-C routed.
@@ -334,13 +334,13 @@ no walker fix was needed. Every gate below ran with Objective-C routed.
   | Texture `d8aa8c79` (extra, `.mm`-heavy) | 808 (748; 264 `.mm`) | 0 | 60 (7.4%); calls: 176 of 817 | yes: 2 + 58 |
 
 - **Full-init dump-diffs — byte-identical** (kernel arm vs
-  `CODEGRAPH_KERNEL=0`, own `CODEGRAPH_DIR` and HOME, every exit 0):
+  `PROJECTMAP_KERNEL=0`, own `PROJECTMAP_DIR` and HOME, every exit 0):
   AFNetworking 8,460 lines, SDWebImage 17,443, react-native's
   packages/react-native copied out (5,126 files, 252 `.mm`) 414,805 lines
   (81,006 nodes / 192,616 edges / 136,550 refs / 4,629 files).
 - **compare-graphs against the base build** (`arm-d322a6d3`, objc on wasm):
   same on AFNetworking, SDWebImage, packages/react-native and
-  `__tests__/fixtures`; with `CODEGRAPH_KERNEL=0` too (AFNetworking,
+  `__tests__/fixtures`; with `PROJECTMAP_KERNEL=0` too (AFNetworking,
   SDWebImage, fixtures).
 - **preParse:** over every Objective-C file of the three repos (837; 143
   rewritten), output UTF-16 length and every line end identical.
@@ -418,7 +418,7 @@ as it stood, kept for its measurements.
 
 The walker lands, at parity, and `objc` is **not** in `DEFAULT_ROUTED`
 (`src/extraction/kernel/index.ts`): a default index extracts Objective-C on
-the wasm path, as before the port. `CODEGRAPH_KERNEL_LANGS=objc` (or `all`)
+the wasm path, as before the port. `PROJECTMAP_KERNEL_LANGS=objc` (or `all`)
 routes it, and `scripts/kernel-parity.mjs` routes everything itself.
 
 Why: a quarter to a third of real Objective-C files have parse errors, each

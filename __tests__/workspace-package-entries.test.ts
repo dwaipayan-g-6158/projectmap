@@ -18,10 +18,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.close();
@@ -42,17 +42,17 @@ function write(root: string, files: Record<string, string | null>): void {
   }
 }
 
-async function index(files: Record<string, string>): Promise<CodeGraph> {
+async function index(files: Record<string, string>): Promise<ProjectMap> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-ws-entries-'));
   roots.push(root);
   write(root, files);
-  const graph = await CodeGraph.init(root, { index: true });
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   return graph;
 }
 
 /** The files `file`'s import statements link it to. */
-function moduleImports(graph: CodeGraph, file: string): string[] {
+function moduleImports(graph: ProjectMap, file: string): string[] {
   const out = new Set<string>();
   for (const node of graph.getNodesInFile(file)) {
     for (const e of graph.getOutgoingEdges(node.id)) {
@@ -65,7 +65,7 @@ function moduleImports(graph: CodeGraph, file: string): string[] {
 }
 
 /** `name@file` of every call `file` makes. */
-function callsFrom(graph: CodeGraph, file: string): string[] {
+function callsFrom(graph: ProjectMap, file: string): string[] {
   const out: string[] = [];
   for (const node of graph.getNodesInFile(file)) {
     for (const e of graph.getOutgoingEdges(node.id)) {

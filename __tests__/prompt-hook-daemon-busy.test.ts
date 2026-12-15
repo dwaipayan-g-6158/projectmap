@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { QueryPool, type PoolWorker } from '../src/mcp/query-pool';
 import { NOT_STARTED, ToolHandler, type ToolResult } from '../src/mcp/tools';
 import { MCPSession } from '../src/mcp/session';
@@ -70,7 +70,7 @@ describe('QueryPool.tryRun — an idle warm worker or nothing (#3284)', () => {
   it('starts nothing before a worker has finished its cold start', () => {
     const { pool } = heldPool();
     expect(pool.ready).toBe(false);
-    expect(pool.tryRun('codegraph_explore', { query: 'x' })).toBeNull();
+    expect(pool.tryRun('projectmap_explore', { query: 'x' })).toBeNull();
   });
 
   it('runs at once on an idle worker, and starts nothing while that worker is busy', async () => {
@@ -78,18 +78,18 @@ describe('QueryPool.tryRun — an idle warm worker or nothing (#3284)', () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(pool.ready).toBe(true);
 
-    const first = pool.tryRun('codegraph_explore', { query: 'first' });
+    const first = pool.tryRun('projectmap_explore', { query: 'first' });
     expect(first).not.toBeNull();
     expect(worker().calls).toHaveLength(1);
     // The only worker is busy: no second call starts, and none is queued for later.
-    expect(pool.tryRun('codegraph_explore', { query: 'second' })).toBeNull();
+    expect(pool.tryRun('projectmap_explore', { query: 'second' })).toBeNull();
 
     worker().calls[0]!.release(text('FIRST'));
     await expect(first).resolves.toEqual(text('FIRST'));
     expect(worker().calls).toHaveLength(1);
 
     // Idle again: the next one starts.
-    const third = pool.tryRun('codegraph_explore', { query: 'third' });
+    const third = pool.tryRun('projectmap_explore', { query: 'third' });
     expect(third).not.toBeNull();
     expect(worker().calls).toHaveLength(2);
     worker().calls[1]!.release(text('THIRD'));
@@ -105,13 +105,13 @@ async function indexedProject(): Promise<string> {
     path.join(root, 'orders.ts'),
     'export function placeOrder() { return chargeCard(); }\nexport function chargeCard() { return 1; }\n',
   );
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   cg.close();
   return root;
 }
 
 async function openHandler(root: string): Promise<ToolHandler> {
-  const cg = await CodeGraph.open(root);
+  const cg = await ProjectMap.open(root);
   const handler = new ToolHandler(cg);
   cleanups.push(async () => { await handler.closeAll(); cg.close(); });
   return handler;
@@ -123,8 +123,8 @@ describe('ToolHandler.execute with startNow (#3284)', () => {
     const handler = await openHandler(root);
     void handler.closeAll();
 
-    expect(await handler.execute('codegraph_explore', { query: 'placeOrder' }, undefined, undefined, { startNow: true })).toBe(NOT_STARTED);
-    const plain = await handler.execute('codegraph_explore', { query: 'placeOrder' });
+    expect(await handler.execute('projectmap_explore', { query: 'placeOrder' }, undefined, undefined, { startNow: true })).toBe(NOT_STARTED);
+    const plain = await handler.execute('projectmap_explore', { query: 'placeOrder' });
     expect(plain).not.toBe(NOT_STARTED);
     expect(plain.content[0]?.text).toMatch(/closing/i);
   });
@@ -135,7 +135,7 @@ describe('ToolHandler.execute with startNow (#3284)', () => {
     handler.setCatchUpGate(new Promise<void>(() => { /* a catch-up that never ends */ }));
 
     const started = Date.now();
-    expect(await handler.execute('codegraph_explore', { query: 'placeOrder' }, undefined, undefined, { startNow: true })).toBe(NOT_STARTED);
+    expect(await handler.execute('projectmap_explore', { query: 'placeOrder' }, undefined, undefined, { startNow: true })).toBe(NOT_STARTED);
     expect(Date.now() - started).toBeLessThan(1_000);
   });
 
@@ -150,7 +150,7 @@ describe('ToolHandler.execute with startNow (#3284)', () => {
       run: (tool: string) => { queued.push(tool); return Promise.resolve(text('QUEUED')); },
     } as unknown as QueryPool);
 
-    expect(await handler.execute('codegraph_explore', { query: 'placeOrder' }, undefined, undefined, { startNow: true })).toBe(NOT_STARTED);
+    expect(await handler.execute('projectmap_explore', { query: 'placeOrder' }, undefined, undefined, { startNow: true })).toBe(NOT_STARTED);
     expect(queued).toEqual([]);
   });
 
@@ -164,7 +164,7 @@ describe('ToolHandler.execute with startNow (#3284)', () => {
       run: () => Promise.resolve(text('QUEUED')),
     } as unknown as QueryPool);
 
-    const result = await handler.execute('codegraph_explore', { query: 'placeOrder' }, undefined, undefined, { startNow: true });
+    const result = await handler.execute('projectmap_explore', { query: 'placeOrder' }, undefined, undefined, { startNow: true });
     expect(result.content[0]?.text).toContain('FROM A WORKER');
   });
 });
@@ -191,7 +191,7 @@ describe('the daemon answers the hook busy when it cannot start now (#3284)', ()
     const startNow: unknown[] = [];
     const engine = {
       ensureInitialized: async () => { /* already initialized */ },
-      hasDefaultCodeGraph: () => true,
+      hasDefaultProjectMap: () => true,
       getProjectPath: () => '/project',
       retryInitializeSync: () => { /* already initialized */ },
       getToolHandler: () => ({

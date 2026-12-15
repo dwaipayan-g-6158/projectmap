@@ -1,5 +1,5 @@
 /**
- * `codegraph ui` server — the loopback boundary (CG-41).
+ * `projectmap ui` server — the loopback boundary (CG-41).
  *
  * This process serves the user's source code from a port on their machine, so
  * the tests that matter are the refusals: a foreign `Host` (DNS rebinding is
@@ -96,14 +96,14 @@ function refuseListenOn(...refused: number[]): { mockRestore(): void } {
     });
 }
 
-describe('codegraph ui server', () => {
+describe('projectmap ui server', () => {
   let tempDir: string;
   let viewerDir: string;
   let projectRoot: string;
   let server: UiServerHandle;
 
   beforeAll(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-ui-server-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-ui-server-'));
 
     // A stand-in for dist/viewer: same shape (index.html + hashed assets/), so
     // the tests don't need the Svelte build to have run.
@@ -356,7 +356,7 @@ describe('codegraph ui server', () => {
       for (const method of ['POST', 'DELETE']) {
         const res = await request(server.port, '/', {
           method,
-          headers: { 'X-CodeGraph-UI': '1' },
+          headers: { 'X-ProjectMap-UI': '1' },
         });
         expect(res.status, method).toBe(405);
         expect(res.headers['allow']).toBe('GET, HEAD');
@@ -476,7 +476,7 @@ describe('resolveProjectFile — the source read chokepoint', () => {
   let projectRoot: string;
 
   beforeAll(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-ui-paths-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-ui-paths-'));
     projectRoot = path.join(tempDir, 'project');
     fs.mkdirSync(path.join(projectRoot, 'src'), { recursive: true });
     fs.writeFileSync(path.join(projectRoot, 'src', 'auth.ts'), 'export const token = 1;\n');
@@ -633,7 +633,7 @@ describe('security helpers', () => {
   });
 
   it('resolveStaticAsset returns null for anything that is not a file in the root', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-ui-static-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-ui-static-'));
     try {
       fs.mkdirSync(path.join(dir, 'assets'));
       fs.writeFileSync(path.join(dir, 'index.html'), 'x');
@@ -742,7 +742,7 @@ describe('port fallback on each platform', () => {
   it('leaves the pinned in-use message and other failures as they were', () => {
     expect(
       describeBindFailure(bindError('EADDRINUSE', 8080), 8080, { port: 8080, fallback: false }, 'win32').message
-    ).toBe('Port 8080 is already in use. Pick another with --port, or omit --port to let CodeGraph find a free one.');
+    ).toBe('Port 8080 is already in use. Pick another with --port, or omit --port to let ProjectMap find a free one.');
     const other = bindError('EADDRNOTAVAIL', 4747);
     expect(describeBindFailure(other, 4747, { port: 4747, fallback: true }, 'linux')).toBe(other);
   });
@@ -758,7 +758,7 @@ describe('browserOpenCommand', () => {
     });
   });
 
-  it('honours the CODEGRAPH_BROWSER override', () => {
+  it('honours the PROJECTMAP_BROWSER override', () => {
     expect(browserOpenCommand('http://x', 'darwin', 'firefox')).toEqual({
       command: 'firefox',
       args: ['http://x'],

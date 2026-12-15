@@ -13,10 +13,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 const roots: string[] = [];
-const graphs: CodeGraph[] = [];
+const graphs: ProjectMap[] = [];
 
 afterAll(() => {
   for (const graph of graphs) graph.close();
@@ -31,7 +31,7 @@ async function callTargets(files: Record<string, string>): Promise<Map<string, s
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
   }
-  const graph = await CodeGraph.init(root, { index: true });
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   const nodes = graph.getFiles().flatMap((f) => graph.getNodesInFile(f.path));
   const byId = new Map(nodes.map((n) => [n.id, n]));

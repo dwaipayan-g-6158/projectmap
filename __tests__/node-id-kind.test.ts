@@ -22,23 +22,23 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { getKernel, resetKernelForTests } from '../src/extraction/kernel';
 import { GraphTraverser } from '../src/graph/traversal';
 import { NODE_KINDS, type Edge, type Node, type NodeKind, type TraversalOptions } from '../src/types';
 
-const kernelBuilt = fs.existsSync(path.join(__dirname, '../codegraph-kernel/prebuilds',
-  `${process.platform}-${process.arch}`, 'codegraph-kernel.node'));
+const kernelBuilt = fs.existsSync(path.join(__dirname, '../projectmap-kernel/prebuilds',
+  `${process.platform}-${process.arch}`, 'projectmap-kernel.node'));
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
 describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kernelBuilt))('node ids and the walk (%s)', (backend) => {
   let dir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeEach(() => {
-    vi.stubEnv('CODEGRAPH_KERNEL', backend === 'wasm' ? '0' : '1');
-    vi.stubEnv('CODEGRAPH_KERNEL_LANGS', 'all');
+    vi.stubEnv('PROJECTMAP_KERNEL', backend === 'wasm' ? '0' : '1');
+    vi.stubEnv('PROJECTMAP_KERNEL_LANGS', 'all');
     resetKernelForTests();
     if (backend === 'native') expect(getKernel()).not.toBeNull();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-node-id-'));
@@ -52,12 +52,12 @@ describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kerne
     resetKernelForTests();
   });
 
-  const everyNode = (g: CodeGraph): Node[] => NODE_KINDS.flatMap((kind) => g.getNodesByKind(kind));
+  const everyNode = (g: ProjectMap): Node[] => NODE_KINDS.flatMap((kind) => g.getNodesByKind(kind));
 
   it('every node\'s id begins with its kind, in every language the fixtures hold', async () => {
     fs.cpSync(path.join(__dirname, 'fixtures'), path.join(dir, 'fixtures'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"fixtures","private":true}\n');
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
     const nodes = everyNode(cg);
     expect(nodes.length).toBeGreaterThan(5000);
     expect(new Set(nodes.map((n) => n.language)).size).toBeGreaterThanOrEqual(15);
@@ -79,7 +79,7 @@ describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kerne
       'callers.ts': `import { build } from './model';\n${lines(members, (i) => `export function caller${i}() { return build(); }`)}\n`,
     };
     for (const [rel, body] of Object.entries(files)) fs.writeFileSync(path.join(dir, rel), body);
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
     const g = cg;
 
     // The same queries, with the one that skips edges answering as the plain one does.
@@ -162,7 +162,7 @@ describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kerne
       `import ExpoModulesCore\n\npublic class BigModule: Module {\n  public func definition() -> ModuleDefinition {\n    Name("Big")\n${Array.from({ length: count }, (_, i) => `    AsyncFunction("fn${i}") { (x: Int) -> Int in\n      return x\n    }\n`).join('')}  }\n}\n`);
     fs.writeFileSync(path.join(dir, 'src', 'use.ts'),
       `import { requireNativeModule } from 'expo-modules-core';\n\nconst Big = requireNativeModule('Big');\n\nexport function use() {\n${Array.from({ length: count }, (_, i) => `  Big.fn${i}(1);\n`).join('')}}\n`);
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
     const g = cg;
     const nodes = everyNode(g);
     const bridged = nodes.filter((n) => !n.id.startsWith(`${n.kind}:`));

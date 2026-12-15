@@ -9,18 +9,18 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 let tempDir: string;
-let cg: CodeGraph | null = null;
+let cg: ProjectMap | null = null;
 
 async function importEdges(files: Record<string, string>, fromFile: string): Promise<string[]> {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-2584-'));
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-2584-'));
   for (const [rel, source] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(tempDir, rel)), { recursive: true });
     fs.writeFileSync(path.join(tempDir, rel), source);
   }
-  cg = await CodeGraph.init(tempDir, { index: true });
+  cg = await ProjectMap.init(tempDir, { index: true });
   cg.resolveReferences();
   const file = cg.getNodesByKind('file').find((n) => n.filePath === fromFile)!;
   expect(file).toBeDefined();

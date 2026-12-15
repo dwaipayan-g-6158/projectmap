@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm PHP extraction parity (R7b of the kernel migration).
  *
- * Asserts the native walker (codegraph-kernel/src/php.rs) produces the SAME
+ * Asserts the native walker (projectmap-kernel/src/php.rs) produces the SAME
  * ExtractionResult as the wasm TreeSitterExtractor — nodes, edges, and
  * unresolved refs compared as canonicalized multisets — over the checked-in
  * torture fixtures:
@@ -29,7 +29,7 @@
  * full-repo sweep lives in scripts/kernel-parity.mjs (monolog /
  * laravel-framework / symfony for the §5 gate); this suite keeps the invariant
  * alive in `npm test`. Skips when no kernel binary is staged;
- * CODEGRAPH_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
+ * PROJECTMAP_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
@@ -43,10 +43,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -64,7 +64,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel PHP extraction parity', () => {
@@ -87,14 +87,14 @@ describe.skipIf(!kernelBuilt)('kernel PHP extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): void {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'php');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'php');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -175,7 +175,7 @@ function load() {
     },
     {
       // The web server's root: written behind PHP_DOCUMENT_ROOT for the
-      // resolver to place under `codegraph.json`'s `webRoot`.
+      // resolver to place under `projectmap.json`'s `webRoot`.
       name: 'document-root',
       src: String.raw`<?php
 require $_SERVER['DOCUMENT_ROOT'] . '/inc/a.php';
@@ -268,8 +268,8 @@ require __DIR__ . "/f.php";
         const source = variant === 'CRLF' ? src.replace(/\n/g, '\r\n') : src;
         const filePath = `src/web/${name}.php`;
         assertParity(filePath, source, 1);
-        process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-        delete process.env.CODEGRAPH_KERNEL;
+        process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+        delete process.env.PROJECTMAP_KERNEL;
         const viaKernel = tryKernelExtract(filePath, source, 'php');
         expect(includePaths(viaKernel!), name).toEqual([...paths].sort());
       }
@@ -278,8 +278,8 @@ require __DIR__ . "/f.php";
 
   it('trait-use implements refs carry filePath through the v2 ref-flag wire path', () => {
     const src = '<?php\nclass W {\n  use SoftDeletes;\n}\n';
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/W.php', src, 'php');
     expect(viaKernel).not.toBeNull();
     const impl = viaKernel!.unresolvedReferences.find((r) => r.referenceKind === 'implements');
@@ -293,14 +293,14 @@ require __DIR__ . "/f.php";
   it('an all-ASCII file with parse errors is read by the kernel at parity; one outside ASCII defers', () => {
     const broken = '<?php\nfunction f( {\n  return }} 12 (\n';
     assertParity('src/broken.php', broken, 1);
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/broken.php', broken, 'php');
     const wide = '<?php\nfunction f( {\n  return }} "é" (\n';
     expect(tryKernelExtract('src/broken-wide.php', wide, 'php')).toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/broken.php', broken, 'php');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaKernel!.errors).toEqual(viaWasm.errors);
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
   });

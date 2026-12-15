@@ -10,10 +10,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-py-multiline-bases-'));
@@ -149,7 +149,7 @@ def class_wrapped_base_method(x):
 def class_wrapped_type_argument(x):
     WrappedRepo.save(x)
 `);
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 });
 
 afterAll(() => {

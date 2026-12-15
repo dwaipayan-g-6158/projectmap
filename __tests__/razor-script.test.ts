@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { blankRazorComments, blankRazorInScript, isJavaScriptBlock } from '../src/extraction/razor-script';
 
 /** What survives, with runs of blanks closed up. */
@@ -117,7 +117,7 @@ describe('a view in a project with no JavaScript file', () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-razor-grammar-'));
     fs.mkdirSync(path.join(dir, 'Views'));
     fs.writeFileSync(path.join(dir, 'Views/Page.cshtml'), '@{ var x = Compute(); }\n<script>\n  loadPage();\n</script>\n');
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     await cg.indexAll();
     const db = (cg as unknown as { db: { db: { prepare(sql: string): { all(): Array<{ reference_name: string; language: string }> } } } }).db.db;
     const refs = db.prepare('SELECT reference_name, language FROM unresolved_refs').all().map((r) => `${r.language}:${r.reference_name}`);

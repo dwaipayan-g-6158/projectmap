@@ -1,4 +1,4 @@
-# codegraph telemetry dashboard
+# projectmap telemetry dashboard
 
 The private admin view behind `stats.getcodegraph.com`. Its sibling
 [`telemetry-worker/`](../telemetry-worker/) writes anonymous usage events into a D1 database;
@@ -43,7 +43,7 @@ renders. Bad input is a `400` with a message, never a guess. Chart data carries
 | `/api/meta` | How current the data is: `today`, the rollup's last day (`latest_rollup_day`), the last day ingest stored anything (`latest_ingest_day` — a lifecycle event or a usage counter), machines active yesterday, and two flags — `ingest_stalled` and `rollup_behind` — that put a warning above the panels when either writer stops. Cached 60 s. |
 | `/api/summary` | Big numbers: machines (returning, seen outside CI, all), new machines, installs, uninstalls, indexing runs, tool calls. Machines are counted for trailing windows of 7, 14, 30 and 90 days and for single days; any other range gets `machines_window: null` and no machine numbers. |
 | `/api/timeseries?metric=` | `installs_uninstalls`, `new_installs`, `production_users`, `indexing_activity`, `tool_calls`, `duration_buckets`. One dense point per day — a day with nothing is a zero, not a gap. Days after the rollup's last day are `null` ("not counted yet") and `covered_through` says where that is; `new_installs` is written live and runs through today. |
-| `/api/breakdown?dim=` | `os`, `arch`, `codegraph_version`, `node_major`, `language`, `file_count_bucket`, `duration_bucket`, `target`, `scope`, `kind`, `name`, `client_name`, `name_error`. Optional `&event=`, `&metric=count\|machines`, `&limit=`. |
+| `/api/breakdown?dim=` | `os`, `arch`, `projectmap_version`, `node_major`, `language`, `file_count_bucket`, `duration_bucket`, `target`, `scope`, `kind`, `name`, `client_name`, `name_error`. Optional `&event=`, `&metric=count\|machines`, `&limit=`. |
 | `/api/activation?window=7` | Install → first index funnel, plus the daily rate. |
 | `/api/retention` | Day 0–14 cohort curve for machines first seen in the range. |
 | `/api/health` | Liveness plus the latest event/rollup day. Uncached. |
@@ -82,7 +82,7 @@ sandbox and CI job that does not say it is one is a new machine. Counting every 
 range therefore overstates how many people use the tool, and the longer the range the more
 it does.
 
-**A user is a machine CodeGraph has been installed on for an AI agent**: the installer ran
+**A user is a machine ProjectMap has been installed on for an AI agent**: the installer ran
 on it, or an agent has started the engine on it (the MCP server, a tool call, the prompt
 hook), which cannot happen before it is set up for that agent. A machine that only ever
 indexed, which is what a sandbox does, is not a user. Nor is a CI run, or a container that
@@ -90,7 +90,7 @@ was seen once whatever was installed in its image; a container that comes back o
 day is somebody's working environment and counts as any machine does.
 
 An upgrade counts as an install, and as an older one than the day it is seen on: nobody
-upgrades what is not installed. A machine that runs `codegraph upgrade`, or whose installer
+upgrades what is not installed. A machine that runs `projectmap upgrade`, or whose installer
 finds an earlier setup to refresh, has been a user for as long as it has been on record. So
 an existing user who moves to a new version without running the installer again is counted,
 and is not a new user on the day of the upgrade.
@@ -254,5 +254,5 @@ Workers Static Assets serves them verbatim, so third-party libraries are copied 
 That keeps the version pinned by the lockfile, avoids a third-party origin at runtime, and
 lets the CSP stay `script-src 'self'`. `public/vendor/` is gitignored — it is build output.
 
-Visual conventions follow the rest of codegraph: flat and editorial, square corners, hairline
+Visual conventions follow the rest of projectmap: flat and editorial, square corners, hairline
 rules, sentence-case headings, one oxblood accent, no tiny all-caps tracked labels.

@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm Solidity extraction parity (rust-port milestone 1).
  *
- * Asserts the native walker (codegraph-kernel/src/solidity.rs) produces the
+ * Asserts the native walker (projectmap-kernel/src/solidity.rs) produces the
  * SAME ExtractionResult as the wasm TreeSitterExtractor — nodes, edges and
  * unresolved refs compared full-object and IN ORDER (emission order becomes
  * DB rowid order, which resolution iterates) — over the checked-in torture
@@ -23,7 +23,7 @@
  * The full-repo sweep lives in scripts/kernel-parity.mjs (v3-core /
  * openzeppelin-contracts / chainlink-evm for the §5 gate); this suite keeps
  * the invariant alive in `npm test`. Skips when no kernel binary is staged;
- * CODEGRAPH_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
+ * PROJECTMAP_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
@@ -38,10 +38,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -56,7 +56,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel Solidity extraction parity', () => {
@@ -79,14 +79,14 @@ describe.skipIf(!kernelBuilt)('kernel Solidity extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'solidity');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'solidity');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -183,13 +183,13 @@ describe.skipIf(!kernelBuilt)('kernel Solidity extraction parity', () => {
   // finding 2). Pinned against node:sqlite itself, strings otherwise equal.
   it('a signature cut through a surrogate pair is stored as the reference stores it', () => {
     const source = fs.readFileSync(path.join(FIXTURE_DIR, 'solidity-surrogate-cut.sol'), 'utf8');
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('fixtures/solidity-surrogate-cut.sol', source, 'solidity');
     expect(viaKernel).not.toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('fixtures/solidity-surrogate-cut.sol', source, 'solidity');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     // What SQLite stores for a JS string (UTF-8, a lone surrogate as U+FFFD).
     const db = new DatabaseSync(':memory:');
@@ -231,8 +231,8 @@ describe.skipIf(!kernelBuilt)('kernel Solidity extraction parity', () => {
   // reference's own result; shallow chains keep strict parity.
   const fnWrap = (body: string): string => `contract C { function f() public { ${body} } }\n`;
   it('deep call-option and curried chains defer instead of growing the arena', () => {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     // Uncapped: about 200 MB and 144 MB of arena respectively.
     expect(tryKernelExtract('deep/callopts.sol', fnWrap('f' + '{value: 1}'.repeat(6000) + '();'), 'solidity')).toBeNull();
     expect(tryKernelExtract('deep/curried.sol', fnWrap('f' + '()'.repeat(12000) + ';'), 'solidity')).toBeNull();
@@ -281,8 +281,8 @@ describe.skipIf(!kernelBuilt)('kernel Solidity extraction parity', () => {
       const t0 = performance.now();
       assertParity(name, source, 2);
       const both = performance.now() - t0;
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+      delete process.env.PROJECTMAP_KERNEL;
       const t1 = performance.now();
       expect(tryKernelExtract(name, source, 'solidity')).not.toBeNull();
       const kernel = performance.now() - t1;
@@ -297,9 +297,9 @@ describe.skipIf(!kernelBuilt)('kernel Solidity extraction parity', () => {
     // kernel reads its UTF-16 tree, the reference's own (kernel-error-trees.md).
     const broken = 'event FileEvent(address indexed who);\ncontract C { function f() public {} }\n';
     const result = assertParity('src/Broken.sol', broken, 2);
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/Broken.sol', broken, 'solidity');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(result.errors).toEqual(viaWasm.errors);
     expect(result.nodes.some((n) => n.kind === 'file')).toBe(true);
   });

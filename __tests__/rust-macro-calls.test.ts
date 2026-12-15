@@ -8,10 +8,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 
 afterEach(() => {
   cg?.close();
@@ -20,7 +20,7 @@ afterEach(() => {
   root = '';
 });
 
-async function index(main: string): Promise<CodeGraph> {
+async function index(main: string): Promise<ProjectMap> {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rust-macro-calls-'));
   const files: Record<string, string> = {
     'Cargo.toml': '[package]\nname = "repro_macro"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nserde_json = "1"\n',
@@ -31,12 +31,12 @@ async function index(main: string): Promise<CodeGraph> {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, text);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
   return cg;
 }
 
 /** `kind target` for each edge out of `fn` (calls and references), sorted. */
-function outOf(graph: CodeGraph, fn: string): string[] {
+function outOf(graph: ProjectMap, fn: string): string[] {
   const node = graph.getNodesByName(fn).find((n) => n.kind === 'function' || n.kind === 'method');
   expect(node, fn).toBeDefined();
   return graph.getOutgoingEdges(node!.id)

@@ -9,12 +9,12 @@
  * screen of text can say: no dependents, no symbol pairs, no test ranking.
  * The section carries paths, counts and README headings only — never a line
  * of a file — so no config value can reach an answer through it (#383). An
- * AI-written summary of a module (`codegraph summarize`, opt-in) is added,
+ * AI-written summary of a module (`projectmap summarize`, opt-in) is added,
  * labelled, only while it still matches the module's files.
  */
 
 import * as fs from 'fs';
-import type { CodeGraph } from '../index';
+import type { ProjectMap } from '../index';
 import type { DocStore } from '../docs/doc-store';
 import { MAX_DEPTH, computeProjectMap, moduleIdFor, readMapFiles, resolveMapView, type MapFile, type ProjectModule } from '../graph/project-map';
 import { rankEntryFiles } from '../graph/entry-points';
@@ -26,7 +26,7 @@ import { SUMMARY_LABEL, summaryView, type SummaryView } from '../summaries/fresh
 export const STRUCTURE_HEADER = '**Project structure**';
 export const STRUCTURE_MAX_CHARS = 1500;
 /** Closes a structure answer whose question matched no code by its words. */
-export const STRUCTURE_NO_CODE_NOTE = "No code matched the question's words; name a directory or file above in codegraph_explore to read it.";
+export const STRUCTURE_NO_CODE_NOTE = "No code matched the question's words; name a directory or file above in projectmap_explore to read it.";
 
 const MAX_MODULES = 8;
 const MAX_LINKS = 8;
@@ -74,7 +74,7 @@ const WRITTEN_AS_CODE = /[\p{Lu}\p{N}_$]/u;
  * must be answered exactly as before. "Where do I start" still qualifies: no
  * symbol is named `Where`.
  */
-export function isStructureQueryIn(cg: Pick<CodeGraph, 'getNodesByName'>, query: string): boolean {
+export function isStructureQueryIn(cg: Pick<ProjectMap, 'getNodesByName'>, query: string): boolean {
   if (!isStructureQuery(query)) return false;
   for (const m of query.matchAll(/[\p{L}\p{N}_$]+/gu)) {
     if (WRITTEN_AS_CODE.test(m[0]) && cg.getNodesByName(m[0]).length > 0) return false;
@@ -95,7 +95,7 @@ export function resetStructureCache(): void {
  * as the viewer's map is.
  */
 export function buildStructureSection(
-  cg: CodeGraph,
+  cg: ProjectMap,
   projectRoot: string,
   docs: DocStore | null,
   stats: { edgeCount: number; fileCount: number; nodesByKind?: Partial<Record<string, number>> },
@@ -114,7 +114,7 @@ export function buildStructureSection(
 }
 
 /** A file's indexed content hash, from the code index or the doc index. */
-export function currentHashIn(cg: CodeGraph, docs: DocStore | null): (filePath: string) => string | null {
+export function currentHashIn(cg: ProjectMap, docs: DocStore | null): (filePath: string) => string | null {
   return (p) => cg.getFile(p)?.contentHash ?? docs?.fileByPath(p)?.contentHash ?? null;
 }
 
@@ -129,7 +129,7 @@ function shortSummary(text: string): string {
   return (space > 40 ? cut.slice(0, space) : cut) + '…';
 }
 
-function render(cg: CodeGraph, projectRoot: string, docs: DocStore | null, routes: number, summaries: SummaryView | null = null): string | null {
+function render(cg: ProjectMap, projectRoot: string, docs: DocStore | null, routes: number, summaries: SummaryView | null = null): string | null {
   const files = readMapFiles(cg);
   const view = resolveMapView(files, null, null);
   const depth = shallowestDepth(files, view.root, view.passThrough);

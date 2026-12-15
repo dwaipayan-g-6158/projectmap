@@ -1,6 +1,6 @@
 /**
- * `codegraph.json` `include` brings gitignored first-party source into the
- * index (#1063), and `codegraph sync` keeps it current, but `codegraph status`
+ * `projectmap.json` `include` brings gitignored first-party source into the
+ * index (#1063), and `projectmap sync` keeps it current, but `projectmap status`
  * missed every change to it (#3086): in a git project its pending-change check
  * takes candidates from `git status`, which never reports an ignored file. An
  * edit, an added file and a deleted one under an included, ignored folder all
@@ -12,11 +12,11 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 describe('status sees changes to gitignored source that `include` brings in (#3086)', () => {
   let dir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   const write = (rel: string, text: string): void => {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
@@ -29,14 +29,14 @@ describe('status sees changes to gitignored source that `include` brings in (#30
   beforeEach(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-status-included-'));
     write('.gitignore', 'local/\n');
-    write('codegraph.json', JSON.stringify({ include: ['local/'], exclude: ['local/generated/'] }));
+    write('projectmap.json', JSON.stringify({ include: ['local/'], exclude: ['local/generated/'] }));
     write('src/Main.java', 'package app;\npublic class Main {\n  void run() {}\n}\n');
     write('local/A.java', 'package local;\npublic class A {\n  public int one() { return 1; }\n}\n');
     write('local/generated/G.java', 'package local.generated;\npublic class G {}\n');
     git('init', '-q');
     git('add', '-A');
     git('commit', '-qm', 'base');
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
   });
 
   afterEach(() => {
@@ -57,7 +57,7 @@ describe('status sees changes to gitignored source that `include` brings in (#30
     expect(cg!.getChangedFiles()).toEqual({ added: [], modified: ['local/A.java'], removed: [] });
 
     write('local/B.java', 'package local;\npublic class B {}\n');
-    // Excluded by `codegraph.json`, so neither indexed nor pending.
+    // Excluded by `projectmap.json`, so neither indexed nor pending.
     write('local/generated/H.java', 'package local.generated;\npublic class H {}\n');
     expect(cg!.getChangedFiles().added).toEqual(['local/B.java']);
 
@@ -97,8 +97,8 @@ describe('status sees changes to gitignored source that `include` brings in (#30
     // Indexing: a fresh index of the same tree has the included file.
     const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-status-included-copy-'));
     try {
-      fs.cpSync(dir, copy, { recursive: true, filter: (src) => !src.includes(`${path.sep}.codegraph`) });
-      const fresh = await CodeGraph.init(copy, { index: true });
+      fs.cpSync(dir, copy, { recursive: true, filter: (src) => !src.includes(`${path.sep}.projectmap`) });
+      const fresh = await ProjectMap.init(copy, { index: true });
       try {
         expect(fresh.getFile('local/A.java')).not.toBeNull();
         expect(fresh.getNodesByName('four')).toHaveLength(1);

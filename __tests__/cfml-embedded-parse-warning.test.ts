@@ -12,7 +12,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
 
@@ -76,12 +76,12 @@ describe('CFML blocks that fail to parse (#2654)', () => {
 
   describe('in the index', () => {
     let dir = '';
-    let cg: CodeGraph;
+    let cg: ProjectMap;
     beforeAll(async () => {
       dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cfml-block-warning-'));
       fs.writeFileSync(path.join(dir, 'appsettingsdao.cfc'), dao);
       fs.writeFileSync(path.join(dir, 'svc.cfc'), svc);
-      cg = await CodeGraph.init(dir, { silent: true });
+      cg = await ProjectMap.init(dir, { silent: true });
       await cg.indexAll();
     });
     afterAll(() => {

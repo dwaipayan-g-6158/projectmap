@@ -16,10 +16,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.close();
@@ -36,17 +36,17 @@ function write(root: string, files: Record<string, string>): void {
   }
 }
 
-async function index(files: Record<string, string>): Promise<{ graph: CodeGraph; root: string }> {
+async function index(files: Record<string, string>): Promise<{ graph: ProjectMap; root: string }> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-ts-guards-'));
   roots.push(root);
   write(root, files);
-  const graph = await CodeGraph.init(root, { index: true });
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   return { graph, root };
 }
 
 /** `<line> <refName> -> <Owner::method>` for every `calls` edge out of `file` that lands on a method other than the guard. */
-function methodCalls(graph: CodeGraph, file: string): string[] {
+function methodCalls(graph: ProjectMap, file: string): string[] {
   const out: string[] = [];
   for (const node of graph.getNodesInFile(file)) {
     for (const e of graph.getOutgoingEdges(node.id)) {
@@ -169,7 +169,7 @@ describe('a type guard narrows the receiver where the checker does', () => {
         '',
       ].join('\n'),
     };
-    const unwraps = (graph: CodeGraph) => methodCalls(graph, 'src/use.ts').filter((c) => / r\.unwrap/.test(c));
+    const unwraps = (graph: ProjectMap) => methodCalls(graph, 'src/use.ts').filter((c) => / r\.unwrap/.test(c));
     const { graph, root } = await index(files);
     expect(unwraps(graph)).toEqual([
       '8 r.unwrap -> OkImpl::unwrap',

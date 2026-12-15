@@ -5,13 +5,13 @@
  * parser is iterative, so a pathologically nested file — clang's
  * `clang/test/Parser/parser_overflow.c` nests 16,384 `{`; fuzzer corpora go
  * deeper — parses fine and then overflowed the WALKER's native stack. A native
- * overflow is uncatchable: the parse worker is a thread of the `codegraph`
+ * overflow is uncatchable: the parse worker is a thread of the `projectmap`
  * process, so the SIGSEGV killed the whole indexer with no message, no partial
  * index, no per-file fallback. Worker threads get Node's 4 MiB default stack;
  * the 8 MiB main thread only moved the cliff (100k levels still died).
  *
  * The kernel now guards its recursion against the calling thread's real stack
- * bounds (codegraph-kernel/src/stack.rs) and turns an imminent overflow into
+ * bounds (projectmap-kernel/src/stack.rs) and turns an imminent overflow into
  * its `defer:` routing signal, so the file takes the wasm path — whose walker
  * catches its own JS `RangeError` per file and stores a partial result with a
  * `parse_error`. These tests pin that contract on every default-routed
@@ -20,7 +20,7 @@
  * end-to-end through the built CLI.
  *
  * Like the other kernel suites: skipped without a staged .node; CI that
- * builds the kernel sets CODEGRAPH_KERNEL_EXPECT=1 so a missing binary FAILS.
+ * builds the kernel sets PROJECTMAP_KERNEL_EXPECT=1 so a missing binary FAILS.
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
@@ -37,14 +37,14 @@ import type { Language } from '../src/types';
 const REPO = path.resolve(__dirname, '..');
 const KERNEL_PATH = path.join(
   REPO,
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
-const expectKernel = process.env.CODEGRAPH_KERNEL_EXPECT === '1';
-const BIN = path.join(REPO, 'dist', 'bin', 'codegraph.js');
+const expectKernel = process.env.PROJECTMAP_KERNEL_EXPECT === '1';
+const BIN = path.join(REPO, 'dist', 'bin', 'projectmap.js');
 const DIST_KERNEL = path.join(REPO, 'dist', 'extraction', 'kernel');
 const distBuilt = fs.existsSync(BIN) && fs.existsSync(path.join(DIST_KERNEL, 'index.js'));
 
@@ -184,7 +184,7 @@ function deepBraces(depth: number): string {
   return `void foo(void) {\n${'{'.repeat(depth)}${'}'.repeat(depth)}\n}\n`;
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS', 'CODEGRAPH_KERNEL_PATH'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS', 'PROJECTMAP_KERNEL_PATH'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 /**
@@ -192,13 +192,13 @@ let savedEnv: Record<string, string | undefined>;
  * other by whatever routing the run started with. afterEach restores the env.
  */
 function routeFor(language: Language): void {
-  if (OPT_IN.has(language)) process.env.CODEGRAPH_KERNEL_LANGS = language;
-  else if (savedEnv.CODEGRAPH_KERNEL_LANGS === undefined) delete process.env.CODEGRAPH_KERNEL_LANGS;
-  else process.env.CODEGRAPH_KERNEL_LANGS = savedEnv.CODEGRAPH_KERNEL_LANGS;
+  if (OPT_IN.has(language)) process.env.PROJECTMAP_KERNEL_LANGS = language;
+  else if (savedEnv.PROJECTMAP_KERNEL_LANGS === undefined) delete process.env.PROJECTMAP_KERNEL_LANGS;
+  else process.env.PROJECTMAP_KERNEL_LANGS = savedEnv.PROJECTMAP_KERNEL_LANGS;
 }
 
-// CODEGRAPH_KERNEL=0 turns the kernel off: these assert what it does.
-describe.skipIf(!kernelBuilt || process.env.CODEGRAPH_KERNEL === '0')('kernel deep-nesting guard (#1581)', () => {
+// PROJECTMAP_KERNEL=0 turns the kernel off: these assert what it does.
+describe.skipIf(!kernelBuilt || process.env.PROJECTMAP_KERNEL === '0')('kernel deep-nesting guard (#1581)', () => {
   let routed: Language[] = [];
 
   beforeAll(async () => {
@@ -237,7 +237,7 @@ describe.skipIf(!kernelBuilt || process.env.CODEGRAPH_KERNEL === '0')('kernel de
       // R's wasm walker mints `f <- function()` only after walking the
       // assignment's value, so its partial result for a file this deep holds
       // just the file node — the same shape main's wasm-only path produces
-      // (verified with CODEGRAPH_KERNEL=0). Pre-existing and out of scope
+      // (verified with PROJECTMAP_KERNEL=0). Pre-existing and out of scope
       // here; what this test pins for R is that the process survives.
       // cfquery mints no nodes at all; what it pins is that the process survives.
       if (!fn && language !== 'r' && language !== 'cfquery') failures.push(`${language}: no function node 'f' (nodes=${result.nodes.map((n) => `${n.kind}:${n.name}`).join(',')})`);
@@ -275,7 +275,7 @@ describe.skipIf(!kernelBuilt || process.env.CODEGRAPH_KERNEL === '0')('kernel de
   describe.skipIf(!distBuilt)('inside a default-sized (4 MiB) parse worker, through dist/', () => {
     let tmp: string;
     beforeEach(() => {
-      tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-deep-'));
+      tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-deep-'));
     });
     afterEach(() => {
       fs.rmSync(tmp, { recursive: true, force: true });
@@ -331,10 +331,10 @@ describe.skipIf(!kernelBuilt || process.env.CODEGRAPH_KERNEL === '0')('kernel de
     }, 30_000);
   });
 
-  describe.skipIf(!distBuilt)('end-to-end: codegraph init on a repo holding the deep file', () => {
+  describe.skipIf(!distBuilt)('end-to-end: projectmap init on a repo holding the deep file', () => {
     let tmp: string;
     beforeEach(() => {
-      tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-deep-cli-'));
+      tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-deep-cli-'));
     });
     afterEach(() => {
       fs.rmSync(tmp, { recursive: true, force: true });
@@ -350,15 +350,15 @@ describe.skipIf(!kernelBuilt || process.env.CODEGRAPH_KERNEL === '0')('kernel de
         timeout: 120_000,
         env: {
           ...process.env,
-          CODEGRAPH_NO_DAEMON: '1',
-          CODEGRAPH_WASM_RELAUNCHED: '1',
-          CODEGRAPH_TELEMETRY: '0',
+          PROJECTMAP_NO_DAEMON: '1',
+          PROJECTMAP_WASM_RELAUNCHED: '1',
+          PROJECTMAP_TELEMETRY: '0',
           DO_NOT_TRACK: '1',
-          CODEGRAPH_NO_PROMPT_HOOK: '1',
+          PROJECTMAP_NO_PROMPT_HOOK: '1',
         },
       });
       const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
-      const db = new DatabaseSync(path.join(tmp, '.codegraph', 'codegraph.db'), { readOnly: true });
+      const db = new DatabaseSync(path.join(tmp, '.projectmap', 'projectmap.db'), { readOnly: true });
       try {
         const files = (db.prepare('SELECT path FROM files ORDER BY path').all() as Array<{ path: string }>).map((r) => r.path);
         expect(files).toEqual(['deep.c', 'ok.c']);
@@ -371,7 +371,7 @@ describe.skipIf(!kernelBuilt || process.env.CODEGRAPH_KERNEL === '0')('kernel de
   });
 });
 
-describe.skipIf(!expectKernel)('kernel presence (CODEGRAPH_KERNEL_EXPECT=1)', () => {
+describe.skipIf(!expectKernel)('kernel presence (PROJECTMAP_KERNEL_EXPECT=1)', () => {
   it('the staged .node exists so the deep-nesting suite actually ran', () => {
     expect(kernelBuilt).toBe(true);
   });

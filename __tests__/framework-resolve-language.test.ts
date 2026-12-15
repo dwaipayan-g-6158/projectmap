@@ -11,7 +11,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { getResolvingFrameworks } from '../src/resolution/frameworks';
 import type { FrameworkResolver } from '../src/resolution/types';
 
@@ -44,7 +44,7 @@ describe('getResolvingFrameworks', () => {
 
 describe('Express beside Go code (etcd)', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = writeProject('cg-fw-lang-go-', {
@@ -71,7 +71,7 @@ type mockServer struct {
 func (s *mockServer) Logger() *zap.Logger { return s.lg }
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {
@@ -94,7 +94,7 @@ func (s *mockServer) Logger() *zap.Logger { return s.lg }
 
 describe('Svelte in a SvelteKit app', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = writeProject('cg-fw-lang-svelte-', {
@@ -116,7 +116,7 @@ export async function load() {
 <p>{data.articles}</p>
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {
@@ -133,7 +133,7 @@ export async function load() {
 
 describe('ASP.NET in a Razor Pages app (eShopOnWeb)', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = writeProject('cg-fw-lang-razor-', {
@@ -171,7 +171,7 @@ public class IndexModel : PageModel
 }
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {

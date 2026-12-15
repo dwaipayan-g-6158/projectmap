@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Kernel↔wasm parity torture fixture for the Solidity walker
-// (codegraph-kernel/src/solidity.rs). Every shape here is parse-clean on the
+// (projectmap-kernel/src/solidity.rs). Every shape here is parse-clean on the
 // 2024 grammar; see docs/design/solidity-kernel-port-checklist.md.
 pragma solidity ^0.8.20;
 pragma abicoder v2;

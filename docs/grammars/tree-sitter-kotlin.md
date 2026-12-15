@@ -1,6 +1,6 @@
 # tree-sitter-kotlin — provenance
 
-The kernel's vendored C (`codegraph-kernel/grammars/kotlin/`) is the `src/` of
+The kernel's vendored C (`projectmap-kernel/grammars/kotlin/`) is the `src/` of
 [fwcd/tree-sitter-kotlin](https://github.com/fwcd/tree-sitter-kotlin) (MIT) at
 main commit `d6af96d2e23ef0a8ff5ab512864378cf08fba311` (2026-10-31,
 "fix(scanner): attach a decorated lambda after a completed call (#327)"), byte
@@ -92,10 +92,10 @@ What the extractors read differently because of it (both engines):
 ```
 git clone https://github.com/fwcd/tree-sitter-kotlin && cd tree-sitter-kotlin
 git checkout d6af96d2e23ef0a8ff5ab512864378cf08fba311
-cp src/parser.c src/scanner.c /path/to/codegraph/codegraph-kernel/grammars/kotlin/
-cp src/tree_sitter/*.h /path/to/codegraph/codegraph-kernel/grammars/kotlin/tree_sitter/
+cp src/parser.c src/scanner.c /path/to/projectmap/projectmap-kernel/grammars/kotlin/
+cp src/tree_sitter/*.h /path/to/projectmap/projectmap-kernel/grammars/kotlin/tree_sitter/
 npx -y tree-sitter-cli@0.25.10 build --wasm -o tree-sitter-kotlin.wasm .
-cp tree-sitter-kotlin.wasm /path/to/codegraph/src/extraction/wasm/
+cp tree-sitter-kotlin.wasm /path/to/projectmap/src/extraction/wasm/
 ```
 
 `build --wasm` compiles the checked-in `src/parser.c`; it does not regenerate

@@ -8,7 +8,7 @@
  * derivation two callers render must live in `src/graph/`).
  */
 
-import type { CodeGraph } from '../index';
+import type { ProjectMap } from '../index';
 import type { Node } from '../types';
 import { isTestFile } from '../search/query-utils';
 
@@ -50,7 +50,7 @@ const MAX_FILES_PER_DIR = 2;
  * overstatement.
  */
 export function rankEntryFiles(
-  cg: CodeGraph,
+  cg: ProjectMap,
   limit: number,
   readText: EntryFileReader
 ): { items: Array<{ node: Node; calls: number; reaches: number }>; eligible: number } {
@@ -87,7 +87,7 @@ const MAX_PREVIEW_SCAN = 1024 * 1024;
  * canvas, never code the app runs. A file whose only module-level calls are
  * previews leaves the list; the rest are re-ranked on what is left.
  */
-function withoutPreviews<T extends { nodeId: string; filePath: string; calls: number; reaches: number; score: number }>(cg: CodeGraph, rows: T[], readText: EntryFileReader): T[] {
+function withoutPreviews<T extends { nodeId: string; filePath: string; calls: number; reaches: number; score: number }>(cg: ProjectMap, rows: T[], readText: EntryFileReader): T[] {
   let adjusted = false;
   const out: T[] = [];
   for (const row of rows) {
@@ -153,7 +153,7 @@ export function swiftPreviewSpans(text: string): Array<[number, number]> {
   return spans;
 }
 
-/** `src/bin/codegraph.ts` -> `src/bin`; a root file -> `.`. */
+/** `src/bin/projectmap.ts` -> `src/bin`; a root file -> `.`. */
 function directoryOf(filePath: string): string {
   const normalized = filePath.replace(/\\/g, '/');
   const cut = normalized.lastIndexOf('/');

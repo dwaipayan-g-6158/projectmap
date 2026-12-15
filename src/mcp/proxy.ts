@@ -20,7 +20,7 @@
 
 import * as fs from 'fs';
 import * as net from 'net';
-import { findNearestCodeGraphRoot } from '../directory';
+import { findNearestProjectMapRoot } from '../directory';
 import { HOST_PPID_ENV } from '../extraction/wasm-runtime-flags';
 import { DaemonClientHello, DaemonHello, MAX_HELLO_LINE_BYTES } from './daemon';
 import { daemonKeyPath, daemonProofMatches, newDaemonChallenge, readDaemonKey } from './daemon-proof';
@@ -29,7 +29,7 @@ import { supervisionLostReason } from './ppid-watchdog';
 import { armStartupHandshakeTimeout } from './startup-handshake';
 import { treatStdinFailureAsShutdown } from './stdin-teardown';
 import { treatStdoutFailureAsShutdown } from './stdout-teardown';
-import { CodeGraphPackageVersion, isOlderRelease } from './version';
+import { ProjectMapPackageVersion, isOlderRelease } from './version';
 import { SERVER_INFO, PROTOCOL_VERSION, instructionsForClient, toolsForClient, toolCallArguments, TOOL_ARGUMENTS_NOT_OBJECT } from './session';
 import { SERVER_INSTRUCTIONS } from './server-instructions';
 import { getStaticTools } from './tools';
@@ -58,8 +58,8 @@ export const DAEMON_HELLO_TIMEOUT_MS = 3_000;
 /**
  * How long a proxy serving in-process waits before trying the shared daemon
  * again, doubling after each miss up to the cap (#2277). Tunable through
- * `CODEGRAPH_DAEMON_RETRY_MS` (`0` turns retrying off) and
- * `CODEGRAPH_DAEMON_RETRY_MAX_MS`.
+ * `PROJECTMAP_DAEMON_RETRY_MS` (`0` turns retrying off) and
+ * `PROJECTMAP_DAEMON_RETRY_MAX_MS`.
  */
 const DEFAULT_DAEMON_RETRY_MS = 5_000;
 const DEFAULT_DAEMON_RETRY_MAX_MS = 300_000;
@@ -80,7 +80,7 @@ const SHUTDOWN_BACKSTOP_MS = WORKER_START_SETTLE_MS + 5_000;
  * a healthy attach showed up as `[error] … undefined`. Set to `1` to surface it
  * when debugging daemon attach. (#618; approach from #640 by @mturac)
  */
-const LOG_ATTACH_ENV = 'CODEGRAPH_MCP_LOG_ATTACH';
+const LOG_ATTACH_ENV = 'PROJECTMAP_MCP_LOG_ATTACH';
 
 /**
  * Log a successful daemon attach — gated behind {@link LOG_ATTACH_ENV} so it is
@@ -89,7 +89,7 @@ const LOG_ATTACH_ENV = 'CODEGRAPH_MCP_LOG_ATTACH';
 export function logAttachedDaemon(socketPath: string, hello: DaemonHello): void {
   if (process.env[LOG_ATTACH_ENV] !== '1') return;
   process.stderr.write(
-    `[CodeGraph MCP] Attached to shared daemon on ${socketPath} (pid ${hello.pid}, v${hello.codegraph}).\n`
+    `[ProjectMap MCP] Attached to shared daemon on ${socketPath} (pid ${hello.pid}, v${hello.projectmap}).\n`
   );
 }
 
@@ -121,7 +121,7 @@ export interface ProxyResult {
  */
 export async function runProxy(
   socketPath: string,
-  expectedVersion: string = CodeGraphPackageVersion,
+  expectedVersion: string = ProjectMapPackageVersion,
 ): Promise<ProxyResult> {
   // The same connect as every session's: the hello, the version and the
   // daemon's proof that it runs as this user, before any byte is piped.
@@ -157,7 +157,7 @@ export async function runProxy(
  */
 export async function connectWithHello(
   socketPath: string,
-  expectedVersion: string = CodeGraphPackageVersion,
+  expectedVersion: string = ProjectMapPackageVersion,
   helloTimeoutMs: number = DAEMON_HELLO_TIMEOUT_MS,
 ): Promise<net.Socket | 'older-version' | 'version-mismatch' | 'unproven' | null> {
   if (process.platform !== 'win32' && !fs.existsSync(socketPath)) return null;
@@ -178,14 +178,14 @@ export async function connectWithHello(
     socket.destroy();
     return null; // no daemon yet — caller should keep polling
   }
-  if (hello.codegraph !== expectedVersion) {
+  if (hello.projectmap !== expectedVersion) {
     // A daemon IS up but it's the wrong version — definitive, not a "not yet".
     socket.destroy();
     // An older release is the launcher's to replace (#2335); it says what it did.
-    if (isOlderRelease(hello.codegraph, expectedVersion)) return 'older-version';
+    if (isOlderRelease(hello.projectmap, expectedVersion)) return 'older-version';
     // Any other: don't poll; the caller serves in-process so we never run stale-vs-new.
     process.stderr.write(
-      `[CodeGraph MCP] Found a daemon on ${socketPath} but version (${hello.codegraph}) ` +
+      `[ProjectMap MCP] Found a daemon on ${socketPath} but version (${hello.projectmap}) ` +
       `differs from ours (${expectedVersion}); serving this session in-process.\n`
     );
     return 'version-mismatch';
@@ -199,7 +199,7 @@ export async function connectWithHello(
   if (!key || !daemonProofMatches(key, challenge, socketPath, proof)) {
     socket.destroy();
     process.stderr.write(
-      `[CodeGraph MCP] The daemon on ${socketPath} could not prove it runs as this user ` +
+      `[ProjectMap MCP] The daemon on ${socketPath} could not prove it runs as this user ` +
       `(with the key in ${daemonKeyPath()}); serving this session in-process.\n`
     );
     return 'unproven';
@@ -219,7 +219,7 @@ export async function connectWithHello(
  */
 function sendClientHello(socket: net.Socket, challenge?: string): void {
   const clientHello: DaemonClientHello = {
-    codegraph_client: 1,
+    projectmap_client: 1,
     pid: process.pid,
     hostPid: parseHostPpid(process.env[HOST_PPID_ENV]) ?? EARLY_PPID,
     ...(challenge !== undefined ? { challenge } : {}),
@@ -286,8 +286,8 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
   // Engines retired but not yet stopped; shutdown() waits for them too.
   const retiring = new Set<MCPEngine>();
   let shuttingDown = false;
-  const retryBaseMs = parseDelayMs(process.env.CODEGRAPH_DAEMON_RETRY_MS, DEFAULT_DAEMON_RETRY_MS);
-  const retryMaxMs = Math.max(retryBaseMs, parseDelayMs(process.env.CODEGRAPH_DAEMON_RETRY_MAX_MS, DEFAULT_DAEMON_RETRY_MAX_MS));
+  const retryBaseMs = parseDelayMs(process.env.PROJECTMAP_DAEMON_RETRY_MS, DEFAULT_DAEMON_RETRY_MS);
+  const retryMaxMs = Math.max(retryBaseMs, parseDelayMs(process.env.PROJECTMAP_DAEMON_RETRY_MAX_MS, DEFAULT_DAEMON_RETRY_MAX_MS));
   let retryDelayMs = retryBaseMs;
   let retryTimer: NodeJS.Timeout | null = null;
   let attachedAt = 0;
@@ -318,7 +318,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
     const requestedPath = params?.arguments?.projectPath;
     let root = deps.root;
     if (typeof requestedPath === 'string') {
-      const resolved = findNearestCodeGraphRoot(requestedPath);
+      const resolved = findNearestProjectMapRoot(requestedPath);
       if (!resolved) return;
       root = resolved;
     }
@@ -347,7 +347,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
     // bounds a stop that never settles; it stays ref'd so the process lives
     // until one of the two exits it.
     setTimeout(() => {
-      process.stderr.write(`[CodeGraph MCP] In-process engine did not stop within ${SHUTDOWN_BACKSTOP_MS}ms; exiting anyway.\n`);
+      process.stderr.write(`[ProjectMap MCP] In-process engine did not stop within ${SHUTDOWN_BACKSTOP_MS}ms; exiting anyway.\n`);
       process.exit(0);
     }, SHUTDOWN_BACKSTOP_MS);
     const stopping = [engine, ...retiring].map((e) => Promise.resolve().then(() => e?.stop()));
@@ -357,7 +357,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
   // engine is being retired still finishes on it.
   const ensureEngine = async (): Promise<MCPEngine> => {
     // shutdown() stops only the engines it can see; never start one after it.
-    if (!engine && shuttingDown) throw new Error('codegraph is shutting down');
+    if (!engine && shuttingDown) throw new Error('projectmap is shutting down');
     if (!engine) {
       engine = deps.makeEngine();
       engineReady = engine.ensureInitialized(deps.root).catch(() => { /* degraded */ });
@@ -404,7 +404,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
         writeClient({ jsonrpc: '2.0', id, result });
         getTelemetry().recordUsage('mcp_tool', params.name, !result.isError, clientInfo);
       } catch (err) {
-        // No engine can open the project while `codegraph index` rebuilds it.
+        // No engine can open the project while `projectmap index` rebuilds it.
         // Expected and brief: guidance, never a JSON-RPC error, which an agent
         // reads as the toolset being broken (#1325).
         if (err instanceof RebuildInProgressError) {
@@ -418,19 +418,19 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
     } else if (id !== undefined && msg.method !== 'initialize') {
       // A request we can't serve in-process (and the daemon is gone) — answer
       // with an error rather than let the host hang on a reply that won't come.
-      writeClient({ jsonrpc: '2.0', id, error: { code: -32603, message: 'CodeGraph daemon unavailable' } });
+      writeClient({ jsonrpc: '2.0', id, error: { code: -32603, message: 'ProjectMap daemon unavailable' } });
     }
     // initialize already answered locally; notifications (initialized) need no reply.
   };
   const routeToDaemon = (line: string): void => {
     if (daemonStatus === 'ready' && daemonSocket) {
       trackInflight(line);
-      if (process.env.CODEGRAPH_MCP_DEBUG) process.stderr.write(`[mcp-debug] proxy->daemon ${line.slice(0, 80)}\n`);
+      if (process.env.PROJECTMAP_MCP_DEBUG) process.stderr.write(`[mcp-debug] proxy->daemon ${line.slice(0, 80)}\n`);
       try { daemonSocket.write(line.endsWith('\n') ? line : line + '\n'); } catch { /* close path */ }
     } else if (daemonStatus === 'failed') {
       void handleLocally(line);
     } else {
-      if (process.env.CODEGRAPH_MCP_DEBUG) process.stderr.write(`[mcp-debug] proxy-buffer(${daemonStatus}) ${line.slice(0, 80)}\n`);
+      if (process.env.PROJECTMAP_MCP_DEBUG) process.stderr.write(`[mcp-debug] proxy-buffer(${daemonStatus}) ${line.slice(0, 80)}\n`);
       pending.push(line);
     }
   };
@@ -499,8 +499,8 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
   // only the backstop's listener exists.
   armStartupHandshakeTimeout(() => {
     process.stderr.write(
-      '[CodeGraph MCP] No MCP traffic since startup; assuming an abandoned launch and shutting down (#1185). ' +
-      'Tune with CODEGRAPH_STARTUP_HANDSHAKE_TIMEOUT_MS (0 disables).\n'
+      '[ProjectMap MCP] No MCP traffic since startup; assuming an abandoned launch and shutting down (#1185). ' +
+      'Tune with PROJECTMAP_STARTUP_HANDSHAKE_TIMEOUT_MS (0 disables).\n'
     );
     shutdown();
   });
@@ -543,7 +543,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
     const socket = await connectDaemon();
     if (shuttingDown) return;
     if (socket) {
-      process.stderr.write('[CodeGraph MCP] Shared daemon reachable; proxying this session to it instead of serving in-process.\n');
+      process.stderr.write('[ProjectMap MCP] Shared daemon reachable; proxying this session to it instead of serving in-process.\n');
       attachDaemon(socket, true);
       // A read-only engine holds no lock: let its calls finish, then close it.
       if (!handover) void retireEngine();
@@ -569,7 +569,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
         if (!line.trim()) continue;
         let resp: JsonRpc | null = null;
         try { resp = JSON.parse(line) as JsonRpc; } catch { /* not JSON — relay verbatim */ }
-        if (process.env.CODEGRAPH_MCP_DEBUG) process.stderr.write(`[mcp-debug] daemon->proxy ${line.slice(0, 80)}\n`);
+        if (process.env.PROJECTMAP_MCP_DEBUG) process.stderr.write(`[mcp-debug] daemon->proxy ${line.slice(0, 80)}\n`);
         if (resp && resp.id !== undefined && ('result' in resp || 'error' in resp)) {
           recordDaemonWarning(inflight.get(resp.id), resp);
           inflight.delete(resp.id); // answered — no longer in flight
@@ -582,7 +582,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
     });
     // The daemon going away does NOT end the session (#662). An MCP host can
     // SIGTERM the shared daemon when another session starts; if we exited here,
-    // this host would silently lose CodeGraph and any in-flight request would
+    // this host would silently lose ProjectMap and any in-flight request would
     // hang. Instead, fall back to the in-process engine until a daemon answers
     // again, and re-serve whatever the dead daemon never answered.
     const onDaemonLost = (): void => {
@@ -591,7 +591,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
       daemonSocket = null;
       try { socket.destroy(); } catch { /* ignore */ }
       process.stderr.write(
-        `[CodeGraph MCP] Shared daemon connection lost; serving this session in-process (degraded), re-serving ${inflight.size} in-flight request(s).\n`
+        `[ProjectMap MCP] Shared daemon connection lost; serving this session in-process (degraded), re-serving ${inflight.size} in-flight request(s).\n`
       );
       const orphaned = [...inflight.values()];
       inflight.clear();
@@ -611,7 +611,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
     }
     for (const line of pending) {
       trackInflight(line);
-      if (process.env.CODEGRAPH_MCP_DEBUG) process.stderr.write(`[mcp-debug] proxy-flush ${line.slice(0, 80)}\n`);
+      if (process.env.PROJECTMAP_MCP_DEBUG) process.stderr.write(`[mcp-debug] proxy-flush ${line.slice(0, 80)}\n`);
       try { socket.write(line + '\n'); } catch { /* ignore */ }
     }
     pending.length = 0;
@@ -622,7 +622,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
     attachDaemon(socket, false);
   } else if (!shuttingDown) {
     daemonStatus = 'failed';
-    process.stderr.write('[CodeGraph MCP] Shared daemon unavailable; serving this session in-process (degraded).\n');
+    process.stderr.write('[ProjectMap MCP] Shared daemon unavailable; serving this session in-process (degraded).\n');
     serveBufferedLocally();
     scheduleDaemonRetry();
   }
@@ -634,7 +634,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
  *  {@link startPpidWatchdog} but with no socket to close (the caller's shutdown
  *  handles teardown). */
 function startPpidWatchdogNoSocket(onDeath: () => void): void {
-  const pollMs = parsePollMs(process.env.CODEGRAPH_PPID_POLL_MS);
+  const pollMs = parsePollMs(process.env.PROJECTMAP_PPID_POLL_MS);
   if (pollMs <= 0) return;
   // Baseline from the CLI entry's earliest capture, not process.ppid here —
   // a launcher killed during our first ~100ms would otherwise leave the
@@ -649,7 +649,7 @@ function startPpidWatchdogNoSocket(onDeath: () => void): void {
       isAlive: isProcessAliveLocal,
     });
     if (reason) {
-      process.stderr.write(`[CodeGraph MCP] Parent process exited (${reason}); shutting down.\n`);
+      process.stderr.write(`[ProjectMap MCP] Parent process exited (${reason}); shutting down.\n`);
       onDeath();
     }
   }, pollMs);
@@ -691,7 +691,7 @@ function readHelloLine(socket: net.Socket, timeoutMs: number = DAEMON_HELLO_TIME
       }
       try {
         const parsed = JSON.parse(line) as DaemonHello;
-        if (typeof parsed.codegraph !== 'string' || typeof parsed.pid !== 'number') {
+        if (typeof parsed.projectmap !== 'string' || typeof parsed.pid !== 'number') {
           reject(new Error('daemon hello missing required fields'));
           return;
         }
@@ -715,7 +715,7 @@ function readHelloLine(socket: net.Socket, timeoutMs: number = DAEMON_HELLO_TIME
 
 /**
  * Read the daemon's answer to our client-hello's challenge: one
- * `{"codegraph_proof": …}` line (see `./daemon-proof`), the line a daemon sends
+ * `{"projectmap_proof": …}` line (see `./daemon-proof`), the line a daemon sends
  * before the session's first byte. Resolves the proof (null from a daemon that
  * holds no key); rejects on anything else, a close, or no line within
  * `timeoutMs`. Bounded like the hello, and bytes past the line go back to the
@@ -746,11 +746,11 @@ function readProofLine(socket: net.Socket, timeoutMs: number): Promise<unknown> 
       if (tail.length > 0) socket.unshift(tail);
       try {
         const parsed = JSON.parse(line) as Record<string, unknown> | null;
-        if (!parsed || typeof parsed !== 'object' || !('codegraph_proof' in parsed)) {
+        if (!parsed || typeof parsed !== 'object' || !('projectmap_proof' in parsed)) {
           reject(new Error('daemon sent no proof'));
           return;
         }
-        resolve(parsed.codegraph_proof);
+        resolve(parsed.projectmap_proof);
       } catch (err) {
         reject(new Error(`daemon proof not JSON: ${err instanceof Error ? err.message : String(err)}`));
       }
@@ -804,7 +804,7 @@ function pipeUntilClose(socket: net.Socket): Promise<void> {
     socket.on('end', () => done());
     socket.on('close', () => done());
     socket.on('error', (err) => {
-      process.stderr.write(`[CodeGraph MCP] daemon socket error: ${err.message}\n`);
+      process.stderr.write(`[ProjectMap MCP] daemon socket error: ${err.message}\n`);
       done();
     });
   });
@@ -820,7 +820,7 @@ function pipeUntilClose(socket: net.Socket): Promise<void> {
  * watchers to clean up, so this is cheap.
  */
 function startPpidWatchdog(socket: net.Socket): void {
-  const pollMs = parsePollMs(process.env.CODEGRAPH_PPID_POLL_MS);
+  const pollMs = parsePollMs(process.env.PROJECTMAP_PPID_POLL_MS);
   if (pollMs <= 0) return;
   // Baseline from the CLI entry's earliest capture, not process.ppid here —
   // a launcher killed during our first ~100ms would otherwise leave the
@@ -835,7 +835,7 @@ function startPpidWatchdog(socket: net.Socket): void {
       isAlive: isProcessAliveLocal,
     });
     if (reason) {
-      process.stderr.write(`[CodeGraph MCP] Parent process exited (${reason}); shutting down.\n`);
+      process.stderr.write(`[ProjectMap MCP] Parent process exited (${reason}); shutting down.\n`);
       try { socket.destroy(); } catch { /* ignore */ }
       process.exit(0);
     }

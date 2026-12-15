@@ -18,7 +18,7 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { buildDefaultIgnore, buildScopeIgnore, getGitChangedFiles, scanDirectory, scanDirectoryAsync } from '../src/extraction';
 import { FileWatcher, __emitWatchEventForTests } from '../src/sync/watcher';
 
@@ -27,7 +27,7 @@ const git = (cwd: string, ...args: string[]): void => {
 };
 
 let dirs: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 let watchers: FileWatcher[] = [];
 afterEach(() => {
   for (const watcher of watchers) watcher.stop();
@@ -156,7 +156,7 @@ describe('the scope of a build folder below src', () => {
 
     // An explicit exclusion wins over the folder's source.
     expect(scope('.gitignore', 'build/\n').ignores('src/build/page.tsx')).toBe(true);
-    expect(scope('codegraph.json', JSON.stringify({ exclude: ['src/build/'] })).ignores('src/build/page.tsx')).toBe(true);
+    expect(scope('projectmap.json', JSON.stringify({ exclude: ['src/build/'] })).ignores('src/build/page.tsx')).toBe(true);
 
     // Re-including the folder — the documented opt-in — keeps every type in it, as before.
     const optedIn = scope('.gitignore', '!src/build/\n');
@@ -187,7 +187,7 @@ describe('a module kept in a build folder below src', () => {
       'crates/cli/src/main.rs': 'mod build;\n\nfn main() {\n    build::BuildRequest::new().run();\n}\n',
       'crates/cli/src/build/mod.rs': 'pub struct BuildRequest;\n\nimpl BuildRequest {\n    pub fn new() -> Self {\n        BuildRequest\n    }\n\n    pub fn run(&self) {}\n}\n',
     });
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     graphs.push(cg);
     const names = (file: string) => cg.getNodesInFile(file).map((n) => n.name);
     expect(names('src/go/build/build.go')).toContain('Import');
@@ -228,7 +228,7 @@ export function Component() {
   };
 
   /** Each route's `references` edges, as `name@file`. */
-  const routeLinks = (graph: CodeGraph): Record<string, string[]> => Object.fromEntries(
+  const routeLinks = (graph: ProjectMap): Record<string, string[]> => Object.fromEntries(
     graph.getNodesByKind('route').map((route) => [route.name, graph.getOutgoingEdges(route.id)
       .filter((e) => e.kind === 'references')
       .map((e) => graph.getNode(e.target)!)
@@ -242,7 +242,7 @@ export function Component() {
     gitRepo(root);
     git(root, 'add', '.');
     git(root, 'commit', '-q', '-m', 'init');
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     graphs.push(cg);
 
     expect(routeLinks(cg)).toEqual({

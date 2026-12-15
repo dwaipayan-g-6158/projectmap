@@ -1,9 +1,9 @@
-// codegraph telemetry dashboard — see README.md.
+// projectmap telemetry dashboard — see README.md.
 // Secrets are NOT configured here: ADMIN_PASSWORD and SESSION_SECRET are set
 // via `wrangler secret put`.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "codegraph-telemetry-dashboard",
+  "name": "projectmap-telemetry-dashboard",
   "main": "src/index.ts",
   "compatibility_date": "2026-07-28",
 
@@ -39,7 +39,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "codegraph-telemetry",
+      "database_name": "projectmap-telemetry",
       "database_id": "5ed36dfb-d2d7-4e35-9e63-a1b99d0b1ed3"
     }
   ],

@@ -20,7 +20,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 const PYTHON: Record<string, string> = {
   'pkg/__init__.py': `def version():
@@ -162,24 +162,24 @@ func throughPackageClause() any {
 
 describe.each(['default', 'wasm'])('a member value and the one function of its name (%s)', (backend) => {
   const roots: string[] = [];
-  let python: CodeGraph | undefined;
-  let go: CodeGraph | undefined;
+  let python: ProjectMap | undefined;
+  let go: ProjectMap | undefined;
   let kernel: string | undefined;
 
-  async function project(files: Record<string, string>): Promise<CodeGraph> {
+  async function project(files: Record<string, string>): Promise<ProjectMap> {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-member-value-module-function-'));
     roots.push(root);
     for (const [rel, content] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    return CodeGraph.init(root, { index: true });
+    return ProjectMap.init(root, { index: true });
   }
 
   beforeAll(async () => {
-    kernel = process.env.CODEGRAPH_KERNEL;
-    if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-    else delete process.env.CODEGRAPH_KERNEL;
+    kernel = process.env.PROJECTMAP_KERNEL;
+    if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+    else delete process.env.PROJECTMAP_KERNEL;
     python = await project(PYTHON);
     go = await project(GO);
   }, 60_000);
@@ -188,15 +188,15 @@ describe.each(['default', 'wasm'])('a member value and the one function of its n
     python?.close();
     go?.close();
     for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
-    if (kernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernel;
+    if (kernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernel;
   });
 
   /**
    * What the function or method `name` refers to as a value: "target as
    * written", sorted. A call is not among them.
    */
-  function values(cg: CodeGraph | undefined, name: string): string[] {
+  function values(cg: ProjectMap | undefined, name: string): string[] {
     const from = [...cg!.getNodesByKind('function'), ...cg!.getNodesByKind('method')].find((n) => n.name === name);
     expect(from, name).toBeDefined();
     return cg!
@@ -207,7 +207,7 @@ describe.each(['default', 'wasm'])('a member value and the one function of its n
   }
 
   /** The functions `name` calls. */
-  function calls(cg: CodeGraph | undefined, name: string): string[] {
+  function calls(cg: ProjectMap | undefined, name: string): string[] {
     const from = cg!.getNodesByKind('function').find((n) => n.name === name);
     return cg!
       .getOutgoingEdges(from!.id)

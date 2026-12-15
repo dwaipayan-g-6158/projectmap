@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm Nix extraction parity (milestone 1 of the all-Rust engine).
  *
- * Asserts the native walker (codegraph-kernel/src/nix.rs) produces the SAME
+ * Asserts the native walker (projectmap-kernel/src/nix.rs) produces the SAME
  * ExtractionResult as the wasm TreeSitterExtractor — nodes, edges and
  * unresolved refs, full objects, in emission order — over the checked-in
  * torture fixtures: torture.nix (every visitNode-hook branch — curried/
@@ -17,7 +17,7 @@
  * The full-repo sweep lives in scripts/kernel-parity.mjs (nix-darwin /
  * home-manager / nixpkgs for the §5 gate); this suite keeps the invariant
  * alive in `npm test`. Skips when no kernel binary is staged;
- * CODEGRAPH_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold).
+ * PROJECTMAP_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold).
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
@@ -31,10 +31,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -49,7 +49,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel Nix extraction parity', () => {
@@ -72,14 +72,14 @@ describe.skipIf(!kernelBuilt)('kernel Nix extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'nix');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'nix');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -144,9 +144,9 @@ describe.skipIf(!kernelBuilt)('kernel Nix extraction parity', () => {
     const broken = '{ a = ; b = f 1; }\n';
     const result = assertParity('src/broken.nix', broken, 1);
     expect(result.nodes.some((n) => n.kind === 'file')).toBe(true);
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/broken.nix', broken, 'nix');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(result.errors).toEqual(viaWasm.errors);
   });
 });

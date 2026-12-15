@@ -1,6 +1,6 @@
 /**
  * MCP shared engine — the heavyweight, *shared* state for an MCP server:
- * the project's {@link CodeGraph} instance, file watcher, and the
+ * the project's {@link ProjectMap} instance, file watcher, and the
  * {@link ToolHandler} cache for cross-project queries.
  *
  * One engine, many sessions:
@@ -13,7 +13,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import type CodeGraph from '../index';
+import type ProjectMap from '../index';
 import { resolveServerRoot } from '../directory';
 import { ToolHandler } from './tools';
 import { WslSharedIndexError } from '../db/wsl-shared-index';
@@ -33,13 +33,13 @@ import { QueryPool, resolvePoolSize } from './query-pool';
 import { endFreshnessMeasurement, endFreshnessMeasurements, isMeasuringFreshness } from './index-freshness';
 import { acquireProject, ProjectLease } from './project-lifecycle';
 
-// Lazy-load the heavy CodeGraph chain (sqlite + query/graph/context layers) OFF
+// Lazy-load the heavy ProjectMap chain (sqlite + query/graph/context layers) OFF
 // the MCP startup path. It's only needed once a tool actually opens a project —
 // not to answer initialize/tools-list — so deferring it lets `serve --mcp` (and
 // the daemon it spawns) bind + register tools in ~Node-startup time instead of
 // ~800ms, closing the "No such tool available" cold-start race that made headless
 // agents flounder. require() is sync + cached on the CommonJS build.
-const loadCodeGraph = (): typeof import('../index').default =>
+const loadProjectMap = (): typeof import('../index').default =>
   (require('../index') as typeof import('../index')).default;
 
 /** How often the per-tool-call retry may re-run the sub-project down-scan. */
@@ -66,11 +66,11 @@ export interface MCPEngineOptions {
   /**
    * Whether to off-load read-tool dispatch to a worker-thread pool. Both daemon
    * and direct sessions can issue concurrent calls on one event loop.
-   * `CODEGRAPH_QUERY_POOL_SIZE=0` disables it in either mode.
+   * `PROJECTMAP_QUERY_POOL_SIZE=0` disables it in either mode.
    */
   queryPool?: boolean;
   /**
-   * Worker cap when `CODEGRAPH_QUERY_POOL_SIZE` is unset. A direct (single-client)
+   * Worker cap when `PROJECTMAP_QUERY_POOL_SIZE` is unset. A direct (single-client)
    * session sets a small cap so every session doesn't hold one worker per core;
    * the shared daemon leaves it unset and scales with the machine.
    */
@@ -89,7 +89,7 @@ export interface MCPEngineOptions {
    */
   onWorkBegins?: () => void;
   /**
-   * Step aside when `codegraph index` rebuilds this engine's project, and come
+   * Step aside when `projectmap index` rebuilds this engine's project, and come
    * back when it is done. For a server that is the MCP host's own process — a
    * direct-mode session or a launcher serving in-process — which the rebuild
    * must not stop the way it stops the shared daemon. `root` is the project
@@ -101,7 +101,7 @@ export interface MCPEngineOptions {
 }
 
 /**
- * How often an idle engine looks for a `codegraph index` rebuild of a project
+ * How often an idle engine looks for a `projectmap index` rebuild of a project
  * it holds: one existence check of `rebuild.pid` per project, which does not
  * exist on the normal path (under a microsecond each, measured on macOS). A
  * call that names a project checks at once, so this only sets how long a
@@ -130,10 +130,10 @@ interface RebuildHandover {
  * connect never double-open the SQLite file.
  */
 export class MCPEngine {
-  private cg: CodeGraph | null = null;
+  private cg: ProjectMap | null = null;
   private toolHandler: ToolHandler;
   // Project root we resolved to. Null until `ensureInitialized` succeeds
-  // (or null forever if no .codegraph/ ever turned up — that's a valid
+  // (or null forever if no .projectmap/ ever turned up — that's a valid
   // state for the engine, since cross-project queries still work).
   private projectPath: string | null = null;
   // Set on first `ensureInitialized` so subsequent sessions don't redo work.
@@ -148,11 +148,11 @@ export class MCPEngine {
   /** Set when this engine holds writer.pid (#1740). */
   private writerLockRoot: string | null = null;
   // Retained synchronization ownership for each cached explicit project.
-  private explicitProjects = new Map<CodeGraph, ProjectLease>();
+  private explicitProjects = new Map<ProjectMap, ProjectLease>();
   private defaultLease: ProjectLease | null = null;
   private opts: Required<Omit<MCPEngineOptions, 'writerLockRoot' | 'queryPoolDefaultMax' | 'onWorkBegins' | 'rebuildHandover'>> & Pick<MCPEngineOptions, 'queryPoolDefaultMax' | 'rebuildHandover'>;
   private closed = false;
-  /** Looks for a `codegraph index` rebuild of the project; see {@link MCPEngineOptions.rebuildHandover}. */
+  /** Looks for a `projectmap index` rebuild of the project; see {@link MCPEngineOptions.rebuildHandover}. */
   private rebuildMonitor: NodeJS.Timeout | null = null;
   /** Set from the moment this engine steps aside for a rebuild until it is back. */
   private handover: RebuildHandover | null = null;
@@ -198,7 +198,7 @@ export class MCPEngine {
         // Explicit projects and read-only fallbacks also hold SQLite handles.
         // Fence them before opening, just like the default daemon project.
         assertNoRebuild(root);
-        if (this.opts.readOnly) return loadCodeGraph().openSync(root, { readOnly: true });
+        if (this.opts.readOnly) return loadProjectMap().openSync(root, { readOnly: true });
         if (!this.opts.watch) return open();
         const lease = acquireProject(root, open, this.watchOptions());
         this.explicitProjects.set(lease.cg, lease);
@@ -208,7 +208,7 @@ export class MCPEngine {
       release: (cg) => this.releaseExplicitProject(cg),
     });
     // A tool call found the default project's database replaced on disk (a
-    // `codegraph index` rebuild) and reopened it (#1902). Reconcile the new
+    // `projectmap index` rebuild) and reopened it (#1902). Reconcile the new
     // file with the usual catch-up — `sync()` serializes on the index mutex,
     // so it never overlaps an in-flight watcher sync. Only when this engine is
     // watching, i.e. it is the project's writer: a read-only engine (writer
@@ -222,29 +222,29 @@ export class MCPEngine {
 
   /**
    * Start the worker-thread query pool after resolving the default project
-   * (which may be absent). Honors `CODEGRAPH_QUERY_POOL_SIZE`; best-effort:
+   * (which may be absent). Honors `PROJECTMAP_QUERY_POOL_SIZE`; best-effort:
    * if workers can't spawn on this platform the ToolHandler keeps serving reads
    * in-process, so the pool can only help, never break, tool calls.
    */
   private maybeStartPool(root: string | null): void {
     if (this.opts.readOnly || !this.opts.queryPool || this.queryPool || this.closed) return;
     if (this.handover && this.handover.phase !== 'returning') return;
-    const envSize = process.env.CODEGRAPH_QUERY_POOL_SIZE;
+    const envSize = process.env.PROJECTMAP_QUERY_POOL_SIZE;
     let size = resolvePoolSize(envSize, os.cpus().length);
     if ((envSize === undefined || envSize === '') && this.opts.queryPoolDefaultMax !== undefined) {
       size = Math.min(size, this.opts.queryPoolDefaultMax);
     }
     if (size <= 0) {
-      process.stderr.write('[CodeGraph MCP] Query pool disabled (CODEGRAPH_QUERY_POOL_SIZE=0); serving reads in-process.\n');
+      process.stderr.write('[ProjectMap MCP] Query pool disabled (PROJECTMAP_QUERY_POOL_SIZE=0); serving reads in-process.\n');
       return;
     }
     try {
       this.queryPool = new QueryPool({ root, size });
       this.toolHandler.setQueryPool(this.queryPool);
-      process.stderr.write(`[CodeGraph MCP] Query pool: up to ${size} worker thread(s) for concurrent reads.\n`);
+      process.stderr.write(`[ProjectMap MCP] Query pool: up to ${size} worker thread(s) for concurrent reads.\n`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      process.stderr.write(`[CodeGraph MCP] Query pool unavailable (${msg}); serving reads in-process.\n`);
+      process.stderr.write(`[ProjectMap MCP] Query pool unavailable (${msg}); serving reads in-process.\n`);
       this.queryPool = null;
     }
   }
@@ -280,14 +280,14 @@ export class MCPEngine {
     return this.toolHandler;
   }
 
-  /** Whether this engine has stepped aside for a `codegraph index` rebuild and is not back yet. */
+  /** Whether this engine has stepped aside for a `projectmap index` rebuild and is not back yet. */
   isSteppedAside(): boolean {
     return this.handover !== null;
   }
 
-  /** Whether the default project's CodeGraph is open. */
-  hasDefaultCodeGraph(): boolean {
-    return this.toolHandler.hasDefaultCodeGraph();
+  /** Whether the default project's ProjectMap is open. */
+  hasDefaultProjectMap(): boolean {
+    return this.toolHandler.hasDefaultProjectMap();
   }
 
   /**
@@ -307,7 +307,7 @@ export class MCPEngine {
   }
 
   /**
-   * Walk up from `searchFrom` to find the nearest `.codegraph/` and open it.
+   * Walk up from `searchFrom` to find the nearest `.projectmap/` and open it.
    * Idempotent: concurrent callers share one in-flight init; subsequent
    * callers after success are no-ops.
    *
@@ -318,7 +318,7 @@ export class MCPEngine {
   async ensureInitialized(searchFrom: string): Promise<void> {
     // Stepped aside for a rebuild: the way back reopens the project.
     if (this.closed || this.handover) return;
-    if (this.toolHandler.hasDefaultCodeGraph()) return;
+    if (this.toolHandler.hasDefaultProjectMap()) return;
     if (this.initPromise) {
       try { await this.initPromise; } catch { /* let caller retry */ }
       return;
@@ -342,11 +342,11 @@ export class MCPEngine {
    */
   retryInitializeSync(searchFrom: string): void {
     if (this.closed || this.handover) return;
-    if (this.toolHandler.hasDefaultCodeGraph()) return;
+    if (this.toolHandler.hasDefaultProjectMap()) return;
     this.toolHandler.setDefaultProjectHint(searchFrom);
     // Same resolution `doInitialize` used: up-walk, then the bounded workspace
     // down-scan (#1606) — this retry is exactly the path that picks up a
-    // project (root or child) `codegraph init`'d after the server started. The
+    // project (root or child) `projectmap init`'d after the server started. The
     // down-scan is throttled so the persistent no-default state doesn't pay a
     // directory walk on every tool call; the up-walk always runs.
     const scanDue = Date.now() - this.lastRetrySubScanAt >= RETRY_SUBSCAN_TTL_MS;
@@ -371,9 +371,9 @@ export class MCPEngine {
       assertNoRebuild(resolvedRoot);
       // Indexes an interrupted bulk load dropped are rebuilt off this thread
       // (#1887); the catch-up and tool calls wait for them.
-      this.cg = loadCodeGraph().openSync(resolvedRoot, { readOnly: this.opts.readOnly, deferIndexRecovery: true });
+      this.cg = loadProjectMap().openSync(resolvedRoot, { readOnly: this.opts.readOnly, deferIndexRecovery: true });
       this.projectPath = resolvedRoot;
-      this.toolHandler.setDefaultCodeGraph(this.cg);
+      this.toolHandler.setDefaultProjectMap(this.cg);
       this.startWatching();
       this.catchUpSync();
       // The pool's workers open the project themselves: start them on a
@@ -414,7 +414,7 @@ export class MCPEngine {
     // Detach + terminate the worker pool first so no tool call routes to a
     // worker mid-teardown; outstanding pool calls resolve with graceful guidance.
     // Stopping waits for the workers to end — the pool's, and any
-    // `codegraph_status` change count still measuring: the daemon exits right
+    // `projectmap_status` change count still measuring: the daemon exits right
     // after, and exiting while a worker is still starting up can crash the
     // process.
     this.toolHandler.setQueryPool(null);
@@ -443,7 +443,7 @@ export class MCPEngine {
   }
 
   /**
-   * Step aside if `codegraph index` has started rebuilding this engine's
+   * Step aside if `projectmap index` has started rebuilding this engine's
    * project. Run by the monitor's timer and on every tool call, so neither an
    * idle server nor a busy one keeps the rebuild waiting.
    */
@@ -471,7 +471,7 @@ export class MCPEngine {
   private rebuildLockPaths = new Map<string, string>();
 
   /**
-   * Whether `codegraph index` has started rebuilding `root`. The normal path,
+   * Whether `projectmap index` has started rebuilding `root`. The normal path,
    * no rebuild lock, is one existence check that throws nothing.
    */
   private rebuildStarted(root: string): boolean {
@@ -503,19 +503,19 @@ export class MCPEngine {
     if (this.closed || this.projectsAside.has(root)) return;
     this.projectsAside.add(root);
     process.stderr.write(
-      `[CodeGraph MCP] \`codegraph index\` is rebuilding ${root}, a project this server opened by projectPath: ` +
+      `[ProjectMap MCP] \`projectmap index\` is rebuilding ${root}, a project this server opened by projectPath: ` +
       'closing it until the rebuild finishes; other projects are still served.\n'
     );
     void this.toolHandler.releaseProjectForRebuild(root)
       .then(() => endFreshnessMeasurement(root))
       .then(() => {
         process.stderr.write(
-          `[CodeGraph MCP] Stepped aside for the rebuild of ${root}: no index handle or writer lock held; calls ` +
+          `[ProjectMap MCP] Stepped aside for the rebuild of ${root}: no index handle or writer lock held; calls ` +
           'that name it answer that the index is being rebuilt, and the first one after the rebuild reopens it.\n'
         );
       }, (err) => {
         const msg = err instanceof Error ? err.message : String(err);
-        process.stderr.write(`[CodeGraph MCP] Closing ${root} for its rebuild did not finish cleanly: ${msg}\n`);
+        process.stderr.write(`[ProjectMap MCP] Closing ${root} for its rebuild did not finish cleanly: ${msg}\n`);
       })
       .finally(() => { this.projectsAside.delete(root); });
   }
@@ -526,8 +526,8 @@ export class MCPEngine {
    * already running finish on the old one, against the old index. Then every
    * SQLite handle on the project closes — the default project, the projects
    * opened by `projectPath`, the query pool's read connections, the change
-   * count of `codegraph_status` — and the writer slot is released, which is
-   * what `codegraph index` waits for: on Windows one handle left open makes
+   * count of `projectmap_status` — and the writer slot is released, which is
+   * what `projectmap index` waits for: on Windows one handle left open makes
    * its delete of the database fail. The engine comes back once the rebuild
    * is over ({@link returnAfterRebuild}).
    */
@@ -545,20 +545,20 @@ export class MCPEngine {
     } catch { /* unreadable: hold none */ }
     const wasOpen = this.cg !== null || this.initPromise !== null;
     process.stderr.write(
-      `[CodeGraph MCP] \`codegraph index\` is rebuilding ${root}: stepping aside (closing the index` +
+      `[ProjectMap MCP] \`projectmap index\` is rebuilding ${root}: stepping aside (closing the index` +
       `${writerMode ? ' and releasing the writer lock' : ''}) until it finishes.\n`
     );
     const handover: RebuildHandover = { root, phase: 'closing', closed: Promise.resolve() };
     this.handover = handover;
     handover.closed = this.closeForRebuild(previous, root).catch((err) => {
       const msg = err instanceof Error ? err.message : String(err);
-      process.stderr.write(`[CodeGraph MCP] Stepping aside for the rebuild of ${root} did not close everything cleanly: ${msg}\n`);
+      process.stderr.write(`[ProjectMap MCP] Stepping aside for the rebuild of ${root} did not close everything cleanly: ${msg}\n`);
     });
     void handover.closed
       .then(() => this.returnAfterRebuild(handover, writerMode, wasOpen))
       .catch((err) => {
         const msg = err instanceof Error ? err.message : String(err);
-        process.stderr.write(`[CodeGraph MCP] Coming back after the rebuild of ${root} failed: ${msg}\n`);
+        process.stderr.write(`[ProjectMap MCP] Coming back after the rebuild of ${root} failed: ${msg}\n`);
         // Never stay fenced: the next call opens the project the usual way.
         if (this.handover === handover) {
           this.toolHandler.setRebuildFence(null);
@@ -606,7 +606,7 @@ export class MCPEngine {
    * Come back once the rebuild of `root` is over: when neither its rebuild
    * lock nor the writer lock it holds while indexing names a live process. A
    * rebuild killed halfway leaves both naming a dead one, which counts as over
-   * (the next `codegraph index` clears the files; this never deletes them, so
+   * (the next `projectmap index` clears the files; this never deletes them, so
    * it can never delete a new rebuild's lock). The writer slot is taken back in
    * the mode it was held and the rebuild checked for once more — a second
    * rebuild that started meanwhile gets the slot back — then the project
@@ -621,7 +621,7 @@ export class MCPEngine {
     if (this.closed || this.handover !== handover) return;
     handover.phase = 'away';
     process.stderr.write(
-      `[CodeGraph MCP] Stepped aside for the rebuild of ${root}: no index handle or writer lock held; ` +
+      `[ProjectMap MCP] Stepped aside for the rebuild of ${root}: no index handle or writer lock held; ` +
       'calls for it answer that the index is being rebuilt.\n'
     );
     for (;;) {
@@ -644,7 +644,7 @@ export class MCPEngine {
           }
         } else if (writer.existing && writer.existing.mode !== 'rebuild') {
           process.stderr.write(
-            `[CodeGraph MCP] After the rebuild of ${root} its writer lock is held by PID ${writer.existing.pid} ` +
+            `[ProjectMap MCP] After the rebuild of ${root} its writer lock is held by PID ${writer.existing.pid} ` +
             `(${writer.existing.mode} mode); serving the rebuilt index from here without auto-sync until it is released.\n`
           );
         }
@@ -671,18 +671,18 @@ export class MCPEngine {
     let state: string | null = null;
     try { state = this.cg?.getIndexState() ?? null; } catch { state = null; }
     if (!wasOpen) {
-      process.stderr.write(`[CodeGraph MCP] The rebuild of ${root} is over; serving it again.\n`);
+      process.stderr.write(`[ProjectMap MCP] The rebuild of ${root} is over; serving it again.\n`);
     } else if (!this.cg) {
-      process.stderr.write(`[CodeGraph MCP] The rebuild of ${root} is over, but its index did not reopen; the next call tries again.\n`);
+      process.stderr.write(`[ProjectMap MCP] The rebuild of ${root} is over, but its index did not reopen; the next call tries again.\n`);
     } else if (state === 'complete') {
       process.stderr.write(
-        `[CodeGraph MCP] The rebuild of ${root} is over; reopened the rebuilt index` +
+        `[ProjectMap MCP] The rebuild of ${root} is over; reopened the rebuilt index` +
         `${this.opts.readOnly ? ' (to read, as before)' : ' and resumed auto-sync'}.\n`
       );
     } else {
       process.stderr.write(
-        `[CodeGraph MCP] The rebuild of ${root} did not finish (index state: ${state ?? 'unknown'}); reopened what it ` +
-        'left, and the catch-up sync indexes what it did not reach. Run `codegraph index` again for a full rebuild.\n'
+        `[ProjectMap MCP] The rebuild of ${root} did not finish (index state: ${state ?? 'unknown'}); reopened what it ` +
+        'left, and the catch-up sync indexes what it did not reach. Run `projectmap index` again for a full rebuild.\n'
       );
     }
   }
@@ -694,7 +694,7 @@ export class MCPEngine {
    * and a rebuild waiting for that slot finds no handle left on its database
    * (on Windows one makes the rebuild's delete fail).
    */
-  private releaseExplicitProject(cg: CodeGraph): void | Promise<void> {
+  private releaseExplicitProject(cg: ProjectMap): void | Promise<void> {
     const lease = this.explicitProjects.get(cg);
     this.explicitProjects.delete(cg);
     let root: string | null = null;
@@ -709,35 +709,35 @@ export class MCPEngine {
   }
 
   /** Watch options shared by the default project and explicit projects. */
-  private watchOptions(): Parameters<CodeGraph['watch']>[0] {
+  private watchOptions(): Parameters<ProjectMap['watch']>[0] {
     // Optional override for the debounce window via env var (issue #403).
     // Useful for workspaces with bursty writes (formatter-on-save chains,
     // large generated outputs) where the 2s default fires too often. Clamped
     // to [100ms, 60s]; out-of-range / non-numeric values fall back to the
     // FileWatcher default. We log the active value so it's discoverable.
-    const debounceMs = parseDebounceEnv(process.env.CODEGRAPH_WATCH_DEBOUNCE_MS);
+    const debounceMs = parseDebounceEnv(process.env.PROJECTMAP_WATCH_DEBOUNCE_MS);
     if (debounceMs !== undefined) {
-      process.stderr.write(`[CodeGraph MCP] File watcher debounce: ${debounceMs}ms (CODEGRAPH_WATCH_DEBOUNCE_MS)\n`);
+      process.stderr.write(`[ProjectMap MCP] File watcher debounce: ${debounceMs}ms (PROJECTMAP_WATCH_DEBOUNCE_MS)\n`);
     }
     return {
       debounceMs,
       onSyncComplete: (result) => {
         if (result.filesChanged > 0) {
           process.stderr.write(
-            `[CodeGraph MCP] Auto-synced ${result.filesChanged} file(s) in ${result.durationMs}ms\n`
+            `[ProjectMap MCP] Auto-synced ${result.filesChanged} file(s) in ${result.durationMs}ms\n`
           );
         }
       },
       onSyncError: (err) => {
-        process.stderr.write(`[CodeGraph MCP] Auto-sync error: ${err.message}\n`);
+        process.stderr.write(`[ProjectMap MCP] Auto-sync error: ${err.message}\n`);
       },
       onDegraded: (reason) => {
         // Live watching gave up permanently (watch-resource exhaustion or a
         // write lock held past the retry budget). Say so loudly and ONCE — the
         // graph will no longer auto-update, so a long-running MCP session must
         // not keep assuming it's fresh. The reason already names the remedy
-        // (`codegraph sync` / git sync hooks).
-        process.stderr.write(`[CodeGraph MCP] File watcher degraded — ${reason}\n`);
+        // (`projectmap sync` / git sync hooks).
+        process.stderr.write(`[ProjectMap MCP] File watcher degraded — ${reason}\n`);
       },
     };
   }
@@ -749,8 +749,8 @@ export class MCPEngine {
     // down-scan may adopt a SINGLE indexed sub-project as the default (#1606 —
     // the workspace-container shape where only children are indexed). Zero or
     // several candidates → no default project, but SAY so (#1607): the silent
-    // variant of this state read as "CodeGraph is broken" and was diagnosable
-    // only by knowing to look for a missing ~/.codegraph/daemons/ entry.
+    // variant of this state read as "ProjectMap is broken" and was diagnosable
+    // only by knowing to look for a missing ~/.projectmap/daemons/ entry.
     const res = resolveServerRoot(searchFrom);
     const resolvedRoot = res.root;
     this.noteRootRefusal(res.refusal);
@@ -762,13 +762,13 @@ export class MCPEngine {
       this.toolHandler.setKnownSubprojects(res.candidates, searchFrom);
       if (!res.refusal) {
         process.stderr.write(
-          `[CodeGraph MCP] No .codegraph/ at or above ${searchFrom}: no default project, live sync disabled until an indexed project is accessed via projectPath.\n`
+          `[ProjectMap MCP] No .projectmap/ at or above ${searchFrom}: no default project, live sync disabled until an indexed project is accessed via projectPath.\n`
         );
       }
       if (res.candidates.length > 0) {
         const rels = res.candidates.map((c) => path.relative(searchFrom, c) || '.');
         process.stderr.write(
-          `[CodeGraph MCP] Indexed sub-projects found: ${rels.join(', ')}. Pass \`projectPath\` per call, or launch with --path.\n`
+          `[ProjectMap MCP] Indexed sub-projects found: ${rels.join(', ')}. Pass \`projectPath\` per call, or launch with --path.\n`
         );
       }
       this.maybeStartPool(null);
@@ -781,18 +781,18 @@ export class MCPEngine {
     this.workBegins();
     try {
       assertNoRebuild(resolvedRoot);
-      const opened = await loadCodeGraph().open(resolvedRoot, { readOnly: this.opts.readOnly });
+      const opened = await loadProjectMap().open(resolvedRoot, { readOnly: this.opts.readOnly });
       // Stepping aside for a rebuild that started while this opened: close it
       // here, since the step aside closes only what it finds open.
       if (this.closed || (this.handover && this.handover.phase !== 'returning')) { opened.close(); return; }
       this.cg = opened;
-      this.toolHandler.setDefaultCodeGraph(this.cg);
+      this.toolHandler.setDefaultProjectMap(this.cg);
       this.startWatching();
       this.catchUpSync();
       this.maybeStartPool(resolvedRoot);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      process.stderr.write(`[CodeGraph MCP] Failed to open project at ${resolvedRoot}: ${msg}\n`);
+      process.stderr.write(`[ProjectMap MCP] Failed to open project at ${resolvedRoot}: ${msg}\n`);
       // The agent otherwise hears only "no project loaded" (#995).
       this.toolHandler.setDefaultOpenFailure(reportableOpenFailure(err));
     }
@@ -809,7 +809,7 @@ export class MCPEngine {
     if (!refusal || refusal === this.loggedRootRefusal) return;
     this.loggedRootRefusal = refusal;
     process.stderr.write(
-      `[CodeGraph MCP] ${refusal} — no default project, live sync disabled. Tool calls can still pass projectPath for a project elsewhere.\n`
+      `[ProjectMap MCP] ${refusal} — no default project, live sync disabled. Tool calls can still pass projectPath for a project elsewhere.\n`
     );
   }
 
@@ -817,12 +817,12 @@ export class MCPEngine {
   private logSubprojectAdoption(searchFrom: string, root: string): void {
     const rel = path.relative(searchFrom, root) || root;
     process.stderr.write(
-      `[CodeGraph MCP] No .codegraph/ at ${searchFrom}; adopted the single indexed sub-project ${rel} as the default project.\n`
+      `[ProjectMap MCP] No .projectmap/ at ${searchFrom}; adopted the single indexed sub-project ${rel} as the default project.\n`
     );
   }
 
   /**
-   * Start file watching on the active CodeGraph instance. Idempotent — the
+   * Start file watching on the active ProjectMap instance. Idempotent — the
    * watcher is per-engine, not per-session, which is why the daemon path
    * collapses N inotify sets to one. The wording of the disabled-reason log
    * exactly matches the prior in-tree implementation so log-driven dashboards
@@ -835,7 +835,7 @@ export class MCPEngine {
     this.defaultLease = acquireProject(opened.getProjectRoot(), () => opened, this.watchOptions());
     this.cg = this.defaultLease.cg;
     if (this.cg !== opened) opened.close();
-    this.toolHandler.setDefaultCodeGraph(this.cg);
+    this.toolHandler.setDefaultProjectMap(this.cg);
     this.watcherStarted = true;
   }
 
@@ -863,19 +863,19 @@ export class MCPEngine {
       .then((result) => {
         const changed = result.filesAdded + result.filesModified + result.filesRemoved;
         if (changed > 0) {
-          process.stderr.write(`[CodeGraph MCP] Caught up ${changed} file(s) changed since last run\n`);
+          process.stderr.write(`[ProjectMap MCP] Caught up ${changed} file(s) changed since last run\n`);
         }
       })
       .catch((err) => {
         const msg = err instanceof Error ? err.message : String(err);
-        process.stderr.write(`[CodeGraph MCP] Catch-up sync failed: ${msg}\n`);
+        process.stderr.write(`[ProjectMap MCP] Catch-up sync failed: ${msg}\n`);
       });
     this.toolHandler.setCatchUpGate(p);
   }
 }
 
 /**
- * Parse and clamp the CODEGRAPH_WATCH_DEBOUNCE_MS env override.
+ * Parse and clamp the PROJECTMAP_WATCH_DEBOUNCE_MS env override.
  *
  * Issue #403: workspaces with bursty writes (formatter-on-save, multi-file
  * refactors) sometimes want a longer quiet window before sync. Returns

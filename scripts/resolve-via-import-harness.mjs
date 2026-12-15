@@ -77,7 +77,7 @@ export function distUnder(flavour) {
   return out;
 }
 
-const SKIP = new Set(['.codegraph', 'node_modules', '.git']);
+const SKIP = new Set(['.projectmap', 'node_modules', '.git']);
 
 function rng(seed) {
   let x = seed >>> 0 || 1;
@@ -108,7 +108,7 @@ function revive(v) {
 /** Index a copy of `root` in this process (route off), recording the references `resolveViaImport` is asked. */
 async function indexAndRecord(root, perLanguage, seed) {
   // Set for the index alone and put back after it: a test that runs the harness goes on in the same process.
-  const env = { CODEGRAPH_KERNEL_RESOLVE: '0', CODEGRAPH_NO_PARALLEL_RESOLVE: '1', CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_TELEMETRY: '0', CODEGRAPH_NO_UPDATE_CHECK: '1' };
+  const env = { PROJECTMAP_KERNEL_RESOLVE: '0', PROJECTMAP_NO_PARALLEL_RESOLVE: '1', PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_TELEMETRY: '0', PROJECTMAP_NO_UPDATE_CHECK: '1' };
   const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
   Object.assign(process.env, env);
   const restore = () => {
@@ -118,7 +118,7 @@ async function indexAndRecord(root, perLanguage, seed) {
     }
   };
   const ir = require('../dist/resolution/import-resolver.js');
-  const { CodeGraph } = require('../dist/index.js');
+  const { ProjectMap } = require('../dist/index.js');
   const work = mkdtempSync(path.join(tmpdir(), 'cg-via-import-'));
   const copy = path.join(work, path.basename(root));
   cpSync(root, copy, { recursive: true, filter: (src) => !SKIP.has(path.basename(src)) });
@@ -135,7 +135,7 @@ async function indexAndRecord(root, perLanguage, seed) {
   };
   let cg;
   try {
-    cg = await CodeGraph.init(copy, { index: true });
+    cg = await ProjectMap.init(copy, { index: true });
   } finally {
     ir.resolveViaImport = original;
     restore();
@@ -519,9 +519,9 @@ export async function runProject(root, { perLanguage = 400, seed = 1, limit = 10
       const { ir, nm } = distUnder(native ? 'native' : flavour);
       const state = { noted: [], trace: [], depth: 0, helpers: {}, recording: true };
       const restore = wrapHelpers(state, nm);
-      const savedMode = process.env.CODEGRAPH_KERNEL_RESOLVE;
+      const savedMode = process.env.PROJECTMAP_KERNEL_RESOLVE;
       // The reference alone: its own routed calls run their reference too.
-      process.env.CODEGRAPH_KERNEL_RESOLVE = '0';
+      process.env.PROJECTMAP_KERNEL_RESOLVE = '0';
       const want = [];
       const ask = () => {
         const ctx = referenceContext(m, state, ir);
@@ -544,8 +544,8 @@ export async function runProject(root, { perLanguage = 400, seed = 1, limit = 10
         else withProcess({ cwd: m.cwd, drives: m.drives }, ask);
       } finally {
         restore();
-        if (savedMode === undefined) delete process.env.CODEGRAPH_KERNEL_RESOLVE;
-        else process.env.CODEGRAPH_KERNEL_RESOLVE = savedMode;
+        if (savedMode === undefined) delete process.env.PROJECTMAP_KERNEL_RESOLVE;
+        else process.env.PROJECTMAP_KERNEL_RESOLVE = savedMode;
       }
       const got = JSON.parse(kernel.debugResolveViaImportOnData(JSON.stringify({ ...m, helpers: state.helpers, trace: true }), JSON.stringify(all)));
       const fl = (byFlavour[native ? NATIVE : flavour] = { refs: 0, answers: 0, deferred: 0, differences: 0 });

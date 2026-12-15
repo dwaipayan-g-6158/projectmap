@@ -486,7 +486,7 @@ export class QueryBuilder {
   // Project-name tokens (go.mod / package.json / repo dir), normalized. A query
   // word matching one is dropped from path-relevance scoring — it names the
   // whole project, not a symbol, so it carries no discriminative signal (#720).
-  // Set once by the CodeGraph instance; empty by default (no down-weighting).
+  // Set once by the ProjectMap instance; empty by default (no down-weighting).
   private projectNameTokens: Set<string> = new Set();
   private isDeprioritizedPath: ((filePath: string) => boolean) | undefined;
 
@@ -734,7 +734,7 @@ export class QueryBuilder {
 
   /**
    * Set the predicate that marks a path as de-prioritized by the project's
-   * `codegraph.json` `deprioritize` patterns (#982). Ranking-only: those paths
+   * `projectmap.json` `deprioritize` patterns (#982). Ranking-only: those paths
    * stay indexed and findable, they just stop outranking first-party code.
    * Called once when the project opens; undefined disables the lever.
    */
@@ -750,7 +750,7 @@ export class QueryBuilder {
   /**
    * The `deprioritize` predicate with the project's patterns read once, for a
    * loop that asks about many paths. The plain predicate re-checks
-   * `codegraph.json` on every call, which a long query's candidate loops made
+   * `projectmap.json` on every call, which a long query's candidate loops made
    * hundreds of thousands of times (#2620).
    */
   getDeprioritizedPathSnapshot(): ((filePath: string) => boolean) | undefined {
@@ -786,7 +786,7 @@ export class QueryBuilder {
 
     // Validate required fields to prevent SQLite bind errors
     if (!node.id || !node.kind || !node.name || !node.filePath || !node.language) {
-      console.error('[CodeGraph] Skipping node with missing required fields:', {
+      console.error('[ProjectMap] Skipping node with missing required fields:', {
         id: node.id,
         kind: node.kind,
         name: node.name,
@@ -886,7 +886,7 @@ export class QueryBuilder {
       const memberRows: unknown[][] = [];
       for (const node of nodes) {
         if (!node.id || !node.kind || !node.name || !node.filePath || !node.language) {
-          console.error('[CodeGraph] Skipping node with missing required fields:', {
+          console.error('[ProjectMap] Skipping node with missing required fields:', {
             id: node.id,
             kind: node.kind,
             name: node.name,
@@ -1044,7 +1044,7 @@ export class QueryBuilder {
 
     // Validate required fields
     if (!node.id || !node.kind || !node.name || !node.filePath || !node.language) {
-      console.error('[CodeGraph] Skipping node update with missing required fields:', node.id);
+      console.error('[ProjectMap] Skipping node update with missing required fields:', node.id);
       return;
     }
 
@@ -1529,7 +1529,7 @@ export class QueryBuilder {
    * since the last call, whoever changed it: `total_changes()` counts the
    * rows this connection inserted, updated or deleted, and
    * `PRAGMA data_version` moves when any OTHER connection — another process's
-   * sync, a CLI `codegraph index` beside a running MCP server — commits. Both
+   * sync, a CLI `projectmap index` beside a running MCP server — commits. Both
    * are O(1), so no write path has to remember to invalidate anything.
    * Coarse on purpose: any write, not just one to nodes/edges, forces a
    * recompute, which only costs time, never a stale answer.
@@ -1585,7 +1585,7 @@ export class QueryBuilder {
    * `route` nodes (framework-emitted: Express/Gin/Flask/Rails/Drupal/etc.).
    * Used by handleContext on small repos to inline the project's routing
    * config when the agent's query is about request flow — eliminating the
-   * "Glob + Read routes.rb" pattern that beats codegraph on tiny realworld
+   * "Glob + Read routes.rb" pattern that beats projectmap on tiny realworld
    * template repos.
    *
    * Excludes test/generated files from candidacy. Returns null if there
@@ -3438,7 +3438,7 @@ export class QueryBuilder {
    * Which of `names` are carried by MORE THAN ONE symbol, at least one of which
    * something points at.
    *
-   * The false positive this exists to kill: `CodeGraph.getTopRouteFile` calls
+   * The false positive this exists to kill: `ProjectMap.getTopRouteFile` calls
    * `this.queries.getTopRouteFile()`, and the resolver — which prefers a
    * same-name definition in the call site's own file — attaches that edge to
    * the *calling* method. One of the two ends up with a self-edge and the other
@@ -3550,7 +3550,7 @@ export class QueryBuilder {
    * ranked by how much of the project they set in motion.
    *
    * The engine records a statement at the top level of a file as an edge from
-   * the *file* node, so `src/bin/codegraph.ts` calling `program.parse()` at
+   * the *file* node, so `src/bin/projectmap.ts` calling `program.parse()` at
    * module scope is a `calls` edge out of a `file`. That set is what makes the
    * roots of a dependency graph visible: a library module holds definitions and
    * runs nothing until someone imports it, while a CLI, a worker entry or a
@@ -4721,7 +4721,7 @@ export class QueryBuilder {
 
   /**
    * Files stored with no nodes or with recorded extraction errors — the only
-   * rows that can be missing their symbols (`CodeGraph.getIndexHealth`). A
+   * rows that can be missing their symbols (`ProjectMap.getIndexHealth`). A
    * healthy index returns few or none, so this stays cheap on a large one.
    */
   getFilesWithoutNodesOrWithErrors(): FileRecord[] {
@@ -4950,7 +4950,7 @@ export class QueryBuilder {
     if (!this.stmts.getUnresolvedCount) {
       // An index built before schema v8 (1.4.0 and older) has no `status`,
       // and the v8 migration marks every one of its rows pending. A read-only
-      // open migrates nothing (`codegraph status`, #2913), so count them all
+      // open migrates nothing (`projectmap status`, #2913), so count them all
       // until a writer's open has migrated it.
       if (!this.hasSchema('unresolved_refs', 'status')) {
         return (this.db.prepare('SELECT COUNT(*) as count FROM unresolved_refs').get() as { count: number }).count;

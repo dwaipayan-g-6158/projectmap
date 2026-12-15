@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm C# extraction parity (R7b of the kernel migration).
  *
- * Asserts the native walker (codegraph-kernel/src/csharp.rs) produces the
+ * Asserts the native walker (projectmap-kernel/src/csharp.rs) produces the
  * SAME ExtractionResult as the wasm TreeSitterExtractor — nodes, edges, and
  * unresolved refs compared as canonicalized multisets — over the checked-in
  * torture fixtures:
@@ -27,7 +27,7 @@
  * full-repo sweep lives in scripts/kernel-parity.mjs (serilog /
  * Newtonsoft.Json / jellyfin for the §5 gate); this suite keeps the invariant
  * alive in `npm test`. Skips when no kernel binary is staged;
- * CODEGRAPH_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
+ * PROJECTMAP_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold.test.ts).
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
@@ -41,10 +41,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -62,7 +62,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel C# extraction parity', () => {
@@ -85,14 +85,14 @@ describe.skipIf(!kernelBuilt)('kernel C# extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): void {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'csharp');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'csharp');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -270,15 +270,15 @@ describe.skipIf(!kernelBuilt)('kernel C# extraction parity', () => {
     const broken = 'class F { void M( { return }} 12 (\n';
     const wide = 'class F { void M( { return "é" }} 12 (\n';
     expect(wide).not.toBe(broken);
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract('src/Broken.cs', broken, 'csharp');
     expect(viaKernel, 'the kernel reads an all-ASCII broken file').not.toBeNull();
     expect(tryKernelExtract('src/BrokenWide.cs', wide, 'csharp')).toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/Broken.cs', broken, 'csharp');
     const wideViaWasm = extractFromSource('src/BrokenWide.cs', wide, 'csharp');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
     expect(wideViaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
     expect(ordered(viaKernel!)).toEqual(ordered(viaWasm));

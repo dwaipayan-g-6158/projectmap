@@ -38,7 +38,7 @@ export async function reconcileDocs(rootDir: string, store: DocStore, opts: { pa
     for (const raw of opts.paths) {
       const rel = raw.replace(/\\/g, '/');
       // A path that is no longer a document (a rename into a secret's name, a
-      // codegraph.json override) leaves the doc index too.
+      // projectmap.json override) leaves the doc index too.
       if (!isDocumentFile(rel, overrides, rootDir)) { remove(rel); continue; }
       if (accept(rel) && fs.existsSync(path.join(rootDir, rel))) candidates.push(rel);
       else remove(rel);

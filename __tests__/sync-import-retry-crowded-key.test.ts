@@ -17,7 +17,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 interface Case {
   name: string;
@@ -72,7 +72,7 @@ const CASES: Case[] = [
 ];
 
 const roots: string[] = [];
-const graphs: CodeGraph[] = [];
+const graphs: ProjectMap[] = [];
 
 afterEach(() => {
   // Close before removing: a held database makes the unlink EBUSY on Windows.
@@ -94,7 +94,7 @@ function write(root: string, files: Record<string, string>): void {
 }
 
 /** Every `imports` edge between two files of the project: `<from file> -> <kind> <file>`. */
-function fileImports(graph: CodeGraph): string[] {
+function fileImports(graph: ProjectMap): string[] {
   const edges = new Set<string>();
   for (const file of graph.getFiles()) {
     const ids = graph.getNodesInFile(file.path).map((n) => n.id);
@@ -110,7 +110,7 @@ describe('sync links an import under a key a popular import crowds', () => {
   it.each(CASES)('$name', async (c) => {
     const root = tempRoot();
     write(root, c.initial);
-    const graph = await CodeGraph.init(root, { index: true });
+    const graph = await ProjectMap.init(root, { index: true });
     graphs.push(graph);
     for (const edge of c.expected) expect(fileImports(graph)).not.toContain(edge);
 
@@ -122,7 +122,7 @@ describe('sync links an import under a key a popular import crowds', () => {
     // A fresh index of the same tree, in a folder of its own, links the same.
     const fresh = tempRoot();
     write(fresh, { ...c.initial, ...c.added });
-    const oracle = await CodeGraph.init(fresh, { index: true });
+    const oracle = await ProjectMap.init(fresh, { index: true });
     graphs.push(oracle);
     expect(synced).toEqual(fileImports(oracle));
   }, 120_000);

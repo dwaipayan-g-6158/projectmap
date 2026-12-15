@@ -25,7 +25,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { buildTypeHierarchy } from '../src/graph/type-hierarchy';
 import type { Node } from '../src/types';
 
@@ -352,15 +352,15 @@ const FILES: Record<string, string> = {
 };
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-bases-'));
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-bases-'));
   for (const [rel, content] of Object.entries(FILES)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 }, 60_000);
 
 afterAll(() => {
@@ -518,7 +518,7 @@ describe('an alias two headers declare differently', () => {
   // `a/…` before `B/…` on an English host, and a host locale decides how it
   // orders other paths, so two machines could link different bases.
   let root: string;
-  let g: CodeGraph;
+  let g: ProjectMap;
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-cpp-alias-twins-'));
     const write = (rel: string, lines: string[]) => {
@@ -528,7 +528,7 @@ describe('an alias two headers declare differently', () => {
     write('B/config_b.h', ['#pragma once', 'namespace n {', 'class FastStore { public: void flush() {} };', '#ifdef USE_FAST', 'typedef FastStore Store;', '#endif', '}']);
     write('a/config_a.h', ['#pragma once', 'namespace n {', 'class SafeStore { public: void flush() {} };', '#ifndef USE_FAST', 'typedef SafeStore Store;', '#endif', '}']);
     write('main.cpp', ['#include "B/config_b.h"', '#include "a/config_a.h"', 'namespace n {', 'class Derived : public Store {};', '}']);
-    g = await CodeGraph.init(root, { index: true });
+    g = await ProjectMap.init(root, { index: true });
   });
   afterAll(() => {
     g?.close?.();

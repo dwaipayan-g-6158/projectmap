@@ -16,21 +16,21 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { getKernel, resetKernelForTests } from '../src/extraction/kernel';
 import { buildDeadCodeReport } from '../src/graph/dead-code';
 
-const kernelBuilt = fs.existsSync(path.join(__dirname, '../codegraph-kernel/prebuilds',
-  `${process.platform}-${process.arch}`, 'codegraph-kernel.node'));
+const kernelBuilt = fs.existsSync(path.join(__dirname, '../projectmap-kernel/prebuilds',
+  `${process.platform}-${process.arch}`, 'projectmap-kernel.node'));
 
 describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kernelBuilt))(
   'object-literal members (%s, #2300)', (backend) => {
   let dir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeEach(() => {
-    vi.stubEnv('CODEGRAPH_KERNEL', backend === 'wasm' ? '0' : '1');
-    vi.stubEnv('CODEGRAPH_KERNEL_LANGS', 'all');
+    vi.stubEnv('PROJECTMAP_KERNEL', backend === 'wasm' ? '0' : '1');
+    vi.stubEnv('PROJECTMAP_KERNEL_LANGS', 'all');
     resetKernelForTests();
     if (backend === 'native') expect(getKernel()).not.toBeNull();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-2300-'));
@@ -44,36 +44,36 @@ describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kerne
     resetKernelForTests();
   });
 
-  async function index(files: Record<string, string>): Promise<CodeGraph> {
+  async function index(files: Record<string, string>): Promise<ProjectMap> {
     for (const [rel, body] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), body);
     }
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
     return cg;
   }
 
   /** The one node with this qualified name (in `file`, when several share it). */
-  function node(g: CodeGraph, qualifiedName: string, file?: string) {
+  function node(g: ProjectMap, qualifiedName: string, file?: string) {
     const found = g.getNodesByQualifiedName(qualifiedName).filter((n) => !file || n.filePath === file);
     expect(found, qualifiedName).toHaveLength(1);
     return found[0]!;
   }
   /** The qualified names at the other end of a node's `calls` edges. */
-  const calls = (g: CodeGraph, id: string, direction: 'in' | 'out') =>
+  const calls = (g: ProjectMap, id: string, direction: 'in' | 'out') =>
     (direction === 'in' ? g.getIncomingEdges(id) : g.getOutgoingEdges(id))
       .filter((e) => e.kind === 'calls')
       .map((e) => g.getNode(direction === 'in' ? e.source : e.target)!.qualifiedName)
       .sort();
-  const callers = (g: CodeGraph, qn: string, file?: string) => calls(g, node(g, qn, file).id, 'in');
-  const callees = (g: CodeGraph, qn: string, file?: string) => calls(g, node(g, qn, file).id, 'out');
+  const callers = (g: ProjectMap, qn: string, file?: string) => calls(g, node(g, qn, file).id, 'in');
+  const callees = (g: ProjectMap, qn: string, file?: string) => calls(g, node(g, qn, file).id, 'out');
 
   describe('documented data members of a named literal (#3408)', () => {
     /** The data-member nodes of a file, in source order. */
-    const members = (g: CodeGraph, file: string) =>
+    const members = (g: ProjectMap, file: string) =>
       g.getNodesInFile(file).filter((n) => n.kind === 'field')
         .sort((a, b) => a.startLine - b.startLine || a.startColumn - b.startColumn);
-    const names = (g: CodeGraph, file: string) => members(g, file).map((n) => n.qualifiedName);
+    const names = (g: ProjectMap, file: string) => members(g, file).map((n) => n.qualifiedName);
     const padding = (count: number) => Array.from({ length: count }, (_, i) => `  padding${i}: ${i},`);
 
     it('finds the issue\'s member by its comment and by its name, past the owner\'s signature', async () => {
@@ -395,7 +395,7 @@ describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kerne
         ].join('\n'),
       });
       /** Every link in the project that is not a `contains`, by what it joins and how sure it is. */
-      const links = (g: CodeGraph): string[] => ['errors.ts', 'codes.ts', 'use.ts']
+      const links = (g: ProjectMap): string[] => ['errors.ts', 'codes.ts', 'use.ts']
         .flatMap((file) => g.getNodesInFile(file))
         .flatMap((n) => g.getOutgoingEdges(n.id).filter((e) => e.kind !== 'contains').map((e) => {
           const target = g.getNode(e.target)!;
@@ -523,12 +523,12 @@ describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kerne
   });
 
   describe('members listed by name (#3408)', () => {
-    const fields = (g: CodeGraph, file: string) => g.getNodesInFile(file).filter((n) => n.kind === 'field').map((n) => n.qualifiedName);
+    const fields = (g: ProjectMap, file: string) => g.getNodesInFile(file).filter((n) => n.kind === 'field').map((n) => n.qualifiedName);
     /** What a term finds in the lists: `path:line`, or `path:line-end`, closest first. */
-    const listed = (g: CodeGraph, term: string, limit = 10) =>
+    const listed = (g: ProjectMap, term: string, limit = 10) =>
       g.findObjectMembers(term, { limit }).map(({ node: n }) => `${n.qualifiedName}:${n.startLine}${n.endLine !== n.startLine ? `-${n.endLine}` : ''}`);
     /** The entry points explore's search gives a query, as `kind name`. */
-    const entries = async (g: CodeGraph, query: string) => {
+    const entries = async (g: ProjectMap, query: string) => {
       const sub = await g.findRelevantContext(query);
       return sub.roots.map((id) => sub.nodes.get(id)!).map((n) => `${n.kind} ${n.name}`);
     };
@@ -845,9 +845,9 @@ describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kerne
 
   describe('members of what a module exports, assigns or hands to a call (#3408)', () => {
     /** What a term finds in the lists: `path:line`, closest first. */
-    const listed = (g: CodeGraph, term: string) =>
+    const listed = (g: ProjectMap, term: string) =>
       g.findObjectMembers(term, { limit: 10 }).map(({ node: n }) => `${n.qualifiedName}:${n.startLine}`);
-    const fields = (g: CodeGraph, file: string) => g.getNodesInFile(file).filter((n) => n.kind === 'field').map((n) => n.qualifiedName);
+    const fields = (g: ProjectMap, file: string) => g.getNodesInFile(file).filter((n) => n.kind === 'field').map((n) => n.qualifiedName);
     const long = "'a value long enough to pass the hundred characters a signature shows, yes it is that long'";
 
     it('lists the members of a default export on its file, whatever the export is wrapped in', async () => {

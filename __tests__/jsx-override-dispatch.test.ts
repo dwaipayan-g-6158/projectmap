@@ -11,11 +11,11 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 describe('override dispatch in .tsx and .jsx classes', () => {
   let root = '';
-  let graph: CodeGraph | null = null;
+  let graph: ProjectMap | null = null;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-jsx-override-'));
@@ -49,7 +49,7 @@ describe('override dispatch in .tsx and .jsx classes', () => {
       "import { BaseEmail } from './BaseEmail';",
       'export class WelcomeEmail extends BaseEmail { subject() { return "Welcome"; } }',
     ]);
-    graph = await CodeGraph.init(root, { index: true });
+    graph = await ProjectMap.init(root, { index: true });
   }, 120_000);
 
   afterAll(() => {

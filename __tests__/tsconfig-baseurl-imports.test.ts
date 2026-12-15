@@ -20,7 +20,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { resolveImportPath } from '../src/resolution/import-resolver';
 import type { AliasMap } from '../src/resolution/path-aliases';
 import type { ResolutionContext } from '../src/resolution';
@@ -174,7 +174,7 @@ function writeTree(root: string, files: Record<string, string>): void {
 
 describe('two admin apps with their own baseUrl (berry shape)', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-baseurl-apps-'));
@@ -274,7 +274,7 @@ export default function Index() {
 }
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {
@@ -346,7 +346,7 @@ export default function Index() {
 
 describe('a root catch-all "*" beside a folder named like a dependency', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-baseurl-star-'));
@@ -373,7 +373,7 @@ export default function App() {
 }
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {
@@ -420,24 +420,24 @@ const ROOTED_MODULES: Record<string, string> = {
 
 describe('a sync links an import read from baseUrl once its module appears', () => {
   const roots: string[] = [];
-  const graphs: CodeGraph[] = [];
+  const graphs: ProjectMap[] = [];
 
   afterAll(() => {
     for (const graph of graphs) graph.close();
     for (const dir of roots) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   });
 
-  const indexed = async (files: Record<string, string>): Promise<{ root: string; cg: CodeGraph }> => {
+  const indexed = async (files: Record<string, string>): Promise<{ root: string; cg: ProjectMap }> => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-baseurl-sync-'));
     roots.push(root);
     writeTree(root, files);
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     graphs.push(cg);
     return { root, cg };
   };
 
   /** Every edge by its ends' natural keys, where it is written and how it resolved. */
-  const edgesOf = (cg: CodeGraph): string[] => {
+  const edgesOf = (cg: ProjectMap): string[] => {
     const keys = new Map(
       cg.getFiles()
         .flatMap((file) => cg.getNodesInFile(file.path))
@@ -492,7 +492,7 @@ describe('a sync links an import read from baseUrl once its module appears', () 
 
 describe('rooted imports an app maps through its own tsconfig paths (bigbluebutton shape)', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rooted-paths-'));
@@ -535,7 +535,7 @@ const ButtonIcon = styled(Icon)\`\`;
 export default { ButtonIcon };
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {

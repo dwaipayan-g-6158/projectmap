@@ -17,7 +17,7 @@ import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { extractFromSource } from '../src/extraction';
 import { detectLanguage, findCppDeclarationSyntax, initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 
@@ -161,7 +161,7 @@ describe('extracting a declaration-only C++ .h (#3397)', () => {
 
 describe('indexing a declaration-only C++ .h (#3397)', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.destroy();
@@ -179,7 +179,7 @@ describe('indexing a declaration-only C++ .h (#3397)', () => {
       'plain_c.h': '#include <stdio.h>\nint add(int a, int b);\nextern int counter;\n',
     };
     for (const [rel, content] of Object.entries(files)) fs.writeFileSync(path.join(root, rel), content);
-    cg = await CodeGraph.init(root);
+    cg = await ProjectMap.init(root);
     const result = await cg.indexAll();
     expect(result.errors.filter((e) => e.code === 'parse_error')).toEqual([]);
 

@@ -1,10 +1,10 @@
 /**
- * `codegraph status`'s offer to rebuild an out-of-date index.
+ * `projectmap status`'s offer to rebuild an out-of-date index.
  *
  * A full index is recommended when the index was built by an older extraction
  * engine, or when the project's frameworks changed since the last full index.
  * Either way the user is told why, and in an interactive terminal asked once
- * whether to rebuild now; a yes runs the same rebuild `codegraph index` runs.
+ * whether to rebuild now; a yes runs the same rebuild `projectmap index` runs.
  * Nothing rebuilds without that yes, and a run nobody can answer (piped,
  * scripted, `--json`, `--strict`) never asks: it prints the hints it always
  * printed, so scripts that read status see what they saw before.
@@ -34,7 +34,7 @@ export interface ReindexOfferDeps {
 export type ReindexOfferOutcome = 'none' | 'not-asked' | 'declined' | 'rebuilt';
 
 /**
- * Whether `codegraph status` may stop and ask: both ends must be a terminal,
+ * Whether `projectmap status` may stop and ask: both ends must be a terminal,
  * and the output must not be one a script reads (`--json`) or a gate
  * (`--strict`, which answers with its exit code and must never wait).
  */

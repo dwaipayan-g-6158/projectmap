@@ -2,9 +2,9 @@
  * OpenCode is told our tool names the way it lists them (#1267).
  *
  * OpenCode registers a direct MCP tool as `<server key>_<tool name>`, so under
- * the key `codegraph` that `codegraph install` writes, `codegraph_explore` is
- * `codegraph_codegraph_explore` there. OpenCode also hands our `initialize`
- * instructions to its model, and those named `codegraph_explore`: the model
+ * the key `projectmap` that `projectmap install` writes, `projectmap_explore` is
+ * `projectmap_projectmap_explore` there. OpenCode also hands our `initialize`
+ * instructions to its model, and those named `projectmap_explore`: the model
  * called a tool that doesn't exist and got "unavailable tool". The tools keep
  * their names, since renaming them would break every other agent (#284); what
  * we say to an OpenCode client names them its way instead.
@@ -21,7 +21,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { MCPSession, initializeInstructions } from '../src/mcp/session';
 import { SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS_NO_ROOT_INDEX } from '../src/mcp/server-instructions';
 import { getStaticTools, tools, type ToolDefinition } from '../src/mcp/tools';
@@ -32,7 +32,7 @@ const TOOL_NAMES = tools.map((t) => t.name);
 /** A tool name standing alone, not inside a longer name: a tool OpenCode doesn't list. */
 const BARE_TOOL_NAME = new RegExp(`(?<![A-Za-z0-9_])(?:${TOOL_NAMES.join('|')})(?![A-Za-z0-9_])`, 'g');
 /** Every defined tool on the surface, so descriptions that name other tools are listed. */
-const ALL_TOOLS = TOOL_NAMES.map((n) => n.replace(/^codegraph_/, '')).join(',');
+const ALL_TOOLS = TOOL_NAMES.map((n) => n.replace(/^projectmap_/, '')).join(',');
 /** What OpenCode's MCP client sends as `clientInfo` (anomalyco/opencode, packages/server/src/routes.ts). */
 const OPENCODE = { name: 'opencode', version: '2.0.0' };
 const OTHER_CLIENTS = [
@@ -50,11 +50,11 @@ const savedEnv: Record<string, string | undefined> = {};
 beforeAll(async () => {
   // The update notice is appended to the instructions when one is cached: keep
   // it out so the session here and the spawned proxy compare like for like.
-  for (const key of ['CODEGRAPH_NO_UPDATE_CHECK', 'CODEGRAPH_MCP_TOOLS']) savedEnv[key] = process.env[key];
-  process.env.CODEGRAPH_NO_UPDATE_CHECK = '1';
+  for (const key of ['PROJECTMAP_NO_UPDATE_CHECK', 'PROJECTMAP_MCP_TOOLS']) savedEnv[key] = process.env[key];
+  process.env.PROJECTMAP_NO_UPDATE_CHECK = '1';
   indexedDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cg-oc1267-indexed-')));
   plainDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cg-oc1267-plain-')));
-  const cg = await CodeGraph.init(indexedDir);
+  const cg = await ProjectMap.init(indexedDir);
   cg.close();
 });
 
@@ -75,7 +75,7 @@ function fakeEngine(): MCPEngine {
   };
   return {
     ensureInitialized: async () => { /* already open */ },
-    hasDefaultCodeGraph: () => true,
+    hasDefaultProjectMap: () => true,
     getProjectPath: () => indexedDir,
     retryInitializeSync: () => { /* nothing to retry */ },
     getToolHandler: () => handler,
@@ -116,11 +116,11 @@ function initializeParams(clientInfo: object | undefined, root: string): object 
 /** `instructions` as OpenCode is meant to get them, put back the way every other client gets them. */
 function asForOtherClients(instructions: string): string {
   const lines = instructions.split('\n');
-  const note = lines.findIndex((l) => l.includes('replaces the first `codegraph_`'));
+  const note = lines.findIndex((l) => l.includes('replaces the first `projectmap_`'));
   expect(note).toBeGreaterThan(0);
   expect(lines[note + 1]).toBe('');
   lines.splice(note, 2);
-  return lines.join('\n').replace(/codegraph_codegraph_/g, 'codegraph_');
+  return lines.join('\n').replace(/projectmap_projectmap_/g, 'projectmap_');
 }
 
 describe('initialize names our tools the way OpenCode lists them (#1267)', () => {
@@ -134,12 +134,12 @@ describe('initialize names our tools the way OpenCode lists them (#1267)', () =>
         const { instructions } = await request('initialize', initializeParams({ ...OPENCODE, name }, root()));
 
         expect(instructions.match(BARE_TOOL_NAME)).toBeNull();
-        expect(instructions).toContain('`codegraph_codegraph_explore`');
+        expect(instructions).toContain('`projectmap_projectmap_explore`');
         // One sentence for a server registered under another key.
-        expect(instructions).toContain('if the server is registered under another key, that key replaces the first `codegraph_`');
+        expect(instructions).toContain('if the server is registered under another key, that key replaces the first `projectmap_`');
         // The CLI and the environment variables read as they do for anyone else.
-        expect(instructions).toContain('`codegraph init`');
-        if (base() === SERVER_INSTRUCTIONS) expect(instructions).toContain('`CODEGRAPH_EXPLORE_DEDUP=1`');
+        expect(instructions).toContain('`projectmap init`');
+        if (base() === SERVER_INSTRUCTIONS) expect(instructions).toContain('`PROJECTMAP_EXPLORE_DEDUP=1`');
         // Nothing else changes.
         expect(asForOtherClients(instructions)).toBe(initializeInstructions(base()));
       }
@@ -159,7 +159,7 @@ describe('initialize names our tools the way OpenCode lists them (#1267)', () =>
 
 describe('tools/list names our tools the way OpenCode lists them, for OpenCode alone (#1267)', () => {
   it('rewrites the descriptions an OpenCode client gets, keeps each tool\'s name, and leaves the shared handler and other clients alone', async () => {
-    process.env.CODEGRAPH_MCP_TOOLS = ALL_TOOLS;
+    process.env.PROJECTMAP_MCP_TOOLS = ALL_TOOLS;
     try {
       const engine = fakeEngine(); // one handler for both clients, as on the daemon
       const definitions = JSON.stringify(tools);
@@ -176,9 +176,9 @@ describe('tools/list names our tools the way OpenCode lists them, for OpenCode a
       expect(listed.map((t) => t.name)).toEqual(expected.map((t) => t.name));
       const described = JSON.stringify(listed.map(({ name: _name, ...rest }) => rest));
       expect(described.match(BARE_TOOL_NAME)).toBeNull();
-      expect(described).toContain('codegraph_codegraph_explore');
+      expect(described).toContain('projectmap_projectmap_explore');
       // Nothing but the names changed.
-      expect(JSON.stringify(listed).replace(/codegraph_codegraph_/g, 'codegraph_')).toBe(JSON.stringify(expected));
+      expect(JSON.stringify(listed).replace(/projectmap_projectmap_/g, 'projectmap_')).toBe(JSON.stringify(expected));
 
       // The other client on the same handler, before and after, gets today's list.
       expect((await claude('tools/list')).tools).toEqual(expected);
@@ -186,8 +186,8 @@ describe('tools/list names our tools the way OpenCode lists them, for OpenCode a
       expect((await claude('tools/list')).tools).toEqual(expected);
       expect(JSON.stringify(tools)).toBe(definitions);
     } finally {
-      if (savedEnv.CODEGRAPH_MCP_TOOLS === undefined) delete process.env.CODEGRAPH_MCP_TOOLS;
-      else process.env.CODEGRAPH_MCP_TOOLS = savedEnv.CODEGRAPH_MCP_TOOLS;
+      if (savedEnv.PROJECTMAP_MCP_TOOLS === undefined) delete process.env.PROJECTMAP_MCP_TOOLS;
+      else process.env.PROJECTMAP_MCP_TOOLS = savedEnv.PROJECTMAP_MCP_TOOLS;
     }
   });
 });
@@ -208,10 +208,10 @@ describe('the proxy\'s local handshake says what the session says (#1267)', () =
       cwd: indexedDir,
       env: {
         ...process.env,
-        CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_UPDATE_CHECK: '1', CODEGRAPH_NO_PROMPT_HOOK: '1',
-        CODEGRAPH_NO_WATCHDOG: '1', CODEGRAPH_PPID_POLL_MS: '0',
-        CODEGRAPH_STARTUP_HANDSHAKE_TIMEOUT_MS: '0', CODEGRAPH_DAEMON_RETRY_MS: '60000',
-        CODEGRAPH_MCP_TOOLS: ALL_TOOLS,
+        PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_UPDATE_CHECK: '1', PROJECTMAP_NO_PROMPT_HOOK: '1',
+        PROJECTMAP_NO_WATCHDOG: '1', PROJECTMAP_PPID_POLL_MS: '0',
+        PROJECTMAP_STARTUP_HANDSHAKE_TIMEOUT_MS: '0', PROJECTMAP_DAEMON_RETRY_MS: '60000',
+        PROJECTMAP_MCP_TOOLS: ALL_TOOLS,
       },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -243,7 +243,7 @@ describe('the proxy\'s local handshake says what the session says (#1267)', () =
   }
 
   it('gives an OpenCode client, and any other, the same initialize and tools/list answers as the session', async () => {
-    process.env.CODEGRAPH_MCP_TOOLS = ALL_TOOLS;
+    process.env.PROJECTMAP_MCP_TOOLS = ALL_TOOLS;
     try {
       for (const client of [OPENCODE, OTHER_CLIENTS[0]]) {
         const proxy = await proxyHandshake(client);
@@ -253,30 +253,30 @@ describe('the proxy\'s local handshake says what the session says (#1267)', () =
         if (client !== OPENCODE) continue;
         // And what the proxy says to OpenCode is OpenCode's.
         expect(proxy.init.instructions.match(BARE_TOOL_NAME)).toBeNull();
-        expect(proxy.init.instructions).toContain('`codegraph_codegraph_explore`');
+        expect(proxy.init.instructions).toContain('`projectmap_projectmap_explore`');
         const described = proxy.list.tools.map(({ name: _name, ...rest }: ToolDefinition) => rest);
         expect(JSON.stringify(described).match(BARE_TOOL_NAME)).toBeNull();
       }
     } finally {
-      if (savedEnv.CODEGRAPH_MCP_TOOLS === undefined) delete process.env.CODEGRAPH_MCP_TOOLS;
-      else process.env.CODEGRAPH_MCP_TOOLS = savedEnv.CODEGRAPH_MCP_TOOLS;
+      if (savedEnv.PROJECTMAP_MCP_TOOLS === undefined) delete process.env.PROJECTMAP_MCP_TOOLS;
+      else process.env.PROJECTMAP_MCP_TOOLS = savedEnv.PROJECTMAP_MCP_TOOLS;
     }
   }, 60_000);
 });
 
 describe('the rewrite touches whole tool names only (#1267)', () => {
-  it('leaves longer identifiers, CODEGRAPH_* variables and the codegraph CLI alone, and is stable when run twice', async () => {
+  it('leaves longer identifiers, PROJECTMAP_* variables and the projectmap CLI alone, and is stable when run twice', async () => {
     const { withOpenCodeToolNames } = await import('../src/mcp/opencode-tool-names');
     const text = [
-      'call `codegraph_explore`, then codegraph_node.',
-      'my_codegraph_explore codegraph_explorer CODEGRAPH_EXPLORE_DEDUP=1 CODEGRAPH_MCP_TOOLS',
-      'run `codegraph explore "x"` or codegraph init',
+      'call `projectmap_explore`, then projectmap_node.',
+      'my_projectmap_explore projectmap_explorer PROJECTMAP_EXPLORE_DEDUP=1 PROJECTMAP_MCP_TOOLS',
+      'run `projectmap explore "x"` or projectmap init',
     ].join('\n');
     const once = withOpenCodeToolNames(text, TOOL_NAMES);
     expect(once).toBe([
-      'call `codegraph_codegraph_explore`, then codegraph_codegraph_node.',
-      'my_codegraph_explore codegraph_explorer CODEGRAPH_EXPLORE_DEDUP=1 CODEGRAPH_MCP_TOOLS',
-      'run `codegraph explore "x"` or codegraph init',
+      'call `projectmap_projectmap_explore`, then projectmap_projectmap_node.',
+      'my_projectmap_explore projectmap_explorer PROJECTMAP_EXPLORE_DEDUP=1 PROJECTMAP_MCP_TOOLS',
+      'run `projectmap explore "x"` or projectmap init',
     ].join('\n'));
     expect(withOpenCodeToolNames(once, TOOL_NAMES)).toBe(once);
   });

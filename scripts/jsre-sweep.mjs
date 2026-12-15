@@ -4,7 +4,7 @@
  * files and random texts, and the differential fuzz of the translator. The
  * bounded test `__tests__/kernel-jsre.test.ts` runs the same comparison on
  * fewer texts. Needs the kernel built (`scripts/build-kernel.sh`), or
- * `CODEGRAPH_KERNEL_PATH`.
+ * `PROJECTMAP_KERNEL_PATH`.
  *
  * Usage:
  *   node scripts/jsre-sweep.mjs inventory [--repos <dir>…] [--seed N] [--random N] [--whole N] [--lines N] [--only <substring>]
@@ -27,7 +27,7 @@ const opt = (name, dflt) => {
 const multi = (name) => args.flatMap((a, i) => (a === name ? [args[i + 1]] : []));
 const seed = Number(opt('--seed', '1'));
 // --prove-v8: run the proof against the running V8 as if the kernel listed it.
-if (args.includes('--prove-v8')) process.env.CODEGRAPH_JSRE_PROVE_V8 = '1';
+if (args.includes('--prove-v8')) process.env.PROJECTMAP_JSRE_PROVE_V8 = '1';
 const kernel = loadKernel();
 if (!kernel) {
   console.error('no kernel binary with debugJsRegexRun: run scripts/build-kernel.sh');

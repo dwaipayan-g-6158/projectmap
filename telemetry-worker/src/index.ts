@@ -1,7 +1,7 @@
 /**
- * codegraph telemetry ingest — telemetry.getcodegraph.com
+ * projectmap telemetry ingest — telemetry.getcodegraph.com
  *
- * This file is public on purpose: it is the exact code that receives codegraph's
+ * This file is public on purpose: it is the exact code that receives projectmap's
  * anonymous usage telemetry, so anyone can audit what is (and is not) stored.
  * The schema contract lives in docs/design/telemetry.md; the storage schema — the
  * complete list of what is kept — is migrations/.
@@ -37,7 +37,7 @@ const TOKEN_RE = /^[A-Za-z0-9_.:+-]+$/;
 // Human-ish labels: MCP clientInfo names like "Claude Code", "cursor-vscode/1.2".
 const LABEL_RE = /^[A-Za-z0-9_.:+/ @()-]+$/;
 
-const infoText = (keepDays: number): string => `codegraph anonymous-telemetry ingest.
+const infoText = (keepDays: number): string => `projectmap anonymous-telemetry ingest.
 
 What gets collected (and what never does) is documented field-by-field:
 https://github.com/colbymchenry/codegraph/blob/main/docs/design/telemetry.md
@@ -56,7 +56,7 @@ daily totals (counts per day of things like operating system, version and langua
 and which days each machine ID was active, so returning-user numbers survive. No event
 details, and still nothing that identifies a person or a codebase.
 
-Disable any time: codegraph telemetry off  |  CODEGRAPH_TELEMETRY=0  |  DO_NOT_TRACK=1
+Disable any time: projectmap telemetry off  |  PROJECTMAP_TELEMETRY=0  |  DO_NOT_TRACK=1
 `;
 
 type JsonObject = Record<string, unknown>;
@@ -138,7 +138,7 @@ const EVENTS: Record<string, { required: readonly string[]; props: Record<string
 
 /** Envelope fields shared by every event in a batch (sanitized, all optional). */
 const ENVELOPE_PROPS: Record<string, Sanitize> = {
-  codegraph_version: token(32),
+  projectmap_version: token(32),
   os: token(16),
   arch: token(16),
   node_major: nonNegInt(99),
@@ -204,7 +204,7 @@ const asFlag = (v: unknown): number | null => (typeof v === 'boolean' ? (v ? 1 :
 
 const INSERT_EVENT = `INSERT INTO events (
   received_at, ts, day, event, machine_id,
-  codegraph_version, os, arch, node_major, ci, schema_version, props
+  projectmap_version, os, arch, node_major, ci, schema_version, props
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
 // prod = 0 only if EVERY event this machine sent that day carried ci = 1, so a later
@@ -222,7 +222,7 @@ const UPSERT_MACHINE_DAY = `INSERT INTO machine_days (machine_id, day, prod, con
 // either side is, hence the coalesce: a batch with no index run leaves the stored day
 // alone, and the first index run on record sets it.
 //
-// The proof that a machine has CodeGraph installed is kept the same way, each kind
+// The proof that a machine has ProjectMap installed is kept the same way, each kind
 // by its earliest day (migrations/0007): a first-time install, an agent start, an
 // upgrade. The day it became a user is worked out from them by the statement after
 // this one, in the same transaction, so the same events give the same day in
@@ -250,9 +250,9 @@ const SET_INSTALLED_DAY = `UPDATE machine_first_seen
 // a row per upload grew without bound.
 const UPSERT_USAGE = `INSERT INTO usage_daily (
   day, machine_id, kind, name, client_name, client_version,
-  codegraph_version, os, arch, node_major, count, error_count
+  projectmap_version, os, arch, node_major, count, error_count
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  ON CONFLICT (day, machine_id, kind, name, client_name, client_version, codegraph_version, os, arch, node_major)
+  ON CONFLICT (day, machine_id, kind, name, client_name, client_version, projectmap_version, os, arch, node_major)
   DO UPDATE SET count = usage_daily.count + excluded.count,
                 error_count = usage_daily.error_count + excluded.error_count`;
 
@@ -326,7 +326,7 @@ async function writeToD1(
     const stmts: D1PreparedStatement[] = [];
     // Envelope columns are identical for every row in the batch.
     const envelopeCols = [
-      asText(common.codegraph_version),
+      asText(common.projectmap_version),
       asText(common.os),
       asText(common.arch),
       asInt(common.node_major),

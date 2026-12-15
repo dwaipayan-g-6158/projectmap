@@ -18,8 +18,8 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
-import { getCodeGraphDir } from '../src/directory';
+import ProjectMap from '../src/index';
+import { getProjectMapDir } from '../src/directory';
 import { getWriterPidPath } from '../src/mcp/writer-lock';
 
 const WATCHDOG = path.resolve(__dirname, '../dist/mcp/liveness-watchdog.js');
@@ -69,7 +69,7 @@ interface Outcome {
  */
 function runChild(body: string, timeoutMs: number, hardTimeoutMs = 15_000): Promise<Outcome> {
   const child = spawn(process.execPath, ['-e', body], {
-    env: { ...process.env, CODEGRAPH_NO_WATCHDOG: '0', CODEGRAPH_WATCHDOG_TIMEOUT_MS: String(timeoutMs) },
+    env: { ...process.env, PROJECTMAP_NO_WATCHDOG: '0', PROJECTMAP_WATCHDOG_TIMEOUT_MS: String(timeoutMs) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let stdout = '';
@@ -220,7 +220,7 @@ describe('files added to the watchdog at runtime (#2404)', () => {
         }, 200);
       }, 200);
     `], {
-      env: { ...process.env, CODEGRAPH_NO_WATCHDOG: '0', CODEGRAPH_WATCHDOG_TIMEOUT_MS: '5000', CODEGRAPH_MCP_DEBUG: '1' },
+      env: { ...process.env, PROJECTMAP_NO_WATCHDOG: '0', PROJECTMAP_WATCHDOG_TIMEOUT_MS: '5000', PROJECTMAP_MCP_DEBUG: '1' },
       stdio: ['ignore', 'ignore', 'pipe'],
     });
     let stderr = '';
@@ -253,7 +253,7 @@ describe('files added to the watchdog at runtime (#2404)', () => {
       const drops = ${JSON.stringify(files)}.map((file) => addWatchdogProgressPaths([file]));
       setTimeout(() => { for (const drop of drops) drop(); process.exit(0); }, 200);
     `], {
-      env: { ...process.env, CODEGRAPH_NO_WATCHDOG: '0', CODEGRAPH_WATCHDOG_TIMEOUT_MS: '5000', CODEGRAPH_MCP_DEBUG: '1' },
+      env: { ...process.env, PROJECTMAP_NO_WATCHDOG: '0', PROJECTMAP_WATCHDOG_TIMEOUT_MS: '5000', PROJECTMAP_MCP_DEBUG: '1' },
       stdio: ['ignore', 'ignore', 'pipe'],
     });
     let stderr = '';
@@ -281,11 +281,11 @@ describe('files added to the watchdog at runtime (#2404)', () => {
 });
 
 describe('another project this process writes (#2404)', () => {
-  /** A project with an empty index, as `codegraph init` leaves one. */
+  /** A project with an empty index, as `projectmap init` leaves one. */
   function makeProject(): { root: string; db: string } {
     const root = tempDir();
-    CodeGraph.initSync(root).close();
-    return { root, db: path.join(getCodeGraphDir(root), 'codegraph.db') };
+    ProjectMap.initSync(root).close();
+    return { root, db: path.join(getProjectMapDir(root), 'projectmap.db') };
   }
 
   /**
@@ -293,7 +293,7 @@ describe('another project this process writes (#2404)', () => {
    * project B through the project lifecycle the daemon opens every
    * `projectPath` with, then store into B's index synchronously on the main
    * thread for 3s, as a long sync of B does. The graph object stands in for
-   * CodeGraph: the lifecycle only watches, syncs and closes it.
+   * ProjectMap: the lifecycle only watches, syncs and closes it.
    */
   function attachAndStore(a: { db: string }, b: { root: string; db: string }, opts: { release?: boolean } = {}): Promise<Outcome> {
     return runChild(`

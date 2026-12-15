@@ -15,7 +15,7 @@ const count = (sql: string) => (db.getDb().prepare(sql).get() as { c: number }).
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-docstore-'));
-  db = DatabaseConnection.initialize(path.join(dir, 'codegraph.db'));
+  db = DatabaseConnection.initialize(path.join(dir, 'projectmap.db'));
 });
 afterEach(() => {
   db.close();

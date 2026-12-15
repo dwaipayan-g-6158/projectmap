@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { ReferenceResolver } from '../src/resolution';
 import { stripCommentsForRegex } from '../src/resolution/strip-comments';
 
@@ -21,7 +21,7 @@ vi.mock('../src/resolution/strip-comments', async (importOriginal) => {
  */
 describe('Python resolution work (#2332)', () => {
   let tmpDir: string | undefined;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -39,7 +39,7 @@ describe('Python resolution work (#2332)', () => {
       fs.mkdirSync(path.dirname(path.join(tmpDir, file)), { recursive: true });
       fs.writeFileSync(path.join(tmpDir, file), content);
     }
-    cg = CodeGraph.initSync(tmpDir);
+    cg = ProjectMap.initSync(tmpDir);
     const context = (cg as unknown as { resolver: ReferenceResolver }).resolver.getResolutionContext();
     const reads = vi.spyOn(context, 'readFile');
     const lookups = vi.spyOn(context, 'getNodesInFile');

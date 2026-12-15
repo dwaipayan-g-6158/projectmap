@@ -9,11 +9,11 @@ import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ToolHandler } from '../src/mcp/tools';
 import { WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 const QUERY = 'TWorker.AfterDisconnect TWorker.Stop TWorker.Reset';
 const SOURCE = [
   'unit Demo;',
@@ -55,12 +55,12 @@ const SOURCE = [
 
 describe('Pascal implementation source across retrieval tools (#3453)', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-pascal-implementation-'));
     fs.writeFileSync(path.join(dir, 'Demo.pas'), SOURCE);
-    cg = CodeGraph.initSync(dir);
+    cg = ProjectMap.initSync(dir);
     await cg.indexAll();
   }, 60_000);
 
@@ -84,7 +84,7 @@ describe('Pascal implementation source across retrieval tools (#3453)', () => {
   function cli(args: string[]): string {
     const result = spawnSync(process.execPath, [...WASM_RUNTIME_FLAGS, BIN, ...args, '-p', dir], {
       encoding: 'utf-8',
-      env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_WASM_RELAUNCHED: '1', NO_COLOR: '1' },
+      env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_WASM_RELAUNCHED: '1', NO_COLOR: '1' },
       timeout: 30_000,
     });
     expect(result.status, result.stderr).toBe(0);
@@ -112,11 +112,11 @@ describe('Pascal implementation source across retrieval tools (#3453)', () => {
   });
 
   it('MCP node returns the implementation including its parameterless calls', async () => {
-    expectAfterDisconnectBody(await tool('codegraph_node', { symbol: 'TWorker.AfterDisconnect', includeCode: true }));
+    expectAfterDisconnectBody(await tool('projectmap_node', { symbol: 'TWorker.AfterDisconnect', includeCode: true }));
   });
 
   it('MCP explore returns every named method implementation', async () => {
-    const text = await tool('codegraph_explore', { query: QUERY });
+    const text = await tool('projectmap_explore', { query: QUERY });
     expectAfterDisconnectBody(text);
     expect(text).toContain('416\tprocedure TWorker.Stop;');
     expect(text).toContain("418\t  WriteLn('Stop');");

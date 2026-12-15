@@ -1,12 +1,12 @@
 # tree-sitter-swift — provenance & the scanner patch
 
-The kernel's vendored C (`codegraph-kernel/grammars/swift/`) is the `src/` of
+The kernel's vendored C (`projectmap-kernel/grammars/swift/`) is the `src/` of
 the [alex-pinkus/tree-sitter-swift](https://github.com/alex-pinkus/tree-sitter-swift)
 (MIT) **0.7.4 crates.io tarball** — the same files
 `src/extraction/wasm/tree-sitter-swift.wasm` is built from (see
 `docs/design/swift-kernel-port-checklist.md` §Grammar prep for why the
 tarball and not the tag) — with the patch in `tree-sitter-swift.patch`
-applied to `src/scanner.c`: one change of CodeGraph's own and upstream's
+applied to `src/scanner.c`: one change of ProjectMap's own and upstream's
 commit `0c5444e4`, which is in no release yet. Both the kernel's copy and the
 wasm are built from the patched scanner.
 
@@ -37,10 +37,10 @@ call wrapper like `try` and `await`). Both engines handle them.
 
 ## What the patch fixes
 
-The patch makes two changes to `src/scanner.c`: one of CodeGraph's own, and
+The patch makes two changes to `src/scanner.c`: one of ProjectMap's own, and
 one that is upstream's, taken verbatim.
 
-**The out-of-memory report** (CodeGraph's). 0.7.4's
+**The out-of-memory report** (ProjectMap's). 0.7.4's
 `tree_sitter_swift_external_scanner_create` reports a failed `calloc` with
 `fprintf(stderr, …)` and `exit(1)`. A wasm parser has no stdio, and
 tree-sitter-cli refuses to build a scanner that imports `fwrite`, `exit` or
@@ -108,14 +108,14 @@ at 128 changes with it.
 ```
 curl -sL https://crates.io/api/v1/crates/tree-sitter-swift/0.7.4/download -o ts-swift-0.7.4.crate
 tar xzf ts-swift-0.7.4.crate && cd tree-sitter-swift-0.7.4
-git apply /path/to/codegraph/docs/grammars/tree-sitter-swift.patch
-cp src/parser.c src/scanner.c /path/to/codegraph/codegraph-kernel/grammars/swift/
-cp src/tree_sitter/*.h /path/to/codegraph/codegraph-kernel/grammars/swift/tree_sitter/
+git apply /path/to/projectmap/docs/grammars/tree-sitter-swift.patch
+cp src/parser.c src/scanner.c /path/to/projectmap/projectmap-kernel/grammars/swift/
+cp src/tree_sitter/*.h /path/to/projectmap/projectmap-kernel/grammars/swift/tree_sitter/
 # The crate tarball has no tree-sitter.json (metadata only, no effect on the
 # tables; the build takes the grammar's name from src/grammar.json): write one
 # naming the grammar `swift`, then, with emsdk 4.0.4 active (emsdk_env):
 npx --package tree-sitter-cli@0.25.10 tree-sitter build --wasm -o tree-sitter-swift.wasm .
-cp tree-sitter-swift.wasm /path/to/codegraph/src/extraction/wasm/
+cp tree-sitter-swift.wasm /path/to/projectmap/src/extraction/wasm/
 ```
 
 Then rebuild the kernel (`npm run build:kernel`) and run

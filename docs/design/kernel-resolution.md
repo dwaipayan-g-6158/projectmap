@@ -1,10 +1,10 @@
 # Resolution in the native kernel
 
-The native kernel (`codegraph-kernel/`) extracts every supported language and template format with
+The native kernel (`projectmap-kernel/`) extracts every supported language and template format with
 the TypeScript reference's result. The next layer is **resolution** (`src/resolution/`): turning
 the names a file mentions into edges. It moves into the kernel the way extraction did, piece by
 piece: each TypeScript function stays as the **reference** (the definition of correct, quirks
-included) and the **fallback**, and its port in `codegraph-kernel/src/resolve/` answers for it
+included) and the **fallback**, and its port in `projectmap-kernel/src/resolve/` answers for it
 only where it gives the reference's answer.
 
 This page is the base every later package stands on: the seam (how a Rust function reads the
@@ -18,7 +18,7 @@ for adding a function. Three small functions prove the seam end to end: `js-supe
 Every resolution strategy reads the graph through one interface, `ResolutionContext`
 (`src/resolution/types.ts`, 42 members), answered by the resolver's `createContext()` from its
 caches, the database and the disk. A Rust function takes what its reference takes: the reference
-(`UnresolvedRef`) and a context, `trait Context` (`codegraph-kernel/src/resolve/context.rs`): the
+(`UnresolvedRef`) and a context, `trait Context` (`projectmap-kernel/src/resolve/context.rs`): the
 same 42 members, in snake case, in the order of `MEMBERS` (mirrored by `RESOLVE_MEMBERS` in
 `src/extraction/kernel/layout.ts`; the loader routes nothing to a binary whose table differs).
 A member the reference marks optional returns `Option` (`None`: the context has no such member,
@@ -92,7 +92,7 @@ byte budget:
   answered by callbacks alone, and never on a reference another instance handed over.
 - **A session ends** when its resolver says so (`ReferenceResolver.endKernelSession`: the fresh
   resolver of `refreshSynthesis` in its `finally`, a resolver worker on close or reopen, a
-  `CodeGraph` on close or when it replaces its resolver); a resolver that never says so is ended
+  `ProjectMap` on close or when it replaces its resolver); a resolver that never says so is ended
   when the garbage collector collects it (a `FinalizationRegistry`), and a thread holding more than
   64 sessions drops the least recently used (its next run starts empty). An ended resolver's
   contexts are still answered, by callbacks alone.
@@ -183,7 +183,7 @@ export const matchJsSuperCall = routed('matchJsSuperCall', writtenOnSuperGate, m
 `routedOnReference` wraps a function of the reference alone (`isCppConstructorRef(ref)`); the
 kernel runs it on an empty context. A call:
 
-1. **Off** (`CODEGRAPH_KERNEL_RESOLVE=0`, the kill switch `CODEGRAPH_KERNEL=0`, no binary, a
+1. **Off** (`PROJECTMAP_KERNEL_RESOLVE=0`, the kill switch `PROJECTMAP_KERNEL=0`, no binary, a
    binary that does not list the name in `contractInfo().resolve`, or one whose
    `resolveMembers` differ): the reference.
 2. **The gate** false: `notMine` (`undefined`, `null` or `false`, the reference's own first
@@ -194,7 +194,7 @@ kernel runs it on an empty context. A call:
    that threw, a session the kernel no longer holds) is answered by the reference, which meets the
    same failure itself if it is one; a kernel failure (a panic, under `extract_file`'s guards:
    `panic_guard::catch` and `stack::run_guarded`) too, with one warning per function.
-4. **Check** (`CODEGRAPH_KERNEL_RESOLVE=check`): both engines, below.
+4. **Check** (`PROJECTMAP_KERNEL_RESOLVE=check`): both engines, below.
 
 `contractInfo()` lists `resolve` (the functions, in the order `resolveRun` numbers them),
 `resolveMembers` and `resolveHelpers`. A binary built before resolution lists none of them and every
@@ -204,7 +204,7 @@ whose members are numbered otherwise is not routed to.
 Counts per function and thread (`kernelRouteCounts()`): calls, the reference's (route off), kept
 back by the gate, answered by the kernel, deferred, failed, differences, gate violations, and of
 the answers past the gate how many were a result, `null`, `true`. With
-`CODEGRAPH_KERNEL_RESOLVE_STATS=<file>` each thread appends its counts as a JSON line (the main
+`PROJECTMAP_KERNEL_RESOLVE_STATS=<file>` each thread appends its counts as a JSON line (the main
 thread as the process exits, a resolver worker as it closes).
 
 ### Check mode
@@ -414,7 +414,7 @@ the written cases and the real projects do.
    `export const foo = routed('foo', gate, fooReference, notMine)` (or `routedOnReference`). The
    gate is exactly the reference's first refusals; the reference calls other references, never the
    routed names.
-3. **Port statement for statement** in `codegraph-kernel/src/resolve/<module>.rs`, reading the graph
+3. **Port statement for statement** in `projectmap-kernel/src/resolve/<module>.rs`, reading the graph
    only through `&dyn Context`. JavaScript's semantics: offsets and columns in UTF-16 code units
    (`resolve/js.rs` for `slice`, `startsWith`, an array read with any number; `jstext.rs` for `\s`,
    `\w`, `\b`, `trim`); a regular expression written out by hand beside its JavaScript source, or
@@ -430,7 +430,7 @@ the written cases and the real projects do.
    them three ways (the reference, the port on data, the port through the route in check mode).
    Run `scripts/resolve-parity.mjs` over real projects that exercise the function (zero
    differences, zero gate violations), `scripts/benchmarks/large-files/compare-graphs.mjs` against
-   the base with both parsers (`CODEGRAPH_KERNEL_LANGS=none` reads with the wasm extractor and keeps
+   the base with both parsers (`PROJECTMAP_KERNEL_LANGS=none` reads with the wasm extractor and keeps
    the route on), the test files that name the module, and plant faults.
 6. **Document** the quirks in the module's comment and the counts in the pull request.
 
@@ -453,7 +453,7 @@ counts and no difference. Of the answers past the gate: `matchJsSuperCall` 76 re
 `matchCppConstructor` 426 results and 1,208 `null`, `matchShopifyThemeFile` 205 results.
 
 **Graphs**: identical to the base's (no route) on the six, with the kernel's extraction and with the
-wasm extractor (`CODEGRAPH_KERNEL_LANGS=none`, route on), and with the kill switch.
+wasm extractor (`PROJECTMAP_KERNEL_LANGS=none`, route on), and with the kill switch.
 
 **Planted faults**, one at a time in a copy: an answer kept past an epoch (refused by the Rust test
 of the sessions and the epoch test of the suite), one view's answer used for another (the view
@@ -474,7 +474,7 @@ mode over Chart.js, whose index stopped at the first difference).
 | `matchJsSuperCall`, TypeScript calls, lines kept | 513 ns | 1,702 ns |
 | `resolveOne` over every reference of nest (151,067), one thread | 3,330 ms | 3,602 ms (+8.2%) |
 | `resolveOne` over every reference of SFML (73,355), one thread | 1,530 ms | 1,634 ms (+6.8%) |
-| Whole index of nest (`CodeGraph.init`; the first round, before the switches were read per reference) | 7,770 ms | 7,823 ms (+0.7%) |
+| Whole index of nest (`ProjectMap.init`; the first round, before the switches were read per reference) | 7,770 ms | 7,823 ms (+0.7%) |
 | Whole index of SFML (likewise) | 6,203 ms | 6,324 ms (+2.0%) |
 
 A call that crosses pays the hand-over and the run, 1.2 to 2.5 µs. That is the interim cost of one
@@ -1190,7 +1190,7 @@ members, and keep the answer under (file, language) for the epoch. The reference
 (`createContext` in `src/resolution/index.ts`) are:
 
 - `getImportMappings(filePath, language)`: an LRU (`importMappingCache`, `resolveCacheLimit()`
-  entries, 5,000 unless `CODEGRAPH_RESOLVER_CACHE_SIZE` says otherwise) keyed by the **file alone**;
+  entries, 5,000 unless `PROJECTMAP_RESOLVER_CACHE_SIZE` says otherwise) keyed by the **file alone**;
   on a miss it reads `this.context.readFile(filePath)` (the resolver's `readFileCached`: the file
   through `withoutLongRuns`, from its own content cache), answers and caches `[]` when the text is
   absent or empty, else `extractImportMappings(filePath, content, language)`. The first caller's
@@ -1967,7 +1967,7 @@ compares them (UTF-16 lengths where it counts: Lua's shared prefix, `reduce` ove
   (`--crlf`), 16 projects, 68,875 references, 0 differences, 25 deferred.
 - **The reference's own tests in check mode**: the 133 test files of the reference's import
   suites (`import-*`, `*default*`, `barrel*`, `ambient*`, `require-*`, `sync-*`, `resolution*`, the
-  Python, Go, Rust, PHP, Dart, Lua and JVM import suites…) run with `CODEGRAPH_KERNEL_RESOLVE=check`:
+  Python, Go, Rust, PHP, Dart, Lua and JVM import suites…) run with `PROJECTMAP_KERNEL_RESOLVE=check`:
   133 files, 1,612 tests passed; 33,878 calls of the function, 33,512 answered by the kernel and
   compared, 2 deferred (a receiver pattern), 364 run by the reference alone (tests that turn the
   kernel or the route off), 0 differences, 0 gate violations; every one of the thirteen helpers crossed.
@@ -2587,7 +2587,7 @@ vocabulary at one and two tokens in eight places; texts on which one rule of the
 decides an answer (a review broke the reference one rule at a time, 75 breaks, and found 16 the file
 did not notice, then two of 22 more it held back: the clauses after a `for` head's first `;`, and
 `late` read as a type; with their texts, and those of 11 of 59 further breaks it had missed, it notices
-every break that can change an answer (`CODEGRAPH_DART_SCOPE_REFERENCE` names a broken copy of
+every break that can change an answer (`PROJECTMAP_DART_SCOPE_REFERENCE` names a broken copy of
 the module for the file to hold the port to): three cannot, `=>` inside type arguments, whose `=`
 ends the scan first, a line comment's scan resuming past its line feed, and the later of two scopes
 that start together); random and damaged texts; and eighteen growth shapes at 250,000, one million and four

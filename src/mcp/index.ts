@@ -1,14 +1,14 @@
 /**
- * CodeGraph MCP Server
+ * ProjectMap MCP Server
  *
- * Model Context Protocol server that exposes CodeGraph functionality
+ * Model Context Protocol server that exposes ProjectMap functionality
  * as tools for AI assistants like Claude.
  *
  * @module mcp
  *
  * @example
  * ```typescript
- * import { MCPServer } from 'codegraph';
+ * import { MCPServer } from 'projectmap';
  *
  * const server = new MCPServer('/path/to/project');
  * await server.start();
@@ -17,14 +17,14 @@
  * Runtime modes (decided in {@link MCPServer.start}):
  *
  * - **Direct** — one process serves one MCP client over stdio. The pre-#411
- *   behavior; used when the user opts out (`CODEGRAPH_NO_DAEMON=1`), no
- *   `.codegraph/` is reachable, or the daemon machinery fails for any reason.
+ *   behavior; used when the user opts out (`PROJECTMAP_NO_DAEMON=1`), no
+ *   `.projectmap/` is reachable, or the daemon machinery fails for any reason.
  * - **Proxy** — what an MCP host actually talks to when sharing is on: a thin
  *   stdio↔socket pipe to the shared daemon. The proxy carries the #277 PPID
  *   watchdog, so a SIGKILL'd host reaps its proxy promptly. See {@link ./proxy.ts}.
  * - **Daemon** — a *detached* background process (its own session/process
  *   group) that serves N proxies over a Unix-domain socket / named pipe,
- *   sharing one CodeGraph + watcher + SQLite handle. Spawned on demand; never a
+ *   sharing one ProjectMap + watcher + SQLite handle. Spawned on demand; never a
  *   child of any host, so it survives individual sessions and is reaped by
  *   client-refcount + idle timeout. See {@link ./daemon.ts} and issue #411.
  *
@@ -37,7 +37,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { spawn, StdioOptions } from 'child_process';
-import { resolveServerRoot, getCodeGraphDir } from '../directory';
+import { resolveServerRoot, getProjectMapDir } from '../directory';
 import { StdioTransport } from './transport';
 import { MCPEngine } from './engine';
 import { MCPSession } from './session';
@@ -50,7 +50,7 @@ import {
 } from './daemon';
 import { clearStaleDaemonArtifacts, stopOlderDaemon } from './daemon-registry';
 import { connectWithHello, DAEMON_HELLO_TIMEOUT_MS, runLocalHandshakeProxy } from './proxy';
-import { CodeGraphPackageJsonPath, CodeGraphPackageVersion } from './version';
+import { ProjectMapPackageJsonPath, ProjectMapPackageVersion } from './version';
 import {
   readWriterLock,
   assertNoRebuild,
@@ -84,14 +84,14 @@ const DIRECT_QUERY_POOL_MAX = 2;
  * `serve --mcp` invocation is a launcher that connects-or-spawns; with it, the
  * process IS the daemon and must never try to spawn another (infinite spawn).
  */
-const DAEMON_INTERNAL_ENV = 'CODEGRAPH_DAEMON_INTERNAL';
+const DAEMON_INTERNAL_ENV = 'PROJECTMAP_DAEMON_INTERNAL';
 
 /**
  * Env var naming the launcher that holds the project's writer slot for the
  * daemon it spawns, after stopping an older one (#2335). That daemon takes the
  * slot over instead of finding it held.
  */
-const DAEMON_HANDOVER_ENV = 'CODEGRAPH_DAEMON_HANDOVER';
+const DAEMON_HANDOVER_ENV = 'PROJECTMAP_DAEMON_HANDOVER';
 
 /**
  * Retries for the detached daemon arbitrating the O_EXCL lock against a racing
@@ -114,8 +114,8 @@ const HANDOVER_CANDIDATE_WAIT_MS = 5_000;
  * the same as a healthy one in the logs.
  */
 function readOnlyFallback(root: string, holder: string): MCPEngine {
-  process.stderr.write(`[CodeGraph MCP] Serving reads in-process without auto-sync: ${holder}.\n`);
-  // Its read handle would keep `codegraph index` from replacing the database
+  process.stderr.write(`[ProjectMap MCP] Serving reads in-process without auto-sync: ${holder}.\n`);
+  // Its read handle would keep `projectmap index` from replacing the database
   // on Windows, so it steps aside for a rebuild like a writing fallback.
   return new MCPEngine({ readOnly: true, rebuildHandover: { root } });
 }
@@ -158,11 +158,11 @@ function makeFallbackEngine(root: string): MCPEngine {
   // its code no longer loads whole, so as the project's writer it would only
   // keep a daemon from the current install from starting. Its daemon exits
   // for the same reason, which is how it got here.
-  if (CodeGraphPackageVersion !== '0.0.0-unknown' &&
-      installChangedReason(CodeGraphPackageJsonPath, CodeGraphPackageVersion) !== null) {
-    return readOnlyFallback(root, 'this session\'s CodeGraph install was upgraded or removed; restart the session to use the current one');
+  if (ProjectMapPackageVersion !== '0.0.0-unknown' &&
+      installChangedReason(ProjectMapPackageJsonPath, ProjectMapPackageVersion) !== null) {
+    return readOnlyFallback(root, 'this session\'s ProjectMap install was upgraded or removed; restart the session to use the current one');
   }
-  // The MCP host's own process, which `codegraph index` must not stop: it steps
+  // The MCP host's own process, which `projectmap index` must not stop: it steps
   // aside for the rebuild and comes back after it.
   return new MCPEngine({
     writerLockRoot: root, queryPool: true, queryPoolDefaultMax: DIRECT_QUERY_POOL_MAX, rebuildHandover: { root },
@@ -188,7 +188,7 @@ const DAEMON_CONNECT_BUDGET_MS = 6_000;
 // Poll finely (25ms) so the proxy attaches the instant the freshly-spawned
 // daemon binds, instead of waiting up to a coarse 100ms after — shaves the
 // cold-start handshake (the window the headless agent races); socket-connect
-// probes are cheap. Paired with deferring the CodeGraph load (engine.ts) off the
+// probes are cheap. Paired with deferring the ProjectMap load (engine.ts) off the
 // bind path, this narrows the "No such tool available" race window.
 const DAEMON_CONNECT_RETRY_DELAY_MS = 25;
 
@@ -206,7 +206,7 @@ export async function connectAnyDaemonCandidate(
   for (const candidate of candidates) {
     const left = deadline - now();
     if (left <= 0) return null;
-    const s = await connect(candidate, CodeGraphPackageVersion, Math.min(DAEMON_HELLO_TIMEOUT_MS, left));
+    const s = await connect(candidate, ProjectMapPackageVersion, Math.min(DAEMON_HELLO_TIMEOUT_MS, left));
     // A wrong-version daemon IS up — definitive; propagate so the caller
     // replaces it (an older release) or serves in-process instead of
     // spawning + polling for 6s. Don't keep probing fallbacks past it.
@@ -250,7 +250,7 @@ function daemonInternalSet(): boolean {
 /**
  * Prefix every `process.stderr.write` chunk with an ISO-8601 timestamp. Called
  * once, only when this process becomes the detached daemon — whose stderr is
- * appended to `.codegraph/daemon.log`. Before #1431 no log line carried a
+ * appended to `.projectmap/daemon.log`. Before #1431 no log line carried a
  * timestamp, so watchdog kills and restarts could be counted but never placed
  * in time. (The watchdog child writes its kill notice through its own
  * inherited fd 2, bypassing this wrapper — it stamps that line itself.)
@@ -284,15 +284,15 @@ export function stampLogChunk(chunk: string | Uint8Array): string | Uint8Array {
  */
 export function watchdogProgressPaths(root: string | null): { progressPaths?: string[] } {
   if (!root) return {};
-  const dbPath = path.join(getCodeGraphDir(root), 'codegraph.db');
+  const dbPath = path.join(getProjectMapDir(root), 'projectmap.db');
   return { progressPaths: [dbPath, `${dbPath}-wal`] };
 }
 
 /**
  * Resolve the project root the daemon machinery should key on. Returns
- * `null` when no `.codegraph/` is reachable from the candidate path — in
+ * `null` when no `.projectmap/` is reachable from the candidate path — in
  * that case the caller must run in direct mode, since the daemon lockfile
- * and socket both live under `.codegraph/`.
+ * and socket both live under `.projectmap/`.
  *
  * Uses the same resolution as the engine (#1606): up-walk first, then the
  * bounded workspace down-scan that adopts a SINGLE indexed sub-project. A
@@ -322,7 +322,7 @@ function resolveDaemonRoot(explicitPath: string | null): string | null {
  * Spawn the shared daemon as a fully detached background process: its own
  * session/process group (so a SIGHUP/SIGINT to the launcher's terminal can't
  * reach it) with stdio decoupled from the launcher (logs to
- * `.codegraph/daemon.log`). Re-invokes the *same* CLI faithfully across dev and
+ * `.projectmap/daemon.log`). Re-invokes the *same* CLI faithfully across dev and
  * bundled launches by reusing `process.argv[0]` (the right node), the current
  * `process.execArgv` (carries `--liftoff-only`, so the daemon never re-execs)
  * and `process.argv[1]` (this script). The spawned process self-arbitrates the
@@ -341,7 +341,7 @@ function spawnDetachedDaemon(root: string, handover = false): void {
   let logFd: number | null = null;
   let stdio: StdioOptions = 'ignore';
   try {
-    logFd = fs.openSync(path.join(getCodeGraphDir(root), 'daemon.log'), 'a');
+    logFd = fs.openSync(path.join(getProjectMapDir(root), 'daemon.log'), 'a');
     stdio = ['ignore', logFd, logFd];
   } catch {
     stdio = 'ignore'; // no log file — discard daemon output rather than fail
@@ -400,25 +400,25 @@ const OLDER_DAEMON_SHUTDOWN_GRACE_MS = 5_000;
  * project), or `kept` (one does, unverified or still shutting down).
  */
 async function replaceOlderDaemon(root: string, answered: boolean): Promise<'stopped' | 'none' | 'kept'> {
-  const result = await stopOlderDaemon(root, CodeGraphPackageVersion, {
+  const result = await stopOlderDaemon(root, ProjectMapPackageVersion, {
     shutdownGraceMs: OLDER_DAEMON_SHUTDOWN_GRACE_MS,
   });
   // No older daemon in the lock (none, or already replaced), or it had exited.
   if (!result || result.outcome === 'not-running') return 'none';
   const daemon = result.version
-    ? `the CodeGraph ${result.version} daemon (pid ${result.pid})`
-    : 'an older CodeGraph daemon';
+    ? `the ProjectMap ${result.version} daemon (pid ${result.pid})`
+    : 'an older ProjectMap daemon';
   if (result.outcome === 'term' || result.outcome === 'kill') {
     process.stderr.write(
-      `[CodeGraph MCP] Stopped ${daemon} serving this project; starting one from this install (${CodeGraphPackageVersion}).\n`
+      `[ProjectMap MCP] Stopped ${daemon} serving this project; starting one from this install (${ProjectMapPackageVersion}).\n`
     );
     return 'stopped';
   }
   if (result.outcome === 'still-running') {
-    process.stderr.write(`[CodeGraph MCP] Asked ${daemon} serving this project to stop, but it has not exited yet.\n`);
+    process.stderr.write(`[ProjectMap MCP] Asked ${daemon} serving this project to stop, but it has not exited yet.\n`);
   } else if (answered) {
     process.stderr.write(
-      `[CodeGraph MCP] Found ${daemon} serving this project but could not verify it, so left it running; serving this session in-process.\n`
+      `[ProjectMap MCP] Found ${daemon} serving this project but could not verify it, so left it running; serving this session in-process.\n`
     );
   }
   return 'kept';
@@ -437,7 +437,7 @@ async function outwaitCandidate(root: string, handoverFrom: number | null, pid: 
     return handoverFrom !== null && writer?.pid === handoverFrom && writer.mode === 'handover';
   };
   if (!heldForUs()) return false;
-  process.stderr.write(`[CodeGraph daemon] Waiting for daemon candidate pid ${pid} to give up the lock; the writer lock is held for this daemon.\n`);
+  process.stderr.write(`[ProjectMap daemon] Waiting for daemon candidate pid ${pid} to give up the lock; the writer lock is held for this daemon.\n`);
   const deadline = Date.now() + HANDOVER_CANDIDATE_WAIT_MS;
   while (Date.now() < deadline) {
     if (!heldForUs()) return false;
@@ -450,9 +450,9 @@ async function outwaitCandidate(root: string, handoverFrom: number | null, pid: 
 }
 
 /**
- * MCP Server for CodeGraph
+ * MCP Server for ProjectMap
  *
- * Implements the Model Context Protocol to expose CodeGraph
+ * Implements the Model Context Protocol to expose ProjectMap
  * functionality as tools that can be called by AI assistants.
  *
  * Backwards-compatible constructor and `start()` signature with the
@@ -492,10 +492,10 @@ export class MCPServer {
    * Start the MCP server.
    *
    * Decision order:
-   *   1. `CODEGRAPH_NO_DAEMON=1` → direct mode (unchanged pre-#411 behavior).
-   *   2. `CODEGRAPH_DAEMON_INTERNAL=1` → we ARE the detached daemon; listen.
-   *   3. No `.codegraph/` reachable → direct mode (the daemon's lockfile and
-   *      socket both live under `.codegraph/`).
+   *   1. `PROJECTMAP_NO_DAEMON=1` → direct mode (unchanged pre-#411 behavior).
+   *   2. `PROJECTMAP_DAEMON_INTERNAL=1` → we ARE the detached daemon; listen.
+   *   3. No `.projectmap/` reachable → direct mode (the daemon's lockfile and
+   *      socket both live under `.projectmap/`).
    *   4. Otherwise connect to (or spawn) the shared daemon and proxy to it.
    *
    * On any unexpected failure in step 4 we transparently fall back to direct
@@ -512,7 +512,7 @@ export class MCPServer {
     // update-check cache in the background and log ONE stderr notice when a
     // newer version exists (stderr only — stdout is the protocol channel).
     // The notice also reaches the agent via the initialize instructions and
-    // codegraph_status. Fire-and-forget: adds nothing to the handshake path.
+    // projectmap_status. Fire-and-forget: adds nothing to the handshake path.
     checkForUpdateInBackground();
 
     // The detached daemon process itself. Checked before the opt-out so the
@@ -524,14 +524,14 @@ export class MCPServer {
     // Direct mode if the user opted out. Setting the env var is sufficient to
     // get the pre-#411 single-process behavior.
     if (daemonOptOutSet()) {
-      return this.startDirect('CODEGRAPH_NO_DAEMON set');
+      return this.startDirect('PROJECTMAP_NO_DAEMON set');
     }
 
     const root = resolveDaemonRoot(this.projectPath);
     if (!root) {
       // No initialized project found — daemon mode has nowhere to put its
       // socket. The fresh-checkout / outside-project case; behave as before.
-      return this.startDirect('no .codegraph/ root found');
+      return this.startDirect('no .projectmap/ root found');
     }
 
     try {
@@ -547,7 +547,7 @@ export class MCPServer {
       // Belt-and-braces: a throw during proxy SETUP (before the client was served)
       // is still safe to recover from with a direct-mode session.
       const msg = err instanceof Error ? err.message : String(err);
-      process.stderr.write(`[CodeGraph MCP] Proxy path failed (${msg}); falling back to direct mode.\n`);
+      process.stderr.write(`[ProjectMap MCP] Proxy path failed (${msg}); falling back to direct mode.\n`);
       return this.startDirect('proxy path threw');
     }
   }
@@ -590,8 +590,8 @@ export class MCPServer {
 
   /** Single-process stdio MCP session — the pre-issue-#411 code path. */
   private async startDirect(reason: string): Promise<void> {
-    if (reason && process.env.CODEGRAPH_MCP_DEBUG) {
-      process.stderr.write(`[CodeGraph MCP] Direct mode: ${reason}.\n`);
+    if (reason && process.env.PROJECTMAP_MCP_DEBUG) {
+      process.stderr.write(`[ProjectMap MCP] Direct mode: ${reason}.\n`);
     }
 
     // #1740: refuse a second direct writer on an initialized project. Daemon
@@ -602,7 +602,7 @@ export class MCPServer {
       const writer = tryAcquireWriterLock(writerRoot, 'direct');
       if (writer.kind === 'taken') {
         const msg = writerLockHeldMessage(writer.existing, writer.pidPath);
-        process.stderr.write(`[CodeGraph MCP] ${msg}\n`);
+        process.stderr.write(`[ProjectMap MCP] ${msg}\n`);
         process.exit(1);
       }
       this.writerLockRoot = writerRoot;
@@ -616,7 +616,7 @@ export class MCPServer {
       // a client that only lists the tools, which is what most sessions in a
       // folder with no index do, never needs one (#3250).
       onWorkBegins: () => this.armLivenessWatchdog(),
-      // This process is the MCP host's own: `codegraph index` cannot stop it as
+      // This process is the MCP host's own: `projectmap index` cannot stop it as
       // it stops the shared daemon, so it steps aside for the rebuild (closing
       // the index, releasing the writer lock taken above) and comes back after.
       rebuildHandover: { root: writerRoot },
@@ -646,8 +646,8 @@ export class MCPServer {
     // after session.start() attached the real stdin consumer.
     armStartupHandshakeTimeout(() => {
       process.stderr.write(
-        '[CodeGraph MCP] No MCP traffic since startup; assuming an abandoned launch and shutting down (#1185). ' +
-        'Tune with CODEGRAPH_STARTUP_HANDSHAKE_TIMEOUT_MS (0 disables).\n'
+        '[ProjectMap MCP] No MCP traffic since startup; assuming an abandoned launch and shutting down (#1185). ' +
+        'Tune with PROJECTMAP_STARTUP_HANDSHAKE_TIMEOUT_MS (0 disables).\n'
       );
       this.stop();
     });
@@ -672,7 +672,7 @@ export class MCPServer {
 
   /**
    * Run as the detached shared daemon (process spawned with
-   * `CODEGRAPH_DAEMON_INTERNAL=1`). Arbitrate the O_EXCL lock, then either
+   * `PROJECTMAP_DAEMON_INTERNAL=1`). Arbitrate the O_EXCL lock, then either
    * become the daemon (bind the socket, serve forever) or — if a live daemon
    * already holds the lock — exit so we don't leak a redundant process.
    *
@@ -680,7 +680,7 @@ export class MCPServer {
    * and reaps itself via client-refcount + idle timeout (see {@link Daemon}).
    */
   private async startDaemonProcess(): Promise<void> {
-    // In daemon mode stderr IS `.codegraph/daemon.log`; stamp every line so
+    // In daemon mode stderr IS `.projectmap/daemon.log`; stamp every line so
     // kills/restarts can be placed in time (#1431 — the log was undatable).
     timestampStderrLines();
     // A launcher never starts a daemon for a sensitive folder (see
@@ -688,7 +688,7 @@ export class MCPServer {
     // than take the folder's locks and serve it.
     const refusal = resolveServerRoot(this.projectPath ?? process.cwd()).refusal;
     if (refusal) {
-      process.stderr.write(`[CodeGraph daemon] ${refusal}; exiting.\n`);
+      process.stderr.write(`[ProjectMap daemon] ${refusal}; exiting.\n`);
       process.exit(0);
     }
     const root = resolveDaemonRoot(this.projectPath) ?? this.projectPath ?? process.cwd();
@@ -734,7 +734,7 @@ export class MCPServer {
           // starting in its way, which cannot get the slot and leaves (#2335).
           if (stillStarting && await outwaitCandidate(root, handoverFrom, existing.pid)) continue;
           process.stderr.write(
-            `[CodeGraph daemon] Another daemon (pid ${existing.pid}) already holds the lock; exiting.\n`
+            `[ProjectMap daemon] Another daemon (pid ${existing.pid}) already holds the lock; exiting.\n`
           );
           process.exit(0);
         }
@@ -757,7 +757,7 @@ export class MCPServer {
       await sleep(TAKEOVER_RETRY_DELAY_MS);
     }
 
-    process.stderr.write('[CodeGraph daemon] Could not acquire the daemon lock; exiting.\n');
+    process.stderr.write('[ProjectMap daemon] Could not acquire the daemon lock; exiting.\n');
     process.exit(0);
   }
 
@@ -823,7 +823,7 @@ export class MCPServer {
    */
   private installPpidWatchdog(): void {
     if (this.mode !== 'direct') return;
-    const pollMs = parsePpidPollMs(process.env.CODEGRAPH_PPID_POLL_MS);
+    const pollMs = parsePpidPollMs(process.env.PROJECTMAP_PPID_POLL_MS);
     if (pollMs <= 0) return;
     this.ppidWatchdog = setInterval(() => {
       const reason = supervisionLostReason({
@@ -834,7 +834,7 @@ export class MCPServer {
       });
       if (reason) {
         process.stderr.write(
-          `[CodeGraph MCP] Parent process exited (${reason}); shutting down.\n`
+          `[ProjectMap MCP] Parent process exited (${reason}); shutting down.\n`
         );
         this.stop();
       }
@@ -856,4 +856,4 @@ export { StdioTransport } from './transport';
 export { tools, ToolHandler } from './tools';
 // Surface a few daemon-mode bits for tests + diagnostics.
 export { Daemon } from './daemon';
-export { CodeGraphPackageVersion } from './version';
+export { ProjectMapPackageVersion } from './version';

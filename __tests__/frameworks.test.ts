@@ -2313,7 +2313,7 @@ describe('Express mounts with a division in a middleware argument', () => {
     const fs = await import('fs');
     const os = await import('os');
     const path = await import('path');
-    const { CodeGraph } = await import('../src');
+    const { ProjectMap } = await import('../src');
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-express-mount-'));
     dir = root;
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { express: '4' } }));
@@ -2327,7 +2327,7 @@ describe('Express mounts with a division in a middleware argument', () => {
       path.join(root, 'routes', 'api.ts'),
       "import { Router } from 'express';\nconst router = Router();\nfunction listUsers(req, res) {}\nrouter.get('/users', listUsers);\nexport default router;\n"
     );
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     try {
       expect(cg.getNodesByKind('route').map((n) => n.name)).toContain('GET /api/users');
     } finally {

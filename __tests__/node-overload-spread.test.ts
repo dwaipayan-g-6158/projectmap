@@ -1,5 +1,5 @@
 /**
- * codegraph_node on a name with more definitions than its caps hold (#1657).
+ * projectmap_node on a name with more definitions than its caps hold (#1657).
  *
  * The index lists a name's definitions by path, and the multi-definition
  * answer rendered and listed them in that order until its caps ran out: 16
@@ -14,7 +14,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler, definitionCapOrder, describeOmittedDefinitions } from '../src/mcp/tools';
 import type { Node } from '../src/types';
 
@@ -25,27 +25,27 @@ function write(root: string, rel: string, body: string): void {
   fs.writeFileSync(path.join(root, rel), body);
 }
 
-async function indexed(root: string): Promise<{ cg: CodeGraph; handler: ToolHandler }> {
-  const cg = CodeGraph.initSync(root);
+async function indexed(root: string): Promise<{ cg: ProjectMap; handler: ToolHandler }> {
+  const cg = ProjectMap.initSync(root);
   await cg.indexAll();
   return { cg, handler: new ToolHandler(cg) };
 }
 
 async function nodeText(handler: ToolHandler, args: Record<string, unknown>): Promise<string> {
-  const res = await handler.execute('codegraph_node', args);
+  const res = await handler.execute('projectmap_node', args);
   expect(res.isError).toBeFalsy();
   return res.content?.[0]?.text ?? '';
 }
 
-describe('codegraph_node: definitions past the caps (#1657)', () => {
+describe('projectmap_node: definitions past the caps (#1657)', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let handler: ToolHandler;
 
   beforeAll(async () => {
     // 400 TypeScript `num` methods under an early-sorting folder, one more in
     // another top-level folder, and the only Python `num` in a late one.
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-node-spread-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-node-spread-'));
     for (let f = 0; f < 40; f++) {
       const classes = Array.from({ length: 10 }, (_, c) =>
         `export class C${f}_${c} {\n  num(v: number): string {\n    return v.toFixed(${c});\n  }\n}\n`).join('\n');
@@ -100,13 +100,13 @@ describe('codegraph_node: definitions past the caps (#1657)', () => {
   });
 });
 
-describe('codegraph_node: a set that fits every cap reads as before (#1657)', () => {
+describe('projectmap_node: a set that fits every cap reads as before (#1657)', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let handler: ToolHandler;
 
   beforeAll(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-node-fits-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-node-fits-'));
     write(root, 'a/x.ts', 'export function num(v: number): string {\n  return String(v);\n}\n');
     write(root, 'b/y.py', 'def num(value):\n    return str(value)\n');
     write(root, 'c/z.ts', 'export function num(v: number): number {\n  return v;\n}\n');

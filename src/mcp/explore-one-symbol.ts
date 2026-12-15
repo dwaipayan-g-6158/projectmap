@@ -1,5 +1,5 @@
 /**
- * codegraph_explore's answer to a query that names ONE symbol (#3407).
+ * projectmap_explore's answer to a query that names ONE symbol (#3407).
  *
  * "What is X?", "who calls X?" and "what breaks if X changes?" reach explore as
  * a one-name query (`MODELS_MODULE_NAME`, `toValidURL callers`). Explore's
@@ -7,14 +7,14 @@
  * filled its whole budget (~25,000 characters on a mid-size repo) with files
  * about `Snap`, `Center` and `THRESHOLD`, often without the one line that uses
  * the constant. The agent then grepped the name and opened every hit to name
- * its function: more tokens than not having codegraph at all.
+ * its function: more tokens than not having projectmap at all.
  *
  * This answer is the definition's source and every line that depends on it,
  * each with the symbol it sits in and the line's text, so neither the grep nor
  * the Reads have anything left to find. It is as long as the symbol's use is,
  * not as long as the budget.
  */
-import type CodeGraph from '../index';
+import type ProjectMap from '../index';
 import type { Edge, Node, NodeKind } from '../types';
 import { isQueryNameToken, isTestPath } from '../search/query-utils';
 import { findAllSymbols } from '../graph/named-symbol-flow';
@@ -147,7 +147,7 @@ export interface NamedSymbolAnchors {
  * words is the one-symbol answer, one name among other words describes an
  * area, and so does a query with no name. Null past the cap, which is a survey.
  */
-export function namedSymbolAnchors(cg: CodeGraph, query: string): NamedSymbolAnchors | null {
+export function namedSymbolAnchors(cg: ProjectMap, query: string): NamedSymbolAnchors | null {
   const names: string[] = [];
   const defs = new Map<string, Node>();
   const tokens = queryNameTokens(query);
@@ -203,7 +203,7 @@ export const MAX_ONE_SYMBOL_DEFINITIONS = 3;
  * there was a one-symbol answer.
  */
 export function oneSymbolDefinitions(
-  cg: CodeGraph,
+  cg: ProjectMap,
   name: string,
   kinds: ReadonlySet<NodeKind> = DEFINITION_KINDS,
 ): Node[] | null {
@@ -227,7 +227,7 @@ export function oneSymbolDefinitions(
 
 /** What the renderer needs from the tool handler. */
 export interface OneSymbolContext {
-  cg: CodeGraph;
+  cg: ProjectMap;
   /** Hard cap on the answer, in characters (the project tier's explore ceiling). */
   maxChars: number;
   /** Source characters the definitions' bodies may take, together. */
@@ -245,7 +245,7 @@ export interface OneSymbolContext {
    * their callers (`tested via callers: …`), or what was searched.
    */
   testsThroughCallers: (dependents: Node[]) => string;
-  /** Whether codegraph_node is on the tool list, so a follow-up may name it. */
+  /** Whether projectmap_node is on the tool list, so a follow-up may name it. */
   nodeServed: boolean;
 }
 
@@ -448,7 +448,7 @@ function renderDefinition(
   if (body.note) out.push(body.note);
   out.push('');
   if (body.cut) {
-    out.push(`> Some file sections were trimmed for size: the rest of \`${def.name}\` is one \`codegraph_explore\`${ctx.nodeServed ? ' (or `codegraph_node`)' : ''} away, with the line range named where the body stops.`, '');
+    out.push(`> Some file sections were trimmed for size: the rest of \`${def.name}\` is one \`projectmap_explore\`${ctx.nodeServed ? ' (or `projectmap_node`)' : ''} away, with the line range named where the body stops.`, '');
   }
   if (body.shownTo >= body.shownFrom) {
     shown.push({ filePath: def.filePath, start: body.shownFrom, end: body.shownTo, chars: body.text.length });
@@ -566,7 +566,7 @@ function renderDefinition(
  * For a subclass or implementer: the members it defines that the definition
  * also has — what a change to those members reaches. Empty for other sites.
  */
-function redefinedNote(cg: CodeGraph, site: ReferenceSite, memberNames: ReadonlySet<string>): string {
+function redefinedNote(cg: ProjectMap, site: ReferenceSite, memberNames: ReadonlySet<string>): string {
   if (memberNames.size === 0 || !site.owner) return '';
   if (site.relation !== 'extends' && site.relation !== 'implements') return '';
   let shared: string[] = [];
@@ -698,7 +698,7 @@ function definitionSource(
       const memberLines = children.slice(0, maxMembers).map((c) =>
         `- \`${c.name}\` (${c.kind.replace(/_/g, ' ')}) :${c.startLine}${c.signature ? ` — ${inlineCode(c.signature.length > 140 ? `${c.signature.slice(0, 139)}…` : c.signature)}` : ''}`);
       const more = children.length > maxMembers ? `\n- +${children.length - maxMembers} more members` : '';
-      const note = `\n**Members** (${children.length}) — the body is ${end - start + 1} lines; codegraph_explore \`${def.name}.<member>\` returns a member's source, or \`${def.filePath}:<from>-<to>\` a span:\n${memberLines.join('\n')}${more}`;
+      const note = `\n**Members** (${children.length}) — the body is ${end - start + 1} lines; projectmap_explore \`${def.name}.<member>\` returns a member's source, or \`${def.filePath}:<from>-<to>\` a span:\n${memberLines.join('\n')}${more}`;
       return { text: head, note, cut: false, shownFrom: start, shownTo: headEnd };
     }
   }

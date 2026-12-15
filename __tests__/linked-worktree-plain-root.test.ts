@@ -17,14 +17,14 @@
  *    the next full sync took it out again.
  *
  * What stays indexed: an ordinary nested repo, a submodule checkout, and the
- * root itself when CodeGraph runs inside a worktree.
+ * root itself when ProjectMap runs inside a worktree.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { scanDirectory, buildScopeIgnore } from '../src/extraction';
 import { FileWatcher, __emitWatchEventForTests } from '../src/sync/watcher';
 import { clearProjectConfigCache } from '../src/project-config';
@@ -51,7 +51,7 @@ function makeRepo(dir: string, source = 'export function onlyOnce() { return 1; 
 
 describe('linked git worktrees below the indexed folder (#3495)', () => {
   const temps: string[] = [];
-  const graphs: CodeGraph[] = [];
+  const graphs: ProjectMap[] = [];
   const watchers: FileWatcher[] = [];
   /** The indexed folder: a plain one, holding a repo `app` and a worktree `app-feature` of it. */
   let ws: string;
@@ -63,13 +63,13 @@ describe('linked git worktrees below the indexed folder (#3495)', () => {
     return dir;
   };
 
-  const open = async (root: string): Promise<CodeGraph> => {
-    const cg = await CodeGraph.init(root, { index: true });
+  const open = async (root: string): Promise<ProjectMap> => {
+    const cg = await ProjectMap.init(root, { index: true });
     graphs.push(cg);
     return cg;
   };
 
-  const indexed = (cg: CodeGraph): string[] => cg.getFiles().map((f) => f.path).sort();
+  const indexed = (cg: ProjectMap): string[] => cg.getFiles().map((f) => f.path).sort();
 
   const watch = async (root: string): Promise<FileWatcher> => {
     const watcher = new FileWatcher(root, async () => ({ filesChanged: 0, durationMs: 0 }), {
@@ -141,7 +141,7 @@ describe('linked git worktrees below the indexed folder (#3495)', () => {
       expect(scanDirectory(ws).sort()).toEqual(['api/a.ts', 'app/a.ts', 'docs/worktrees/d.ts', 'host/libs/core/l.ts', 'notes/n.ts']);
     });
 
-    it('still indexes the root when CodeGraph runs inside a worktree', async () => {
+    it('still indexes the root when ProjectMap runs inside a worktree', async () => {
       // Where git lists the files.
       expect(scanDirectory(path.join(ws, 'app-feature'))).toEqual(['a.ts']);
       expect(buildScopeIgnore(path.join(ws, 'app-feature')).ignores('a.ts')).toBe(false);
@@ -157,8 +157,8 @@ describe('linked git worktrees below the indexed folder (#3495)', () => {
       expect(cg.getNodesByKind('function').map((n) => n.name).sort()).toEqual(['more', 'orphaned']);
     });
 
-    it('still indexes a worktree that `include` in codegraph.json names', () => {
-      fs.writeFileSync(path.join(ws, 'codegraph.json'), JSON.stringify({ include: ['app-feature/**'] }));
+    it('still indexes a worktree that `include` in projectmap.json names', () => {
+      fs.writeFileSync(path.join(ws, 'projectmap.json'), JSON.stringify({ include: ['app-feature/**'] }));
       clearProjectConfigCache();
       expect(scanDirectory(ws).sort()).toEqual(['app-feature/a.ts', 'app/a.ts']);
       expect(buildScopeIgnore(ws).ignores('app-feature/a.ts')).toBe(false);

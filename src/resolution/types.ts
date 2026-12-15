@@ -264,7 +264,7 @@ export interface ResolutionContext {
   getNearestAliases?(fromFile: string): import('./path-aliases').AliasMap | null;
   /**
    * The folder `$_SERVER['DOCUMENT_ROOT']` names for a PHP include in
-   * `fromFile` (#3298): the project's `codegraph.json` `webRoot`, else the one
+   * `fromFile` (#3298): the project's `projectmap.json` `webRoot`, else the one
    * the project's own includes agree on (see php-web-root.ts), else null.
    * Project-relative, `/`-separated, '' for the project root.
    */

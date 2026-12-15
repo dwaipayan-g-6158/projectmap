@@ -1,6 +1,6 @@
 // resolveViaImport's readers of a text alone, both engines: the reference's own
 // function (the compiled module, dist/) and the kernel's step
-// (codegraph-kernel/src/resolve/via_import_steps.rs), each answer written as
+// (projectmap-kernel/src/resolve/via_import_steps.rs), each answer written as
 // the same JSON. Used by scripts/resolve-via-import-readers-proof.mjs and
 // __tests__/kernel-resolve-via-import.test.ts.
 //

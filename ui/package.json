@@ -1,18 +1,18 @@
 {
-  "name": "@colbymchenry/codegraph-ui",
+  "name": "@dwaipayan-g-6158/projectmap-ui",
   "private": true,
   "version": "1.6.7",
   "type": "module",
-  "description": "The CodeGraph reader as Svelte components: Symbol view, Flow strip and architecture Map behind one data adapter.",
+  "description": "The ProjectMap reader as Svelte components: Symbol view, Flow strip and architecture Map behind one data adapter.",
   "keywords": [
-    "codegraph",
+    "projectmap",
     "svelte",
     "code-intelligence",
     "knowledge-graph"
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/colbymchenry/codegraph.git",
+    "url": "git+https://github.com/dwaipayan-g-6158/projectmap.git",
     "directory": "ui"
   },
   "license": "MIT",

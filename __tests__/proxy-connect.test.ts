@@ -24,7 +24,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { connectWithHello } from '../src/mcp/proxy';
-import { CodeGraphPackageVersion } from '../src/mcp/version';
+import { ProjectMapPackageVersion } from '../src/mcp/version';
 import { startFakeDaemon, type FakeProof } from './fake-daemon';
 
 const cleanups: Array<() => void | Promise<void>> = [];
@@ -57,7 +57,7 @@ async function fakeDaemon(version: string, proof: FakeProof = 'valid') {
 
 describe('connectWithHello — socket is never left without an error listener (#974)', () => {
   it('returns a socket that has an error listener and never throws on error', async () => {
-    const { socketPath } = await fakeDaemon(CodeGraphPackageVersion);
+    const { socketPath } = await fakeDaemon(ProjectMapPackageVersion);
     const result = await connectWithHello(socketPath);
     expect(result).not.toBeNull();
     expect(typeof result).not.toBe('string');
@@ -88,7 +88,7 @@ describe('connectWithHello — socket is never left without an error listener (#
 
 describe('connectWithHello — the daemon proves it runs as this user (#3284)', () => {
   it('hands over the session stream intact once the proof matches', async () => {
-    const daemon = await fakeDaemon(CodeGraphPackageVersion);
+    const daemon = await fakeDaemon(ProjectMapPackageVersion);
     const socket = await connectWithHello(daemon.socketPath) as net.Socket;
     cleanups.push(() => { socket.destroy(); });
     expect(daemon.challenges).toHaveLength(1);
@@ -112,9 +112,9 @@ describe('connectWithHello — the daemon proves it runs as this user (#3284)', 
     ['answers no challenge', 'none'],
   ] as const)('is unproven, and gets no session, when the daemon %s', async (_why, proof) => {
     const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    const daemon = await fakeDaemon(CodeGraphPackageVersion, proof);
+    const daemon = await fakeDaemon(ProjectMapPackageVersion, proof);
 
-    const result = await connectWithHello(daemon.socketPath, CodeGraphPackageVersion, 500);
+    const result = await connectWithHello(daemon.socketPath, ProjectMapPackageVersion, 500);
 
     expect(result).toBe('unproven');
     expect(daemon.challenges).toHaveLength(1);

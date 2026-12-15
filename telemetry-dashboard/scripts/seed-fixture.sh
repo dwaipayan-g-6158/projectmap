@@ -10,7 +10,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.."
 
-DB=codegraph-telemetry
+DB=projectmap-telemetry
 MIGRATIONS=../telemetry-worker/migrations
 
 if [[ ! -f "$MIGRATIONS/0001_init.sql" ]]; then

@@ -1,10 +1,10 @@
-// codegraph telemetry ingest — see README.md and docs/design/telemetry.md.
+// projectmap telemetry ingest — see README.md and docs/design/telemetry.md.
 // Accepted events go straight into the bound D1 database and the worker makes no
 // outbound requests. The only secret is ADMIN_TOKEN, which guards the manual rollup
 // trigger (`wrangler secret put ADMIN_TOKEN`); leave it unset and that route 404s.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "codegraph-telemetry",
+  "name": "projectmap-telemetry",
   "main": "src/index.ts",
   "compatibility_date": "2026-06-12",
   "compatibility_flags": ["nodejs_compat"],
@@ -46,7 +46,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "codegraph-telemetry",
+      "database_name": "projectmap-telemetry",
       "database_id": "5ed36dfb-d2d7-4e35-9e63-a1b99d0b1ed3",
       "migrations_dir": "migrations"
     }

@@ -24,7 +24,7 @@
  * (rustDeclaredExpressionMacros).
  *
  * Mirrored byte-for-byte by the native kernel's `rust_macro_arg_refs` and
- * `rust_declared_expression_macros` (codegraph-kernel/src/rustlang.rs) —
+ * `rust_declared_expression_macros` (projectmap-kernel/src/rustlang.rs) —
  * change both.
  */
 

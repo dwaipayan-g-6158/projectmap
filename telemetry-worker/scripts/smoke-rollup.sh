@@ -33,7 +33,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 PORT="${ROLLUP_PORT:-8788}"
 BASE="http://127.0.0.1:$PORT"
-DB=codegraph-telemetry
+DB=projectmap-telemetry
 TOKEN=smoke-admin-token
 SEED_SQL=/tmp/cg-smoke-rollup-seed.sql
 LOG=/tmp/cg-smoke-rollup.log
@@ -84,7 +84,7 @@ boot() {  # extra wrangler dev args
   # If wrangler could not bind the port, something else answers every probe and the
   # whole run silently grades a different server. Check who picked up.
   case "$(curl -s "$BASE/")" in
-    *'codegraph anonymous-telemetry ingest'*) : ;;
+    *'projectmap anonymous-telemetry ingest'*) : ;;
     *) echo "port $PORT is serving something else — set ROLLUP_PORT to a free one"; exit 1 ;;
   esac
 }
@@ -131,7 +131,7 @@ const rows = [
   [main, M[0], "install",      "darwin", "arm64", "1.5.0", 22, 0, {targets:["claude","cursor"], scope:"local", kind:"fresh"}],
   [main, M[0], "index",        "darwin", "arm64", "1.5.0", 22, 0, {languages:["typescript","go"], file_count_bucket:"100-1k", duration_bucket:"10-60s"}],
   [main, M[1], "index",        "darwin", "x64",   "1.5.0", 20, 0, {languages:["typescript"], file_count_bucket:"1k-10k", duration_bucket:"10-60s"}],
-  [main, M[1], "usage_rollup", "darwin", "x64",   "1.5.0", 20, 0, {kind:"mcp_tool", name:"codegraph_explore", count:5, error_count:0, client_name:"Cursor"}],
+  [main, M[1], "usage_rollup", "darwin", "x64",   "1.5.0", 20, 0, {kind:"mcp_tool", name:"projectmap_explore", count:5, error_count:0, client_name:"Cursor"}],
   [main, M[2], "install",      "linux",  "x64",   "1.4.1", 22, 1, {targets:["claude"], scope:"global", kind:"upgrade"}],
   [main, M[2], "uninstall",    "linux",  "x64",   "1.4.1", 22, 1, {targets:["claude"]}],
   [reset, M[3], "index",       "darwin", "arm64", "1.5.0", 22, 0, {languages:["python"], file_count_bucket:"<100", duration_bucket:"<10s"}],
@@ -141,7 +141,7 @@ const rows = [
   [missed, M[5], "index",      "win32",  "x64",   "1.5.0", 22, 0, {languages:["go"], file_count_bucket:"<100", duration_bucket:"<10s"}],
 ];
 for (const [day, m, event, os, arch, version, node, ci, props] of rows) {
-  out.push(`INSERT INTO events (received_at, ts, day, event, machine_id, codegraph_version, os, arch, node_major, ci, schema_version, props)
+  out.push(`INSERT INTO events (received_at, ts, day, event, machine_id, projectmap_version, os, arch, node_major, ci, schema_version, props)
     VALUES (${sq(day + "T12:00:00.000Z")}, ${sq(day + "T12:00:00.000Z")}, ${sq(day)}, ${sq(event)}, ${sq(m)},
             ${sq(version)}, ${sq(os)}, ${sq(arch)}, ${node}, ${ci}, 1, ${sq(JSON.stringify(props))});`);
 }
@@ -150,8 +150,8 @@ for (const [day, m, event, os, arch, version, node, ci, props] of rows) {
 // Usage for M[1] (in the rows above) is a LEGACY row in `events`, as stored before
 // migrations/0003 — the rollup has to fold it in before counting.
 out.push(`INSERT INTO usage_daily (day, machine_id, kind, name, client_name, client_version,
-            codegraph_version, os, arch, node_major, count, error_count)
-          VALUES (${[main, M[0], "mcp_tool", "codegraph_explore", "Claude Code", "",
+            projectmap_version, os, arch, node_major, count, error_count)
+          VALUES (${[main, M[0], "mcp_tool", "projectmap_explore", "Claude Code", "",
                      "1.5.0", "darwin", "arm64", "22"].map(sq).join(", ")}, 10, 2);`);
 // A usage counter past the retention window: the purge must take it.
 out.push(`INSERT INTO usage_daily (day, machine_id, kind, name, count, error_count)
@@ -307,14 +307,14 @@ echo "daily_dim_counts"
 is "os / index / darwin" "2/2" "$(dim "$DAY_MAIN" index os darwin)"
 is "os / usage_rollup / darwin sums counts" "15/2" "$(dim "$DAY_MAIN" usage_rollup os darwin)"
 is "arch / uninstall / x64" "1/1" "$(dim "$DAY_MAIN" uninstall arch x64)"
-is "codegraph_version / index / 1.5.0" "2/2" "$(dim "$DAY_MAIN" index codegraph_version 1.5.0)"
+is "projectmap_version / index / 1.5.0" "2/2" "$(dim "$DAY_MAIN" index projectmap_version 1.5.0)"
 is "node_major / install / 22 (stored as text)" "2/2" "$(dim "$DAY_MAIN" install node_major 22)"
 is "file_count_bucket / index / 100-1k" "1/1" "$(dim "$DAY_MAIN" index file_count_bucket 100-1k)"
 is "duration_bucket / index / 10-60s" "2/2" "$(dim "$DAY_MAIN" index duration_bucket 10-60s)"
 is "scope / install / global" "1/1" "$(dim "$DAY_MAIN" install scope global)"
 is "kind / install / fresh" "1/1" "$(dim "$DAY_MAIN" install kind fresh)"
 is "kind / usage_rollup / mcp_tool (same dim, other event)" "15/2" "$(dim "$DAY_MAIN" usage_rollup kind mcp_tool)"
-is "name / usage_rollup / codegraph_explore" "15/2" "$(dim "$DAY_MAIN" usage_rollup name codegraph_explore)"
+is "name / usage_rollup / projectmap_explore" "15/2" "$(dim "$DAY_MAIN" usage_rollup name projectmap_explore)"
 is "client_name / usage_rollup / Claude Code" "10/1" "$(dim "$DAY_MAIN" usage_rollup client_name 'Claude Code')"
 # languages and targets are JSON arrays: one row per element, counted once per event.
 is "language / index / typescript (unnested, 2 events)" "2/2" "$(dim "$DAY_MAIN" index language typescript)"
@@ -323,7 +323,7 @@ is "target / install / claude (unnested, 2 events)" "2/2" "$(dim "$DAY_MAIN" ins
 is "target / install / cursor" "1/1" "$(dim "$DAY_MAIN" install target cursor)"
 is "target / uninstall / claude" "1/1" "$(dim "$DAY_MAIN" uninstall target claude)"
 # Only groups with at least one error are stored, so machines = machines that saw one.
-is "name_error / usage_rollup / codegraph_explore" "2/1" "$(dim "$DAY_MAIN" usage_rollup name_error codegraph_explore)"
+is "name_error / usage_rollup / projectmap_explore" "2/1" "$(dim "$DAY_MAIN" usage_rollup name_error projectmap_explore)"
 is "no dimension row for a machine with no errors" "" "$(dim "$DAY_MAIN" usage_rollup name_error nothing)"
 is "40 dimension rows in total (no strays, no doubles)" 40 \
    "$(q "select count(*) from daily_dim_counts where day='$DAY_MAIN'")"

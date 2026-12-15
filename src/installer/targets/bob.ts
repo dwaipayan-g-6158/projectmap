@@ -20,7 +20,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { AgentTarget, DetectionResult, InstallOptions, Location, WriteResult } from './types';
-import { hasCodegraphServer, removeCodegraphServer, upsertCodegraphServer } from './json-config';
+import { hasProjectmapServer, removeProjectmapServer, upsertProjectmapServer } from './json-config';
 import { getStdioServerConfig } from './shared';
 
 function configDir(loc: Location): string {
@@ -48,21 +48,21 @@ class BobTarget implements AgentTarget {
     const file = mcpJsonPath(loc);
     return {
       installed: fs.existsSync(configDir(loc)),
-      alreadyConfigured: hasCodegraphServer(file),
+      alreadyConfigured: hasProjectmapServer(file),
       configPath: file,
     };
   }
 
   install(loc: Location, _opts: InstallOptions): WriteResult {
-    return { files: [upsertCodegraphServer(mcpJsonPath(loc), getStdioServerConfig())] };
+    return { files: [upsertProjectmapServer(mcpJsonPath(loc), getStdioServerConfig())] };
   }
 
   uninstall(loc: Location): WriteResult {
-    return { files: [removeCodegraphServer(mcpJsonPath(loc))] };
+    return { files: [removeProjectmapServer(mcpJsonPath(loc))] };
   }
 
   printConfig(loc: Location): string {
-    const snippet = JSON.stringify({ mcpServers: { codegraph: getStdioServerConfig() } }, null, 2);
+    const snippet = JSON.stringify({ mcpServers: { projectmap: getStdioServerConfig() } }, null, 2);
     return `# Add to ${mcpJsonPath(loc)}\n\n${snippet}\n`;
   }
 

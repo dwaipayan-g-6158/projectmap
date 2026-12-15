@@ -1,5 +1,5 @@
 /**
- * codegraph telemetry dashboard — stats.getcodegraph.com
+ * projectmap telemetry dashboard — stats.getcodegraph.com
  *
  * The private counterpart to `telemetry-worker/`: that one writes events into
  * D1, this one reads them back for the two people who look at the numbers.

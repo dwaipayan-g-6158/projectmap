@@ -1,11 +1,11 @@
 # ArkTS kernel port — the bug-for-bug checklist
 
 **Status: PORT COMPLETE (2026-11-30)** — every gate passed (§Results). ArkTS is a dialect of the TypeScript / JavaScript
-walker (`codegraph-kernel/src/tsjs/`), not a walker of its own.
+walker (`projectmap-kernel/src/tsjs/`), not a walker of its own.
 Survey basis: every TS-side branch an `.ets` file exercises, with file:line
 anchors as of base **`b6ed1a5c`** (main once VB.NET had landed). Every
 behaviour claim below was **probed against the real `dist/` extractor**
-(`CODEGRAPH_KERNEL=0`, the shipped wasm): the probe sources and outputs are in
+(`PROJECTMAP_KERNEL=0`, the shipped wasm): the probe sources and outputs are in
 the kit (`D:\cgwork\rkport\arkts\probe\` — `cst.cjs` prints the tree,
 `extract.cjs` the reference result, `scan.cjs` the per-repo error incidence and
 shape census; `torture-ts.{ts,arkts}.ref.txt` is the same source extracted as
@@ -326,7 +326,7 @@ no gate project holds a `.vb` file).
    with errors (`probe/scan.cjs`, same list). The samples clone is sparse:
    `**/resources/rawfile/**` (binary assets whose names collide by case on
    Windows) is left out; every `.ets` and `.ts` file is present.
-4. **Full-index dumps**, `codegraph init -y` per arm (own `CODEGRAPH_DIR`,
+4. **Full-index dumps**, `projectmap init -y` per arm (own `PROJECTMAP_DIR`,
    private `HOME`, telemetry/update/daemon off), every step exit 0:
    HarmoneyOpenEye **identical**, 10,661 lines; CoolMallArkTS **identical**,
    25,798 lines; samples `code/BasicFeature` (copied out: 6,606 files, 2,114

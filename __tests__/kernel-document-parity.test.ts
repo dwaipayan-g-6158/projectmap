@@ -36,7 +36,7 @@
  * TreeSitterExtractor` on the wrapped text (sweep: `--lang razor`).
  *
  * The corpus sweep is scripts/kernel-parity.mjs (`--lang svelte`, `--lang vue`, `--lang cfml`). Skips when
- * no kernel binary is staged; CODEGRAPH_KERNEL_EXPECT=1 turns that into a
+ * no kernel binary is staged; PROJECTMAP_KERNEL_EXPECT=1 turns that into a
  * failure (kernel-scaffold.test.ts).
  */
 
@@ -97,10 +97,10 @@ import type { ExtractionResult, Language } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -130,7 +130,7 @@ function expectSame(label: string, actual: ExtractionResult, expected: Extractio
   expect(JSON.stringify(actual.errors), `${label}: errors`).toBe(JSON.stringify(expected.errors));
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 /** A budget no test reaches by the clock (the timeout pin passes 0). */
@@ -197,8 +197,8 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Svelte', () => {
 
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    delete process.env.CODEGRAPH_KERNEL;
-    delete process.env.CODEGRAPH_KERNEL_LANGS;
+    delete process.env.PROJECTMAP_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL_LANGS;
     resetKernelForTests();
     kernel = getKernel()!;
   });
@@ -221,9 +221,9 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Svelte', () => {
     expectSame(filePath, viaKernel!, reference);
 
     const routed = extractFromSource(filePath, source, 'svelte');
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const unrouted = extractFromSource(filePath, source, 'svelte');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expectSame(`${filePath} (extractFromSource)`, routed, unrouted);
     return viaKernel!;
   }
@@ -379,7 +379,7 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Svelte', () => {
 
     // part-errors (a part's walker wrote an error the document cannot read as
     // values) has no text that reaches it, as no walker writes one: the Rust
-    // unit test `a_part_error_is_read_or_defers` (codegraph-kernel/src/doc/parts.rs) pins it.
+    // unit test `a_part_error_is_read_or_defers` (projectmap-kernel/src/doc/parts.rs) pins it.
   });
 
   describe('parts read alone', () => {
@@ -566,22 +566,22 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Svelte', () => {
       expect(tryKernelExtract('src/R.svelte', text, 'svelte')).not.toBeNull();
     });
 
-    it('the kill switch keeps the TypeScript path, alone and with CODEGRAPH_KERNEL_LANGS=all', () => {
-      process.env.CODEGRAPH_KERNEL = '0';
+    it('the kill switch keeps the TypeScript path, alone and with PROJECTMAP_KERNEL_LANGS=all', () => {
+      process.env.PROJECTMAP_KERNEL = '0';
       expect(kernelRoutes('svelte')).toBe(false);
       expect(tryKernelExtract('src/R.svelte', text, 'svelte')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('svelte')).toBe(false);
       expect(tryKernelExtract('src/R.svelte', text, 'svelte')).toBeNull();
     });
 
-    it('CODEGRAPH_KERNEL_LANGS routes it by name', () => {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'svelte';
+    it('PROJECTMAP_KERNEL_LANGS routes it by name', () => {
+      process.env.PROJECTMAP_KERNEL_LANGS = 'svelte';
       expect(kernelRoutes('svelte')).toBe(true);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'typescript,javascript';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'typescript,javascript';
       expect(kernelRoutes('svelte')).toBe(false);
       expect(tryKernelExtract('src/R.svelte', text, 'svelte')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('svelte')).toBe(true);
     });
 
@@ -720,8 +720,8 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Vue', () => {
 
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    delete process.env.CODEGRAPH_KERNEL;
-    delete process.env.CODEGRAPH_KERNEL_LANGS;
+    delete process.env.PROJECTMAP_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL_LANGS;
     resetKernelForTests();
     kernel = getKernel()!;
   });
@@ -743,9 +743,9 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Vue', () => {
     expectSame(filePath, viaKernel!, reference);
 
     const routed = extractFromSource(filePath, source, 'vue');
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const unrouted = extractFromSource(filePath, source, 'vue');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expectSame(`${filePath} (extractFromSource)`, routed, unrouted);
     return viaKernel!;
   }
@@ -1032,22 +1032,22 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Vue', () => {
       expect(tryKernelExtract('src/R.vue', text, 'vue')).not.toBeNull();
     });
 
-    it('the kill switch keeps the TypeScript path, alone and with CODEGRAPH_KERNEL_LANGS=all', () => {
-      process.env.CODEGRAPH_KERNEL = '0';
+    it('the kill switch keeps the TypeScript path, alone and with PROJECTMAP_KERNEL_LANGS=all', () => {
+      process.env.PROJECTMAP_KERNEL = '0';
       expect(kernelRoutes('vue')).toBe(false);
       expect(tryKernelExtract('src/R.vue', text, 'vue')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('vue')).toBe(false);
       expect(tryKernelExtract('src/R.vue', text, 'vue')).toBeNull();
     });
 
-    it('CODEGRAPH_KERNEL_LANGS routes it by name', () => {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'vue';
+    it('PROJECTMAP_KERNEL_LANGS routes it by name', () => {
+      process.env.PROJECTMAP_KERNEL_LANGS = 'vue';
       expect(kernelRoutes('vue')).toBe(true);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'typescript,javascript,svelte';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'typescript,javascript,svelte';
       expect(kernelRoutes('vue')).toBe(false);
       expect(tryKernelExtract('src/R.vue', text, 'vue')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('vue')).toBe(true);
     });
 
@@ -1155,8 +1155,8 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Astro', () => {
 
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    delete process.env.CODEGRAPH_KERNEL;
-    delete process.env.CODEGRAPH_KERNEL_LANGS;
+    delete process.env.PROJECTMAP_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL_LANGS;
     resetKernelForTests();
     kernel = getKernel()!;
   });
@@ -1178,9 +1178,9 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Astro', () => {
     expectSame(filePath, viaKernel!, reference);
 
     const routed = extractFromSource(filePath, source, 'astro');
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const unrouted = extractFromSource(filePath, source, 'astro');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expectSame(`${filePath} (extractFromSource)`, routed, unrouted);
     return viaKernel!;
   }
@@ -1373,22 +1373,22 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Astro', () => {
       expect(tryKernelExtract('src/R.astro', text, 'astro')).not.toBeNull();
     });
 
-    it('the kill switch keeps the TypeScript path, alone and with CODEGRAPH_KERNEL_LANGS=all', () => {
-      process.env.CODEGRAPH_KERNEL = '0';
+    it('the kill switch keeps the TypeScript path, alone and with PROJECTMAP_KERNEL_LANGS=all', () => {
+      process.env.PROJECTMAP_KERNEL = '0';
       expect(kernelRoutes('astro')).toBe(false);
       expect(tryKernelExtract('src/R.astro', text, 'astro')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('astro')).toBe(false);
       expect(tryKernelExtract('src/R.astro', text, 'astro')).toBeNull();
     });
 
-    it('CODEGRAPH_KERNEL_LANGS routes it by name', () => {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'astro';
+    it('PROJECTMAP_KERNEL_LANGS routes it by name', () => {
+      process.env.PROJECTMAP_KERNEL_LANGS = 'astro';
       expect(kernelRoutes('astro')).toBe(true);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'typescript,svelte';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'typescript,svelte';
       expect(kernelRoutes('astro')).toBe(false);
       expect(tryKernelExtract('src/R.astro', text, 'astro')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('astro')).toBe(true);
     });
 
@@ -1509,8 +1509,8 @@ describe.skipIf(!kernelBuilt)('kernel document parity: CFML', () => {
 
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    delete process.env.CODEGRAPH_KERNEL;
-    delete process.env.CODEGRAPH_KERNEL_LANGS;
+    delete process.env.PROJECTMAP_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL_LANGS;
     resetKernelForTests();
     kernel = getKernel()!;
   });
@@ -1535,9 +1535,9 @@ describe.skipIf(!kernelBuilt)('kernel document parity: CFML', () => {
     expectSame(filePath, viaKernel!, reference(filePath, source, language));
 
     const routed = extractFromSource(filePath, source, language);
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const unrouted = extractFromSource(filePath, source, language);
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expectSame(`${filePath} (extractFromSource)`, routed, unrouted);
     return viaKernel!;
   }
@@ -1747,31 +1747,31 @@ describe.skipIf(!kernelBuilt)('kernel document parity: CFML', () => {
       }
     });
 
-    it('the kill switch keeps the TypeScript path, alone and with CODEGRAPH_KERNEL_LANGS=all', () => {
-      process.env.CODEGRAPH_KERNEL = '0';
+    it('the kill switch keeps the TypeScript path, alone and with PROJECTMAP_KERNEL_LANGS=all', () => {
+      process.env.PROJECTMAP_KERNEL = '0';
       expect(kernelRoutes('cfml')).toBe(false);
       expect(tryKernelExtract('m/R.cfc', tags, 'cfml', 'cfml')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('cfml')).toBe(false);
       expect(tryKernelExtract('l/r.cfs', script, 'cfscript', 'cfml')).toBeNull();
     });
 
-    it('CODEGRAPH_KERNEL_LANGS: cfml routes the documents, cfscript the parts alone', () => {
+    it('PROJECTMAP_KERNEL_LANGS: cfml routes the documents, cfscript the parts alone', () => {
       // `cfml` without `cfscript`: every CFML file is a document; its parts are read inside it.
-      process.env.CODEGRAPH_KERNEL_LANGS = 'cfml';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'cfml';
       expect(kernelRoutes('cfml')).toBe(true);
       expect(kernelRoutes('cfscript')).toBe(false);
       for (const [p, t] of [['m/R.cfc', tags], ['v/r.cfm', tags], ['l/r.cfs', script]] as const) {
         expect(tryKernelExtract(p, t, cfmlLanguage(p), 'cfml'), p).not.toBeNull();
       }
       // `cfscript` without `cfml`: no document; the CFML extractor reads each file, its cfscript parts through the kernel.
-      process.env.CODEGRAPH_KERNEL_LANGS = 'cfscript';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'cfscript';
       expect(kernelRoutes('cfml')).toBe(false);
       for (const [p, t] of [['m/R.cfc', tags], ['v/r.cfm', tags], ['l/r.cfs', script]] as const) {
         expect(tryKernelExtract(p, t, cfmlLanguage(p), 'cfml'), p).toBeNull();
       }
       expect(tryKernelExtract('l/r.cfs', script, 'cfscript')).not.toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('cfml')).toBe(true);
     });
 
@@ -1851,7 +1851,7 @@ describe.skipIf(!kernelBuilt)('kernel document parity: CFML', () => {
 
 /**
  * MyBatis and iBatis mapper XML: every `.xml` file is a document of kind
- * `mybatis` in an `xml` file (mybatis-extractor.ts, codegraph-kernel/src/doc/
+ * `mybatis` in an `xml` file (mybatis-extractor.ts, projectmap-kernel/src/doc/
  * mybatis.rs). No parts: the kernel scans the text itself, its comments
  * blanked first, and must give what the MyBatisExtractor gives, in emission
  * order. XML that is no mapper gives the file node alone.
@@ -1919,8 +1919,8 @@ describe.skipIf(!kernelBuilt)('kernel document parity: MyBatis', () => {
 
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    delete process.env.CODEGRAPH_KERNEL;
-    delete process.env.CODEGRAPH_KERNEL_LANGS;
+    delete process.env.PROJECTMAP_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL_LANGS;
     resetKernelForTests();
     kernel = getKernel()!;
   });
@@ -1942,9 +1942,9 @@ describe.skipIf(!kernelBuilt)('kernel document parity: MyBatis', () => {
     expectSame(filePath, viaKernel!, reference);
 
     const routed = extractFromSource(filePath, source, 'xml');
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const unrouted = extractFromSource(filePath, source, 'xml');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expectSame(`${filePath} (extractFromSource)`, routed, unrouted);
     return viaKernel!;
   }
@@ -2078,23 +2078,23 @@ describe.skipIf(!kernelBuilt)('kernel document parity: MyBatis', () => {
       expect(tryKernelExtract('src/R.xml', text, 'xml')).not.toBeNull();
     });
 
-    it('the kill switch keeps the TypeScript path, alone and with CODEGRAPH_KERNEL_LANGS=all', () => {
-      process.env.CODEGRAPH_KERNEL = '0';
+    it('the kill switch keeps the TypeScript path, alone and with PROJECTMAP_KERNEL_LANGS=all', () => {
+      process.env.PROJECTMAP_KERNEL = '0';
       expect(kernelRoutes('xml')).toBe(false);
       expect(tryKernelExtract('src/R.xml', text, 'xml')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('xml')).toBe(false);
       expect(tryKernelExtract('src/R.xml', text, 'xml')).toBeNull();
     });
 
-    it('CODEGRAPH_KERNEL_LANGS routes it by name', () => {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'xml';
+    it('PROJECTMAP_KERNEL_LANGS routes it by name', () => {
+      process.env.PROJECTMAP_KERNEL_LANGS = 'xml';
       expect(kernelRoutes('xml')).toBe(true);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'svelte,java';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'svelte,java';
       expect(kernelRoutes('xml')).toBe(false);
       expect(tryKernelExtract('src/R.xml', text, 'xml')).toBeNull();
       expectSame('not routed', extractFromSource('src/R.xml', text, 'xml'), new MyBatisExtractor('src/R.xml', text).extract());
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('xml')).toBe(true);
     });
 
@@ -2145,7 +2145,7 @@ describe.skipIf(!kernelBuilt)('kernel document parity: MyBatis', () => {
 
 /**
  * Liquid: a template, or a Shopify theme's JSON template or section group (a
- * path ending in `.json`), read whole by the kernel (codegraph-kernel/src/doc/
+ * path ending in `.json`), read whole by the kernel (projectmap-kernel/src/doc/
  * liquid.rs) as liquid-extractor.ts reads it. It has no parts. Each text is
  * read as written, with CRLF line ends and with a byte order mark.
  */
@@ -2230,8 +2230,8 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Liquid', () => {
 
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    delete process.env.CODEGRAPH_KERNEL;
-    delete process.env.CODEGRAPH_KERNEL_LANGS;
+    delete process.env.PROJECTMAP_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL_LANGS;
     resetKernelForTests();
     kernel = getKernel()!;
   });
@@ -2253,9 +2253,9 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Liquid', () => {
     expectSame(filePath, viaKernel!, reference);
 
     const routed = extractFromSource(filePath, source, 'liquid');
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const unrouted = extractFromSource(filePath, source, 'liquid');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expectSame(`${filePath} (extractFromSource)`, routed, unrouted);
     return viaKernel!;
   }
@@ -2463,22 +2463,22 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Liquid', () => {
       expect(tryKernelExtract('snippets/r.liquid', text, 'liquid')).not.toBeNull();
     });
 
-    it('the kill switch keeps the TypeScript path, alone and with CODEGRAPH_KERNEL_LANGS=all', () => {
-      process.env.CODEGRAPH_KERNEL = '0';
+    it('the kill switch keeps the TypeScript path, alone and with PROJECTMAP_KERNEL_LANGS=all', () => {
+      process.env.PROJECTMAP_KERNEL = '0';
       expect(kernelRoutes('liquid')).toBe(false);
       expect(tryKernelExtract('snippets/r.liquid', text, 'liquid')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('liquid')).toBe(false);
       expect(tryKernelExtract('snippets/r.liquid', text, 'liquid')).toBeNull();
     });
 
-    it('CODEGRAPH_KERNEL_LANGS routes it by name', () => {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'liquid';
+    it('PROJECTMAP_KERNEL_LANGS routes it by name', () => {
+      process.env.PROJECTMAP_KERNEL_LANGS = 'liquid';
       expect(kernelRoutes('liquid')).toBe(true);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'svelte';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'svelte';
       expect(kernelRoutes('liquid')).toBe(false);
       expect(tryKernelExtract('snippets/r.liquid', text, 'liquid')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('liquid')).toBe(true);
     });
 
@@ -2572,8 +2572,8 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Delphi forms', () => {
 
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    delete process.env.CODEGRAPH_KERNEL;
-    delete process.env.CODEGRAPH_KERNEL_LANGS;
+    delete process.env.PROJECTMAP_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL_LANGS;
     resetKernelForTests();
     kernel = getKernel()!;
   });
@@ -2603,9 +2603,9 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Delphi forms', () => {
     expect(commonJsRequireRefs(filePath, source, 'pascal')).toEqual([]);
 
     const routed = extractFromSource(filePath, source, 'pascal');
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const unrouted = extractFromSource(filePath, source, 'pascal');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expectSame(`${filePath} (extractFromSource)`, routed, unrouted);
     return viaKernel!;
   }
@@ -2775,26 +2775,26 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Delphi forms', () => {
       assertFormParity('src/A.dfm', attributed);
     });
 
-    it('the kill switch keeps DfmExtractor, alone and with CODEGRAPH_KERNEL_LANGS=all', () => {
-      process.env.CODEGRAPH_KERNEL = '0';
+    it('the kill switch keeps DfmExtractor, alone and with PROJECTMAP_KERNEL_LANGS=all', () => {
+      process.env.PROJECTMAP_KERNEL = '0';
       expect(kernelRoutes('pascal')).toBe(false);
       expect(tryKernelExtract('src/R.dfm', form, 'pascal')).toBeNull();
       expect(tryKernelExtractRaw('src/R.dfm', form, 'pascal')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('pascal')).toBe(false);
       expect(tryKernelExtract('src/R.dfm', form, 'pascal')).toBeNull();
       expectSame('kill switch', extractFromSource('src/R.dfm', form, 'pascal'), new DfmExtractor('src/R.dfm', form).extract());
     });
 
-    it('CODEGRAPH_KERNEL_LANGS routes forms with Pascal, by name', () => {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'pascal';
+    it('PROJECTMAP_KERNEL_LANGS routes forms with Pascal, by name', () => {
+      process.env.PROJECTMAP_KERNEL_LANGS = 'pascal';
       expect(tryKernelExtract('src/R.dfm', form, 'pascal')).not.toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'typescript,svelte';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'typescript,svelte';
       expect(kernelRoutes('pascal')).toBe(false);
       expect(tryKernelExtract('src/R.dfm', form, 'pascal')).toBeNull();
       expect(tryKernelExtractRaw('src/R.dfm', form, 'pascal')).toBeNull();
       expectSame('not routed', extractFromSource('src/R.dfm', form, 'pascal'), new DfmExtractor('src/R.dfm', form).extract());
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(tryKernelExtract('src/R.dfm', form, 'pascal')).not.toBeNull();
     });
 
@@ -2902,8 +2902,8 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Razor', () => {
 
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-    delete process.env.CODEGRAPH_KERNEL;
-    delete process.env.CODEGRAPH_KERNEL_LANGS;
+    delete process.env.PROJECTMAP_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL_LANGS;
     resetKernelForTests();
     kernel = getKernel()!;
   });
@@ -2924,9 +2924,9 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Razor', () => {
     expectSame(filePath, viaKernel!, new RazorExtractor(filePath, source).extract());
 
     const routed = extractFromSource(filePath, source, 'razor');
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const unrouted = extractFromSource(filePath, source, 'razor');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expectSame(`${filePath} (extractFromSource)`, routed, unrouted);
     return viaKernel!;
   }
@@ -3194,22 +3194,22 @@ describe.skipIf(!kernelBuilt)('kernel document parity: Razor', () => {
       expect(tryKernelExtract('Views/R.cshtml', text, 'razor')).not.toBeNull();
     });
 
-    it('the kill switch keeps the TypeScript path, alone and with CODEGRAPH_KERNEL_LANGS=all', () => {
-      process.env.CODEGRAPH_KERNEL = '0';
+    it('the kill switch keeps the TypeScript path, alone and with PROJECTMAP_KERNEL_LANGS=all', () => {
+      process.env.PROJECTMAP_KERNEL = '0';
       expect(kernelRoutes('razor')).toBe(false);
       expect(tryKernelExtract('Pages/R.razor', text, 'razor')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('razor')).toBe(false);
       expect(tryKernelExtract('Pages/R.razor', text, 'razor')).toBeNull();
     });
 
-    it('CODEGRAPH_KERNEL_LANGS routes it by name', () => {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'razor';
+    it('PROJECTMAP_KERNEL_LANGS routes it by name', () => {
+      process.env.PROJECTMAP_KERNEL_LANGS = 'razor';
       expect(kernelRoutes('razor')).toBe(true);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'csharp,svelte';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'csharp,svelte';
       expect(kernelRoutes('razor')).toBe(false);
       expect(tryKernelExtract('Pages/R.razor', text, 'razor')).toBeNull();
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(kernelRoutes('razor')).toBe(true);
     });
 

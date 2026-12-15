@@ -1,15 +1,15 @@
 'use strict';
 //
-// Programmatic / embedded SDK entry for @colbymchenry/codegraph (issue #354).
+// Programmatic / embedded SDK entry for @dwaipayan-g-6158/projectmap (issue #354).
 //
 // The CLI/MCP `bin` (npm-shim.js) execs the per-platform bundle's OWN Node 24 so
 // the tool never depends on the user's runtime. Embedded library consumers are
 // the opposite case: they already run their own Node and just want the compiled
-// API — `require("@colbymchenry/codegraph")` returning the CodeGraph class et al.
+// API — `require("@dwaipayan-g-6158/projectmap")` returning the ProjectMap class et al.
 //
 // The compiled library + its production dependencies (web-tree-sitter,
 // tree-sitter-wasms, …) ship INSIDE the per-platform bundle, at
-//   @colbymchenry/codegraph-<platform>-<arch>/lib/dist/index.js
+//   @dwaipayan-g-6158/projectmap-<platform>-<arch>/lib/dist/index.js
 // (with the deps in the sibling lib/node_modules). Re-exporting that bundle keeps
 // the main package thin — no second 50 MB copy of the grammars — while making the
 // SDK work in the consumer's process. Types are a separate concern: the main
@@ -28,7 +28,7 @@ var os = require('os');
 var fs = require('fs');
 
 var target = process.platform + '-' + process.arch; // e.g. darwin-arm64, linux-x64
-var pkg = '@colbymchenry/codegraph-' + target;
+var pkg = '@dwaipayan-g-6158/projectmap-' + target;
 
 module.exports = require(resolveLibrary());
 
@@ -51,21 +51,21 @@ function resolveLibrary() {
   if (cached) return cached;
 
   throw new Error(
-    'codegraph: the programmatic API is unavailable because the platform bundle\n' +
+    'projectmap: the programmatic API is unavailable because the platform bundle\n' +
     '(' + pkg + ') is not installed.\n' +
     'The compiled library ships inside that per-platform optional dependency.\n' +
     'Fixes:\n' +
     '  - install from the official npm registry so the matching bundle is fetched:\n' +
-    '      npm i @colbymchenry/codegraph --registry=https://registry.npmjs.org\n' +
-    '  - or run the CLI once (e.g. `npx @colbymchenry/codegraph status`) to\n' +
-    '    self-heal the bundle into ~/.codegraph, then require() will find it.'
+    '      npm i @dwaipayan-g-6158/projectmap --registry=https://registry.npmjs.org\n' +
+    '  - or run the CLI once (e.g. `npx @dwaipayan-g-6158/projectmap status`) to\n' +
+    '    self-heal the bundle into ~/.projectmap, then require() will find it.'
   );
 }
 
 function cachedLibrary() {
   try {
     var version = require(path.join(__dirname, 'package.json')).version;
-    var base = process.env.CODEGRAPH_INSTALL_DIR || path.join(os.homedir(), '.codegraph');
+    var base = process.env.PROJECTMAP_INSTALL_DIR || path.join(os.homedir(), '.projectmap');
     var lib = path.join(base, 'bundles', target + '-' + version, 'lib', 'dist', 'index.js');
     if (fs.existsSync(lib)) return lib;
   } catch (e) {

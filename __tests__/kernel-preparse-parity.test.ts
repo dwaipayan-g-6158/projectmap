@@ -11,12 +11,12 @@
  * The reference is the TypeScript hook: the kernel's hook must write the same
  * text unit for unit (`debugPreParse`, each named function alone through
  * `debugPreParseStep`), and the extraction with the route on must equal
- * `CODEGRAPH_KERNEL=0` in full objects and emission order.
+ * `PROJECTMAP_KERNEL=0` in full objects and emission order.
  *
  * Sections:
  *   1. The contract and the route: the list, the default route applying the
  *      hook in the kernel, the hoist for a language not in the list, an older
- *      contract (no list), the kill switch, CODEGRAPH_KERNEL_LANGS, a deferred
+ *      contract (no list), the kill switch, PROJECTMAP_KERNEL_LANGS, a deferred
  *      and a timed-out file (the kernel never asked twice, the fallback reading
  *      the reference's text), a document and its parts, a part read one by
  *      one, a stub of the hook.
@@ -83,7 +83,7 @@
  *      hook wrote.
  *
  * Every line-end variant is made in memory, so no checkout can normalize it
- * away. Skips when no kernel binary is staged; CODEGRAPH_KERNEL_EXPECT=1
+ * away. Skips when no kernel binary is staged; PROJECTMAP_KERNEL_EXPECT=1
  * turns that into a failure (kernel-scaffold.test.ts).
  */
 
@@ -146,10 +146,10 @@ import { pushAll } from '../src/utils';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -201,16 +201,16 @@ const VARIANTS: Array<[string, (t: string) => string]> = [
   ['no final newline', (t) => t.replace(/\n$/, '')],
 ];
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS', 'CODEGRAPH_PARSE_TIMEOUT_MS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS', 'PROJECTMAP_PARSE_TIMEOUT_MS'] as const;
 let savedEnv: Record<string, string | undefined> = {};
 
 /** The reference: the engine with the kill switch on. */
 function reference(filePath: string, text: string, language: Language): ExtractionResult {
-  process.env.CODEGRAPH_KERNEL = '0';
+  process.env.PROJECTMAP_KERNEL = '0';
   try {
     return extractFromSource(filePath, text, language);
   } finally {
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
   }
 }
 
@@ -571,33 +571,33 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
       expect(tryKernelExtractRaw('src/index.ts', barrel, 'typescript')).not.toBeNull();
     });
 
-    it('the kill switch and CODEGRAPH_KERNEL_LANGS', () => {
+    it('the kill switch and PROJECTMAP_KERNEL_LANGS', () => {
       for (const langs of [undefined, 'all']) {
-        process.env.CODEGRAPH_KERNEL = '0';
-        if (langs) process.env.CODEGRAPH_KERNEL_LANGS = langs;
+        process.env.PROJECTMAP_KERNEL = '0';
+        if (langs) process.env.PROJECTMAP_KERNEL_LANGS = langs;
         for (const language of ['csharp', 'typescript', 'tsx', 'kotlin', 'php', 'swift', 'vbnet', 'cobol', 'c', 'javascript', 'jsx', 'cpp', 'objc'] as const) {
           expect(kernelAppliesPreParse(language), language).toBe(false);
           const direct = kernelCalls(() => tryKernelExtract('src/a.ts', TS_TEXT, language));
           expect(direct.value).toBeNull();
           expect(direct.calls).toEqual([]);
         }
-        delete process.env.CODEGRAPH_KERNEL;
-        delete process.env.CODEGRAPH_KERNEL_LANGS;
+        delete process.env.PROJECTMAP_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL_LANGS;
       }
-      process.env.CODEGRAPH_KERNEL_LANGS = 'java';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'java';
       expect(kernelRoutes('typescript')).toBe(false);
       const off = kernelCalls(() => tryKernelExtract('src/a.ts', TS_TEXT, 'typescript'));
       expect(off.value).toBeNull();
       expect(off.calls).toEqual([]);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'typescript';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'typescript';
       const on = kernelCalls(() => tryKernelExtract('src/a.ts', TS_TEXT, 'typescript'));
       expect(on.calls.map((c) => c.fn)).toEqual(['extractFileAsWritten']);
       expect(kernelCalls(() => tryKernelExtract('src/A.cs', CS_TEXT, 'csharp')).calls).toEqual([]);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'javascript';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'javascript';
       expect(kernelCalls(() => tryKernelExtract('src/a.js', JS_TEXT, 'javascript')).calls.map((c) => c.fn)).toEqual(['extractFileAsWritten']);
       expect(kernelCalls(() => tryKernelExtract('src/a.jsx', JS_TEXT, 'jsx')).calls).toEqual([]);
       expect(kernelCalls(() => tryKernelExtract('src/A.kt', KT_TEXT, 'kotlin')).calls).toEqual([]);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'kotlin';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'kotlin';
       const kt = kernelCalls(() => tryKernelExtract('src/A.kt', KT_TEXT, 'kotlin'));
       expect(kt.calls).toEqual([{ fn: 'extractFileAsWritten', language: 'kotlin', content: KT_TEXT }]);
       expectSame('kotlin by name', kt.value!, reference('src/A.kt', KT_TEXT, 'kotlin'));
@@ -755,10 +755,10 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
         expect(seen).toEqual([[hook('pascal', 'src/U2.pas', text), text]]);
       });
       // The kill switch: no kernel call.
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       expect(kernelAppliesPreParse('pascal')).toBe(false);
       expect(kernelCalls(() => tryKernelExtract('src/U3.pas', text, 'pascal')).calls).toEqual([]);
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
       // A Delphi form is a document read as written by its reader, never given the hook.
       const form = fixture('torture.dfm');
       const routed = kernelCalls(() => tryKernelExtract('src/Main.dfm', form, 'pascal'));
@@ -1386,7 +1386,7 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
       const out = refHook(text);
       expect(text.length).toBeGreaterThanOrEqual(100_000);
       expect(out.length).toBeLessThan(100_000);
-      process.env.CODEGRAPH_PARSE_TIMEOUT_MS = '1';
+      process.env.PROJECTMAP_PARSE_TIMEOUT_MS = '1';
       try {
         const expected = reference('src/budget.c', text, 'c');
         expect(expected.errors.map((e) => e.message)).toEqual(['Parse timed out after 1ms']);
@@ -1396,7 +1396,7 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
         // The retry answers from the timeout memo with the same budget.
         expect(JSON.stringify(tryKernelExtract('src/budget.c', text, 'c')!.errors)).toBe(JSON.stringify(expected.errors));
       } finally {
-        delete process.env.CODEGRAPH_PARSE_TIMEOUT_MS;
+        delete process.env.PROJECTMAP_PARSE_TIMEOUT_MS;
       }
     });
 
@@ -1639,7 +1639,7 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
       expect(text.length).toBeGreaterThanOrEqual(100_000);
       expect(out.length).toBeLessThan(100_000);
       expect(kernelHook('cpp', 'src/budget.cu', text)).toBe(out);
-      process.env.CODEGRAPH_PARSE_TIMEOUT_MS = '1';
+      process.env.PROJECTMAP_PARSE_TIMEOUT_MS = '1';
       try {
         const expected = reference('src/budget.cu', text, 'cpp');
         expect(expected.errors.map((e) => e.message)).toEqual(['Parse timed out after 1ms']);
@@ -1647,7 +1647,7 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
         expect(viaKernel, 'a timeout is the file\'s result').not.toBeNull();
         expect(JSON.stringify(viaKernel!.errors)).toBe(JSON.stringify(expected.errors));
       } finally {
-        delete process.env.CODEGRAPH_PARSE_TIMEOUT_MS;
+        delete process.env.PROJECTMAP_PARSE_TIMEOUT_MS;
       }
     });
 
@@ -1985,17 +1985,17 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
       });
     });
 
-    it('the kill switch and CODEGRAPH_KERNEL_LANGS', () => {
+    it('the kill switch and PROJECTMAP_KERNEL_LANGS', () => {
       const text = SHAPES[0]![2];
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       expect(kernelAppliesPreParse('arkts')).toBe(false);
       expect(kernelCalls(() => tryKernelExtract('src/a.ets', text, 'arkts')).calls).toEqual([]);
-      delete process.env.CODEGRAPH_KERNEL;
-      process.env.CODEGRAPH_KERNEL_LANGS = 'typescript';
+      delete process.env.PROJECTMAP_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'typescript';
       const off = kernelCalls(() => tryKernelExtract('src/a.ets', text, 'arkts'));
       expect(off.value).toBeNull();
       expect(off.calls).toEqual([]);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'arkts';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'arkts';
       expect(kernelCalls(() => tryKernelExtract('src/a.ets', text, 'arkts')).calls.map((c) => c.fn)).toEqual(['extractFileAsWritten']);
     });
 
@@ -2074,9 +2074,9 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
       expect(getKernel()!.contractInfo().commonJsRequires).toEqual(['javascript', 'jsx', 'typescript', 'tsx']);
       for (const language of LANGS) expect(kernelWritesCommonJsRequires(language), language).toBe(true);
       for (const language of ['arkts', 'csharp', 'svelte', 'vue', 'c', 'python']) expect(kernelWritesCommonJsRequires(language), language).toBe(false);
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       for (const language of LANGS) expect(kernelWritesCommonJsRequires(language), `${language}, kill switch`).toBe(false);
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
       // An older binary: none written, whether it lists the hooks or not.
       withoutCommonJsRequires(() => {
         for (const language of LANGS) expect(kernelWritesCommonJsRequires(language), language).toBe(false);
@@ -2198,7 +2198,7 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
       const asked: Array<[string, unknown]> = [];
       kernel.extractFileAsWritten = ((...args: Parameters<NonNullable<KernelModule['extractFileAsWritten']>>) => {
         asked.push([args[2], args[5]]);
-        expect(args[4], 'the fifth argument is the parse budget\'s base').toBe(resolveParseTimeoutMs(process.env.CODEGRAPH_PARSE_TIMEOUT_MS));
+        expect(args[4], 'the fifth argument is the parse budget\'s base').toBe(resolveParseTimeoutMs(process.env.PROJECTMAP_PARSE_TIMEOUT_MS));
         return own.apply(kernel, args);
       }) as KernelModule['extractFileAsWritten'];
       try {
@@ -2269,7 +2269,7 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
     /** The reference's reads of `text` at `filePath`, in order, and its result: extractObjcpp's runs with the kernel off. */
     function referenceReads(filePath: string, text: string): { runs: Array<{ language: string; text: string }>; result: ExtractionResult } {
       const runs: Array<{ language: string; text: string }> = [];
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       try {
         const r = objcppReference().extractObjcpp(filePath, text, (t, language) => {
           runs.push({ language, text: t });
@@ -2279,7 +2279,7 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
         runs.push({ language: 'objc', text });
         return { runs, result: new TreeSitterExtractor(filePath, text, 'objc').extract() };
       } finally {
-        delete process.env.CODEGRAPH_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL;
       }
     }
 
@@ -2610,15 +2610,15 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
       }
     });
 
-    it('the kill switch and CODEGRAPH_KERNEL_LANGS: objc routes the document, cpp alone does not', () => {
+    it('the kill switch and PROJECTMAP_KERNEL_LANGS: objc routes the document, cpp alone does not', () => {
       const text = fixture('torture-objcpp.mm');
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       expect(kernelCalls(() => extractFromSource('src/k/a.mm', text, 'objc')).calls).toEqual([]);
-      delete process.env.CODEGRAPH_KERNEL;
-      process.env.CODEGRAPH_KERNEL_LANGS = 'objc';
+      delete process.env.PROJECTMAP_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'objc';
       expect(kernelCalls(() => extractFromSource('src/k/b.mm', text, 'objc')).calls.map((c) => c.fn)).toEqual(['extractDocument']);
       // Only C++ routed: no document; the C++ part through the kernel, the rest the wasm walker's.
-      process.env.CODEGRAPH_KERNEL_LANGS = 'cpp';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'cpp';
       const cppOnly = kernelCalls(() => extractFromSource('src/k/c.mm', text, 'objc'));
       expect(cppOnly.calls.map((c) => `${c.fn} ${c.language}`)).toEqual(['extractFileAsWritten cpp']);
       expectSame('cpp only', cppOnly.value, reference('src/k/c.mm', text, 'objc'));
@@ -2789,9 +2789,9 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
       expect(getKernel()!.contractInfo().cppMacroMethods).toEqual(['cpp']);
       expect(kernelMintsCppMacroMethods('cpp')).toBe(true);
       for (const language of ['c', 'objc', 'typescript', 'java']) expect(kernelMintsCppMacroMethods(language), language).toBe(false);
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       expect(kernelMintsCppMacroMethods('cpp'), 'kill switch').toBe(false);
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
       withoutMacroMethods(() => expect(kernelMintsCppMacroMethods('cpp')).toBe(false));
       withOlderContract(() => expect(kernelMintsCppMacroMethods('cpp')).toBe(false));
       // Minted only by extractFileAsWritten: a binary that applies no C++ hook mints none.
@@ -2958,15 +2958,15 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
         expect(routed.nodes.filter((n) => n.name === 'PairName' || n.name === 'g').length, `${entry}: minted`).toBeGreaterThan(0);
         expectSame(`${entry} fallback`, routed, reference(file, pairText, 'cpp'));
       }
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const killed = extractFromSource(SHAPES[0]![1], SHAPES[0]![2], 'cpp');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(kernelMintedCppMacroMethods(killed)).toBe(false);
       expectSame('kill switch', killed, reference(SHAPES[0]![1], SHAPES[0]![2], 'cpp'));
-      // C++ not routed (CODEGRAPH_KERNEL_LANGS): the wasm extractor's result, the TypeScript pass on it.
-      process.env.CODEGRAPH_KERNEL_LANGS = 'c';
+      // C++ not routed (PROJECTMAP_KERNEL_LANGS): the wasm extractor's result, the TypeScript pass on it.
+      process.env.PROJECTMAP_KERNEL_LANGS = 'c';
       const unrouted = kernelCalls(() => extractFromSource('src/unrouted.h', SHAPES[0]![2], 'cpp'));
-      delete process.env.CODEGRAPH_KERNEL_LANGS;
+      delete process.env.PROJECTMAP_KERNEL_LANGS;
       expect(unrouted.calls).toEqual([]);
       expect(kernelMintedCppMacroMethods(unrouted.value)).toBe(false);
       expectSame('not routed', unrouted.value, reference('src/unrouted.h', SHAPES[0]![2], 'cpp'));
@@ -3731,7 +3731,7 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
     });
 
     it('through the route, with a base budget of 0: the result is the reference\'s, which parses under one step more', () => {
-      process.env.CODEGRAPH_PARSE_TIMEOUT_MS = '0.5'; // floored: a base of 0 ms
+      process.env.PROJECTMAP_PARSE_TIMEOUT_MS = '0.5'; // floored: a base of 0 ms
       for (const [filePath, text, language] of [
         ['src/A.vb', vbOfLength(99_999), 'vbnet'],
         ['src/a.cob', cobolOfLength(99_000), 'cobol'],
@@ -3747,7 +3747,7 @@ describe.skipIf(!kernelBuilt)('pre-parse hooks in the kernel', () => {
     it("a timeout's result names the budget the kernel parsed under, and the memo keeps it", () => {
       const kernel = getKernel() as KernelModule;
       const own = kernel.extractFileAsWritten!;
-      process.env.CODEGRAPH_PARSE_TIMEOUT_MS = '0.5';
+      process.env.PROJECTMAP_PARSE_TIMEOUT_MS = '0.5';
       kernel.extractFileAsWritten = (() => {
         throw new Error('timeout: the parse ran past its 10000ms budget');
       }) as KernelModule['extractFileAsWritten'];

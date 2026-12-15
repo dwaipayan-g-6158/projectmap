@@ -1243,7 +1243,7 @@ export async function testRequestEdges(ctx: ResolutionContext, onYield: MaybeYie
   // test's MockMvc call by the JVM app's routes, a Laravel test's by PHP's.
   // A route in another language that also matches the path (a TypeScript
   // server's catch-all `GET /*`, say) is a different program, and an edge to
-  // it made `codegraph affected` select that suite for a change to the web
+  // it made `projectmap affected` select that suite for a change to the web
   // app's code (#3320).
   const routesFor = new Map<string, HttpRoute[]>();
   const ownRoutes = (language: string): HttpRoute[] => {

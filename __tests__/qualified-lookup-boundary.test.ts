@@ -1,20 +1,20 @@
 /**
  * A qualified symbol query names its scope whole (#2908).
  *
- * `codegraph callers Format.Price` also selected `LegacyFormat::Price`, and
+ * `projectmap callers Format.Price` also selected `LegacyFormat::Price`, and
  * merged its callers into the answer: the matcher accepted the query anywhere
  * inside the qualifiedName, so `Format::Price` matched the tail of
  * `LegacyFormat::Price`. A file named `Format.cs` holding `LegacyFormat` let it
  * in a second way, since a path qualifier could stand for any scope. The same
- * matcher serves the CLI's callers/callees/impact, `codegraph_node` and
- * `codegraph_explore`.
+ * matcher serves the CLI's callers/callees/impact, `projectmap_node` and
+ * `projectmap_explore`.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ToolHandler } from '../src/mcp/tools';
 import { matchesSymbol } from '../src/graph/symbol-lookup';
 import type { Node } from '../src/types';
@@ -80,10 +80,10 @@ describe('matchesSymbol — a qualifier names a whole scope', () => {
   });
 });
 
-describe('the #2908 repro through the CLI and codegraph_node', () => {
-  const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+describe('the #2908 repro through the CLI and projectmap_node', () => {
+  const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let handler: ToolHandler;
 
   beforeAll(async () => {
@@ -110,7 +110,7 @@ describe('the #2908 repro through the CLI and codegraph_node', () => {
         '',
       ].join('\n')
     );
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
     handler = new ToolHandler(cg);
   });
 
@@ -123,7 +123,7 @@ describe('the #2908 repro through the CLI and codegraph_node', () => {
   it('`callers Format.Price` names one definition and only its caller', () => {
     const result = spawnSync(process.execPath, [BIN, 'callers', '-p', root, '--json', '--', 'Format.Price'], {
       encoding: 'utf-8',
-      env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_WASM_RELAUNCHED: '1', NO_COLOR: '1' },
+      env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_WASM_RELAUNCHED: '1', NO_COLOR: '1' },
       timeout: 30_000,
     });
     expect(result.status, result.stderr).toBe(0);
@@ -135,10 +135,10 @@ describe('the #2908 repro through the CLI and codegraph_node', () => {
     expect(text).not.toContain('OldTotal');
   });
 
-  it('codegraph_node on `Format.Price` or `Format::Price` returns that method alone', async () => {
+  it('projectmap_node on `Format.Price` or `Format::Price` returns that method alone', async () => {
     // Format::Price is declared on line 3, LegacyFormat::Price on line 8.
     for (const symbol of ['Format.Price', 'Format::Price']) {
-      const text = (await handler.execute('codegraph_node', { symbol })).content[0]?.text ?? '';
+      const text = (await handler.execute('projectmap_node', { symbol })).content[0]?.text ?? '';
       expect(text, symbol).toContain('Pricing.cs:3');
       expect(text, symbol).not.toContain('Pricing.cs:8');
       expect(text, symbol).not.toContain('OldTotal');

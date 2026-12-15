@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** An opt-in `codegraph summarize` command has Claude Haiku write a one-paragraph "what this is for" summary of each file and directory. explore shows them, clearly labelled, in its Project structure and Docs blocks only.
+**Goal:** An opt-in `projectmap summarize` command has Claude Haiku write a one-paragraph "what this is for" summary of each file and directory. explore shows them, clearly labelled, in its Project structure and Docs blocks only.
 
-**Architecture:** A new `src/summaries/` module. Summaries go in their own SQLite file, `.codegraph/summaries.db`, never in `codegraph.db`. A full `codegraph index` deletes and recreates `codegraph.db` (`src/db/index.ts:1057`), so summaries stored there would be paid for again on every rebuild. One fail-closed function decides what text may leave the machine. The model is called only from the `summarize` command, never from index, sync, the watcher, the daemon or MCP. explore reads the summaries file read-only. When the file is missing or empty, explore's answers are byte-identical to today's.
+**Architecture:** A new `src/summaries/` module. Summaries go in their own SQLite file, `.projectmap/summaries.db`, never in `projectmap.db`. A full `projectmap index` deletes and recreates `projectmap.db` (`src/db/index.ts:1057`), so summaries stored there would be paid for again on every rebuild. One fail-closed function decides what text may leave the machine. The model is called only from the `summarize` command, never from index, sync, the watcher, the daemon or MCP. explore reads the summaries file read-only. When the file is missing or empty, explore's answers are byte-identical to today's.
 
 **Tech Stack:** TypeScript, `node:sqlite` through `src/db/sqlite-adapter.ts`, and `@anthropic-ai/sdk` (new dependency, imported lazily) with model `claude-haiku-5-5`. Tests use vitest with an injected fake client and make no network calls.
 
@@ -19,8 +19,8 @@
 
 ## Global Constraints
 
-- Model: `claude-haiku-5-5` exactly (no date suffix), overridable with `--model` or `CODEGRAPH_SUMMARIES_MODEL`.
-- Off unless `CODEGRAPH_SUMMARIES=1`. Credentials resolve the SDK's way: `ANTHROPIC_API_KEY` or an `ant auth login` profile. Never print or store a key.
+- Model: `claude-haiku-5-5` exactly (no date suffix), overridable with `--model` or `PROJECTMAP_SUMMARIES_MODEL`.
+- Off unless `PROJECTMAP_SUMMARIES=1`. Credentials resolve the SDK's way: `ANTHROPIC_API_KEY` or an `ant auth login` profile. Never print or store a key.
 - The first paid run asks for confirmation on a TTY. A non-TTY run without `--yes` refuses, with a success exit and a message.
 - `--dry-run` makes no network call. Its cost estimate is local, chars/4 labelled "est.". The SDK's `countTokens` is a network call that uploads content, so it is not used.
 - Request: `max_tokens: 1024` (thinking counts toward it), `output_config: { effort: 'low' }`, no `thinking` field, no sampling parameters, no prefill.
@@ -49,7 +49,7 @@
 **Files:** Create `src/summaries/summary-store.ts`. Test `__tests__/summary-store.test.ts`.
 
 **Interfaces — Produces:**
-- `SUMMARIES_FILE = 'summaries.db'`, kept in `getCodeGraphDir(root)`.
+- `SUMMARIES_FILE = 'summaries.db'`, kept in `getProjectMapDir(root)`.
 - `type SummaryKind = 'file' | 'dir'`.
 - `interface SummaryRow { target: string; kind: SummaryKind; text: string; sourceHash: string; model: string; createdAt: number }`
 - `class SummaryStore`:
@@ -66,7 +66,7 @@
   - `put` then `get` round-trips.
   - Read-only open of a missing file returns null and creates nothing.
   - `deleteExcept` removes only rows not kept.
-  - **Survives a rebuild:** init a temp project with CodeGraph, put a row, run the full rebuild path (`CodeGraph` recreate, as `codegraph index` does), reopen the store, and the row is still there.
+  - **Survives a rebuild:** init a temp project with ProjectMap, put a row, run the full rebuild path (`ProjectMap` recreate, as `projectmap index` does), reopen the store, and the row is still there.
 - [ ] Step 2: `npx vitest run __tests__/summary-store.test.ts`. Expected: FAIL (module not found).
 - [ ] Step 3: Implement with `createDatabase` from `src/db/sqlite-adapter.ts`.
 - [ ] Step 4: Run again. Expected: PASS.
@@ -76,7 +76,7 @@
 
 **Files:** Create `src/summaries/select.ts`. Modify `src/docs/doc-files.ts` to export `isSecretPath(rel: string): boolean`, built from the existing `SECRET_NAME`, `SECRET_FILE` and `innerName` rules with no behaviour change. Test `__tests__/summary-select.test.ts`.
 
-**Interfaces — Consumes:** `DocStore` (`listFiles`, `sectionsOf`, `mentionsOf`), the CodeGraph files list (`path`, `content_hash`, `language`, `generated`), and `readContainedText`.
+**Interfaces — Consumes:** `DocStore` (`listFiles`, `sectionsOf`, `mentionsOf`), the ProjectMap files list (`path`, `content_hash`, `language`, `generated`), and `readContainedText`.
 
 **Interfaces — Produces:**
 - `interface SummaryInput { path: string; sourceKind: 'code' | 'prose' | 'config'; sourceHash: string; text: string; estTokens: number }`
@@ -158,15 +158,15 @@
 - [ ] Step 4: Run it plus `npx vitest run __tests__/lazy-engine.test.ts`. Expected: PASS.
 - [ ] Step 5: Commit `feat(summaries): call Claude Haiku through the official SDK`.
 
-### Task 5: `codegraph summarize`
+### Task 5: `projectmap summarize`
 
-**Files:** Modify `src/bin/codegraph.ts`, registering `summarize [path]` with `--dry-run`, `--yes`, `--force` and `--model <id>`. Create `src/summaries/command.ts`, which holds the logic so the test needs no subprocess. Test `__tests__/summarize-command.test.ts`.
+**Files:** Modify `src/bin/projectmap.ts`, registering `summarize [path]` with `--dry-run`, `--yes`, `--force` and `--model <id>`. Create `src/summaries/command.ts`, which holds the logic so the test needs no subprocess. Test `__tests__/summarize-command.test.ts`.
 
 **Interfaces — Produces:** `summarizeCommand(root: string, opts: { dryRun?: boolean; yes?: boolean; force?: boolean; model?: string }, deps: { env: NodeJS.ProcessEnv; isTTY: boolean; confirm: (msg: string) => Promise<boolean>; makeClient: (model: string) => Promise<SummaryClient>; print: (line: string) => void }): Promise<SummarizeReport | null>`
 
 **Behaviour, in order:**
 1. A project that is not indexed prints guidance and returns null.
-2. Without `CODEGRAPH_SUMMARIES=1`, it prints how to turn the feature on (the env var, then `ant auth login` or `ANTHROPIC_API_KEY`), notes that file text is sent to Anthropic, and returns null. `--dry-run` is allowed without the env var.
+2. Without `PROJECTMAP_SUMMARIES=1`, it prints how to turn the feature on (the env var, then `ant auth login` or `ANTHROPIC_API_KEY`), notes that file text is sent to Anthropic, and returns null. `--dry-run` is allowed without the env var.
 3. It prints the plan: counts, skipped counts by reason, est. tokens, and est. cost at Haiku 5.5 rates ($0.10 / $0.50 per MTok), labelled est.
 4. `--dry-run` stops here.
 5. On a TTY without `--yes`, it asks to confirm. On a non-TTY without `--yes`, it refuses with a message and returns null.
@@ -181,7 +181,7 @@
 - [ ] Step 2: Run it. Expected: FAIL.
 - [ ] Step 3: Implement, wiring the CLI with the real `clack.confirm`, `process.stdout.isTTY` and `createAnthropicSummaryClient`. The CLI imports `command.ts` lazily inside the action.
 - [ ] Step 4: Run it. Expected: PASS.
-- [ ] Step 5: Commit `feat(cli): codegraph summarize, dry-run first and confirmed`.
+- [ ] Step 5: Commit `feat(cli): projectmap summarize, dry-run first and confirmed`.
 
 ### Task 6: Summaries in explore
 
@@ -222,8 +222,8 @@
 - [ ] Step 2: `npm run build && npx vitest run`. Expected: no new failures. The known Windows daemon load flakes pass when run alone.
 - [ ] Step 3: `npm run gate`. Expected: no GRAPH or explore change, because without a summaries file the output is identical.
 - [ ] Step 4: Acceptance on this repo, which costs money.
-  - Run `codegraph summarize --dry-run` and show the user the plan and est. cost.
-  - **Ask the user before** running `codegraph summarize --yes`.
+  - Run `projectmap summarize --dry-run` and show the user the plan and est. cost.
+  - **Ask the user before** running `projectmap summarize --yes`.
   - Then ask explore 3 structure questions and 2 "why" questions, and check the labelled summaries appear.
   - Run it a second time and confirm 0 calls.
 - [ ] Step 5: Commit `docs: AI summaries are opt-in, sent only after a dry run and a yes`.

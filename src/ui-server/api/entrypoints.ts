@@ -15,7 +15,7 @@
  * - **Files that run something** — the engine records a statement at the top
  *   level of a file as an edge out of the *file* node, so a CLI, a worker
  *   entry or a build script has `calls` where a library module has none. That
- *   is what makes `src/bin/codegraph.ts` the root of this repo's CLI flow.
+ *   is what makes `src/bin/projectmap.ts` the root of this repo's CLI flow.
  *   Ranked by calls x how many other files they reach, so the file that both
  *   runs and wires the project together outranks a registration table that
  *   makes a hundred module-level calls into itself.
@@ -33,7 +33,7 @@
  * not be quietly counting them.
  */
 
-import type { CodeGraph } from '../../index';
+import type { ProjectMap } from '../../index';
 import type { NodeKind } from '../../types';
 import { intParam } from './respond';
 import { buildRoutes, type WireRoute } from './routes';
@@ -146,7 +146,7 @@ export function resetEntryPointsCache(): void {
 // Build
 // =============================================================================
 
-export function buildEntryPoints(cg: CodeGraph, query: URLSearchParams): WireEntryPoints {
+export function buildEntryPoints(cg: ProjectMap, query: URLSearchParams): WireEntryPoints {
   const started = Date.now();
   const limit = intParam(query, 'limit', { min: 1, max: 50, default: DEFAULT_LIMIT });
   const routeLimit = intParam(query, 'routes', {
@@ -197,7 +197,7 @@ export function buildEntryPoints(cg: CodeGraph, query: URLSearchParams): WireEnt
  * the same thing here as on the routes endpoint — including its handler id and
  * its registration site, which are what make the row navigable and groupable.
  */
-function routeEntries(cg: CodeGraph, limit: number): WireEntryPoints['routes'] {
+function routeEntries(cg: ProjectMap, limit: number): WireEntryPoints['routes'] {
   const manifest = buildRoutes(cg, new URLSearchParams([['limit', String(limit)]]));
   return {
     routed: manifest.routed,
@@ -216,7 +216,7 @@ function routeEntries(cg: CodeGraph, limit: number): WireEntryPoints['routes'] {
 }
 
 /** The entry-file ranking (`graph/entry-points.ts`), with each file's dependents, as wire rows. */
-function executableFiles(cg: CodeGraph, limit: number): WireList<WireEntryFile> {
+function executableFiles(cg: ProjectMap, limit: number): WireList<WireEntryFile> {
   const { items: kept, eligible } = rankEntryFiles(cg, limit, (relPath, maxBytes) =>
     readIndexedFileText(cg, cg.getProjectRoot(), relPath, maxBytes)
   );
@@ -248,7 +248,7 @@ function executableFiles(cg: CodeGraph, limit: number): WireList<WireEntryFile> 
  * outside itself is left out on purpose: it exercises nothing this graph can
  * name.
  */
-function testFiles(cg: CodeGraph, limit: number): WireList<WireEntryTest> {
+function testFiles(cg: ProjectMap, limit: number): WireList<WireEntryTest> {
   const candidates = cg
     .getFiles()
     .map((file) => toPosixPath(file.path))
@@ -280,7 +280,7 @@ function testFiles(cg: CodeGraph, limit: number): WireList<WireEntryTest> {
 }
 
 /** The most depended-on symbols, tests, generated files and non-navigable kinds removed. */
-function hubs(cg: CodeGraph, limit: number): WireList<WireEntryHub> {
+function hubs(cg: ProjectMap, limit: number): WireList<WireEntryHub> {
   const ranked = cg
     .getTopDependedOn(SCAN_ROWS)
     .map((row) => ({ row, node: cg.getNode(row.nodeId) }));

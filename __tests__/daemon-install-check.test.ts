@@ -20,9 +20,9 @@ describe('installChangedReason', () => {
   let pkg: string;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-install-check-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-install-check-'));
     pkg = path.join(dir, 'package.json');
-    fs.writeFileSync(pkg, JSON.stringify({ name: '@colbymchenry/codegraph', version: '1.6.2' }));
+    fs.writeFileSync(pkg, JSON.stringify({ name: '@dwaipayan-g-6158/projectmap', version: '1.6.2' }));
   });
 
   afterEach(() => {
@@ -46,7 +46,7 @@ describe('installChangedReason', () => {
   });
 
   it('waits for a package.json caught mid-write instead of exiting on it', () => {
-    fs.writeFileSync(pkg, '{"name": "@colbymchenry/codeg');
+    fs.writeFileSync(pkg, '{"name": "@dwaipayan-g-6158/projectm');
     expect(installChangedReason(pkg, '1.6.2')).toBeNull();
     fs.writeFileSync(pkg, '');
     expect(installChangedReason(pkg, '1.6.2')).toBeNull();
@@ -57,7 +57,7 @@ describe('Daemon.checkInstall', () => {
   // A Daemon is safe to construct (nothing binds until start()); stop() is
   // replaced so a positive check can't tear down the test process.
   const makeDaemon = () => {
-    const d = new Daemon('/tmp/codegraph-install-check-unit-test', { idleTimeoutMs: 0 }) as any;
+    const d = new Daemon('/tmp/projectmap-install-check-unit-test', { idleTimeoutMs: 0 }) as any;
     d.stop = vi.fn(async () => {});
     return d;
   };

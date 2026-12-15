@@ -14,7 +14,7 @@
  * it, and of the path it listens on, under a key kept in that file. A proof
  * from the real daemon for another path, relayed, does not match.
  *
- * The key is per user, `~/.codegraph/daemon.key`, made on first use with mode
+ * The key is per user, `~/.projectmap/daemon.key`, made on first use with mode
  * 0600. On macOS and Linux a key another user owns, or that others can read,
  * is refused; one of this user's that others can read is replaced, since it
  * may have been read. On Windows the file takes the user profile's ACL, which
@@ -25,7 +25,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 const KEY_BYTES = 32;
-const PROOF_CONTEXT = 'codegraph-daemon-proof-v1';
+const PROOF_CONTEXT = 'projectmap-daemon-proof-v1';
 
 /** Longest challenge a daemon answers; a client sends 44 characters. */
 export const MAX_CHALLENGE_LENGTH = 256;
@@ -37,7 +37,7 @@ function crypto(): typeof import('crypto') {
 
 /** Where this user's daemon key lives. */
 export function daemonKeyPath(): string {
-  return path.join(os.homedir(), '.codegraph', 'daemon.key');
+  return path.join(os.homedir(), '.projectmap', 'daemon.key');
 }
 
 /** The key, when the file holds one that only this user can read; null otherwise. Never creates. */

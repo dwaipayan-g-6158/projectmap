@@ -154,7 +154,7 @@ function fitToReleaseBody(lines) {
   });
   const entriesFrom = (i) =>
     lines.slice(i).filter((line) => topLevelEntryRe.test(line)).length;
-  const repo = process.env.GITHUB_REPOSITORY || 'colbymchenry/codegraph';
+  const repo = process.env.GITHUB_REPOSITORY || 'dwaipayan-g-6158/projectmap';
   const ref = version && /^\d+\.\d+\.\d+/.test(version) ? `v${version}` : 'main';
   const pointer = (n) =>
     `_…and ${n} more ${n === 1 ? 'entry' : 'entries'}: the full list is in ` +

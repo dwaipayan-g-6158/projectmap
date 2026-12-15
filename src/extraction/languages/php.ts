@@ -16,7 +16,7 @@ const PHP_INCLUDE_TYPES = new Set([
  * How an include built from the web server's root is written, followed by the
  * path appended to it: `$_SERVER['DOCUMENT_ROOT'] . '/inc/c.php'` is
  * `$_SERVER['DOCUMENT_ROOT']/inc/c.php` (#3298). The resolver places it under
- * the project's `codegraph.json` `webRoot`, and links nothing without one. No
+ * the project's `projectmap.json` `webRoot`, and links nothing without one. No
  * string literal's text starts with it: a single-quoted string can't hold a
  * bare `'`, and `$_SERVER` in a double-quoted one is interpolation.
  */

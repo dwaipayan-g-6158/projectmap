@@ -2,7 +2,7 @@
  * Kernel↔wasm Objective-C extraction parity (milestone 1 of the all-Rust
  * engine).
  *
- * Asserts the native walker (codegraph-kernel/src/objc.rs) produces the SAME
+ * Asserts the native walker (projectmap-kernel/src/objc.rs) produces the SAME
  * ExtractionResult as the wasm TreeSitterExtractor — nodes, edges and
  * unresolved refs, full objects, in emission order — over the checked-in
  * torture fixtures: torture.m (every reference branch an Objective-C file
@@ -26,14 +26,14 @@
  * The full-repo sweep lives in scripts/kernel-parity.mjs (AFNetworking /
  * SDWebImage / react-native for the §5 gate); this suite keeps the invariant
  * alive in `npm test`. Skips when no kernel binary is staged;
- * CODEGRAPH_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold).
+ * PROJECTMAP_KERNEL_EXPECT=1 turns that into a failure (kernel-scaffold).
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { getKernel, kernelRoutes, tryKernelExtract, tryKernelExtractRaw, resetKernelForTests } from '../src/extraction/kernel';
@@ -42,10 +42,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -60,7 +60,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel Objective-C extraction parity', () => {
@@ -83,14 +83,14 @@ describe.skipIf(!kernelBuilt)('kernel Objective-C extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'objc');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'objc');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -156,8 +156,8 @@ describe.skipIf(!kernelBuilt)('kernel Objective-C extraction parity', () => {
   // The routing decision (2026-12-02): Objective-C is routed by default now
   // that the kernel reads a file with parse errors itself (nothing is parsed
   // twice). A clean environment takes the kernel, and its result is the
-  // reference's; CODEGRAPH_KERNEL_LANGS=objc routes it by name, the same.
-  it('is routed by default, to the reference\'s result; CODEGRAPH_KERNEL_LANGS=objc the same', () => {
+  // reference's; PROJECTMAP_KERNEL_LANGS=objc routes it by name, the same.
+  it('is routed by default, to the reference\'s result; PROJECTMAP_KERNEL_LANGS=objc the same', () => {
     const kernel = getKernel();
     expect(kernel).not.toBeNull();
     const calls: string[] = [];
@@ -175,14 +175,14 @@ describe.skipIf(!kernelBuilt)('kernel Objective-C extraction parity', () => {
     }) as typeof kernel.extractFileAsWritten;
     try {
       const source = read('torture.m');
-      process.env.CODEGRAPH_KERNEL = '0';
-      delete process.env.CODEGRAPH_KERNEL_LANGS;
+      process.env.PROJECTMAP_KERNEL = '0';
+      delete process.env.PROJECTMAP_KERNEL_LANGS;
       const reference = canon(extractFromSource('fixtures/torture.m', source, 'objc'));
       expect(reference.nodes.length).toBeGreaterThanOrEqual(70);
 
       // A clean environment: the kernel, and the reference's result.
-      delete process.env.CODEGRAPH_KERNEL;
-      delete process.env.CODEGRAPH_KERNEL_LANGS;
+      delete process.env.PROJECTMAP_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL_LANGS;
       expect(kernelRoutes('objc')).toBe(true);
       expect(kernelRoutes('c')).toBe(true);
       calls.length = 0;
@@ -191,7 +191,7 @@ describe.skipIf(!kernelBuilt)('kernel Objective-C extraction parity', () => {
       expect(tryKernelExtractRaw('fixtures/torture.m', source, 'objc')).not.toBeNull();
 
       // Routed by name: the same file comes back from the kernel, unchanged.
-      process.env.CODEGRAPH_KERNEL_LANGS = 'objc';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'objc';
       expect(kernelRoutes('objc')).toBe(true);
       calls.length = 0;
       expect(canon(extractFromSource('fixtures/torture.m', source, 'objc'))).toEqual(reference);
@@ -268,14 +268,14 @@ describe.skipIf(!kernelBuilt)('kernel Objective-C extraction parity', () => {
       };
       for (const [name, languages] of Object.entries(expected)) {
         const source = read(name);
-        process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-        delete process.env.CODEGRAPH_KERNEL;
+        process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+        delete process.env.PROJECTMAP_KERNEL;
         calls.length = 0;
         const viaKernel = extractFromSource(`fixtures/${name}`, source, 'objc');
         expect(calls, `${name}: the kernel calls`).toEqual(languages);
-        process.env.CODEGRAPH_KERNEL = '0';
+        process.env.PROJECTMAP_KERNEL = '0';
         const viaWasm = extractFromSource(`fixtures/${name}`, source, 'objc');
-        delete process.env.CODEGRAPH_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL;
         expect(canon(viaKernel), name).toEqual(canon(viaWasm));
         expect(viaWasm.nodes.length).toBeGreaterThanOrEqual(5);
       }
@@ -294,8 +294,8 @@ describe.skipIf(!kernelBuilt)('kernel Objective-C extraction parity', () => {
     const worker = fs.readFileSync(path.join(__dirname, '..', 'src', 'extraction', 'parse-worker.ts'), 'utf8');
     expect(worker).toMatch(/const objcpp = language === 'objc' && path\.extname\(filePath!\)\.toLowerCase\(\) === '\.mm'/);
     expect(worker).toMatch(/tryKernelExtractRaw\(filePath!, content!, language, objcpp \? 'objcpp' : undefined\)/);
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     expect(tryKernelExtractRaw('fixtures/torture.m', read('torture.m'), 'objc')).not.toBeNull();
   });
 
@@ -312,13 +312,13 @@ describe.skipIf(!kernelBuilt)('kernel Objective-C extraction parity', () => {
       // Objective-C is routed by default: the kernel arm is the default
       // environment; afterEach restores the variables.
       if (kernelOff) {
-        process.env.CODEGRAPH_KERNEL = '0';
-        delete process.env.CODEGRAPH_KERNEL_LANGS;
+        process.env.PROJECTMAP_KERNEL = '0';
+        delete process.env.PROJECTMAP_KERNEL_LANGS;
       } else {
-        delete process.env.CODEGRAPH_KERNEL;
-        delete process.env.CODEGRAPH_KERNEL_LANGS;
+        delete process.env.PROJECTMAP_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL_LANGS;
       }
-      const cg = await CodeGraph.init(dir);
+      const cg = await ProjectMap.init(dir);
       try {
         await cg.indexAll();
         const lines: string[] = [];
@@ -334,7 +334,7 @@ describe.skipIf(!kernelBuilt)('kernel Objective-C extraction parity', () => {
         return lines.sort();
       } finally {
         cg.destroy();
-        delete process.env.CODEGRAPH_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL;
         fs.rmSync(dir, { recursive: true, force: true });
       }
     };
@@ -375,7 +375,7 @@ describe.skipIf(!kernelBuilt)('kernel Objective-C extraction parity', () => {
     // bridge mints `rn-export:` ids there, which its rule does not allow for.
     // tree-sitter reports progress every 100 operations, so the stop is seen
     // at the first report that finds every version in error; fifty methods
-    // hold several (codegraph-kernel objc::tests generates the same text).
+    // hold several (projectmap-kernel objc::tests generates the same text).
     const bridge = [
       '#import <React/RCTBridgeModule.h>',
       '',
@@ -401,19 +401,19 @@ describe.skipIf(!kernelBuilt)('kernel Objective-C extraction parity', () => {
     const missingSemicolon = '@implementation A\n- (void)m { [self n] }\n@end\n';
     expect(deferral('src/missing.m', missingSemicolon)).toBe('no deferral');
     for (const [name, source] of [['ios/Bridge.m', bridge], ['src/missing.m', missingSemicolon]]) {
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-      delete process.env.CODEGRAPH_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+      delete process.env.PROJECTMAP_KERNEL;
       expect(tryKernelExtract(name!, source!, 'objc')).not.toBeNull();
       const viaEngine = extractFromSource(name!, source!, 'objc');
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       const viaWasm = extractFromSource(name!, source!, 'objc');
-      delete process.env.CODEGRAPH_KERNEL;
+      delete process.env.PROJECTMAP_KERNEL;
       expect(canon(viaEngine), name).toEqual(canon(viaWasm));
     }
     // A clean file is read too (torture.m is clean once its preParse has
     // run, which tryKernelExtract applies).
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     expect(tryKernelExtract('fixtures/torture.m', read('torture.m'), 'objc')).not.toBeNull();
   });
 

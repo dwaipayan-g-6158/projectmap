@@ -27,7 +27,7 @@ export function leadingDocCommentStart(
   node: { startLine: number; docstring?: string | null },
 ): number {
   const { startLine } = node;
-  if (process.env.CODEGRAPH_EXPLORE_DOC_COMMENTS === '0') return startLine;
+  if (process.env.PROJECTMAP_EXPLORE_DOC_COMMENTS === '0') return startLine;
   if (!node.docstring?.trim() || startLine <= 1 || startLine > lines.length + 1) return startLine;
   let first = 0;
   for (let ln = startLine - 1; ln >= 1; ln--) {

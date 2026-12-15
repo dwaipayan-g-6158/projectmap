@@ -1,5 +1,5 @@
 /**
- * `codegraph callers` and codegraph_callers list callers outside tests before
+ * `projectmap callers` and projectmap_callers list callers outside tests before
  * tests. Callers come back in id order, so for a symbol called mostly from
  * tests the default limit of 20 could show only tests while the one caller
  * that runs in production sat past the cut. An agent then read the page as
@@ -10,15 +10,15 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ToolHandler } from '../src/mcp/tools';
 import { nonTestFirst } from '../src/graph/call-sites';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 const TESTS = 40;
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 let handler: ToolHandler;
 
 const files: Record<string, string> = {
@@ -37,7 +37,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), body);
   }
-  cg = CodeGraph.initSync(root);
+  cg = ProjectMap.initSync(root);
   await cg.indexAll();
   handler = new ToolHandler(cg);
 });
@@ -55,8 +55,8 @@ describe('callers outside tests come first', () => {
     expect(names.indexOf('nightlyJob')).toBeGreaterThanOrEqual(20);
   });
 
-  it('codegraph_callers shows the production caller within the default limit, before every test', async () => {
-    const out = (await handler.execute('codegraph_callers', { symbol: 'refreshStock' })).content?.[0]?.text ?? '';
+  it('projectmap_callers shows the production caller within the default limit, before every test', async () => {
+    const out = (await handler.execute('projectmap_callers', { symbol: 'refreshStock' })).content?.[0]?.text ?? '';
     const rows = out.split('\n').filter((line) => line.startsWith('- '));
     expect(rows).toHaveLength(20);
     expect(out).toMatch(/Showing 20 of \d+ callers/);
@@ -67,7 +67,7 @@ describe('callers outside tests come first', () => {
     expect(rows.slice(firstTest).every(isTestRow)).toBe(true);
   });
 
-  it('`codegraph callers` does the same, in text and JSON', () => {
+  it('`projectmap callers` does the same, in text and JSON', () => {
     const json = spawnSync(process.execPath, [BIN, 'callers', 'refreshStock', '--json', '-p', root], { encoding: 'utf-8' });
     expect(json.status).toBe(0);
     const parsed = JSON.parse(json.stdout) as { callers: { name: string; filePath: string }[]; truncated: boolean };

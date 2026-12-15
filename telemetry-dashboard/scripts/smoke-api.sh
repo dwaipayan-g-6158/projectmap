@@ -235,12 +235,12 @@ field "agent targets are the installs" event install "$BD"
 field "agent target labels" labels '["claude","cursor","codex","opencode"]' "$BD"
 field "agent target counts" datasets.0.data '[9,3,2,1]' "$BD"
 
-BD="$(get "/api/breakdown?dim=codegraph_version&$RANGE")"
+BD="$(get "/api/breakdown?dim=projectmap_version&$RANGE")"
 field "versions sort newest first" labels '["1.5.0","1.4.1","1.4.0"]' "$BD"
 field "version machine-days"       datasets.0.data '[8,3,10]' "$BD"
 
 BD="$(get "/api/breakdown?dim=name&$RANGE")"
-field "tool names by call volume" labels '["codegraph_explore","index"]' "$BD"
+field "tool names by call volume" labels '["projectmap_explore","index"]' "$BD"
 field "tool call counts"          datasets.0.data '[82,3]' "$BD"
 
 BD="$(get "/api/breakdown?dim=client_name&$RANGE")"
@@ -336,41 +336,41 @@ echo "A rollup that stops is called out"
 # One machine active yesterday that no rollup has covered — what a failed nightly
 # run (or a database refusing writes) leaves behind. Removed again straight after.
 STALE_ID=00000000-0000-4000-8000-0000000000ff
-npx wrangler d1 execute codegraph-telemetry --local \
+npx wrangler d1 execute projectmap-telemetry --local \
   --command "INSERT INTO machine_days (machine_id, day, prod) VALUES ('$STALE_ID', '$YESTERDAY', 1)" >/dev/null 2>&1
 META="$(get "/api/meta")"
 field "rollup behind once a day goes un-rolled" rollup_behind true "$META"
 field "…and yesterday's machine is counted"     machines_yesterday 1 "$META"
 field "…with no error on record to name"        rollup_error null "$META"
 # What the cron stores when a run fails: the page shows it instead of sending anyone to the logs.
-npx wrangler d1 execute codegraph-telemetry --local \
+npx wrangler d1 execute projectmap-telemetry --local \
   --command "INSERT INTO rollup_state (key, value, updated_at) VALUES ('last_error', '{\"at\":\"2026-07-11T00:31:00.000Z\",\"message\":\"rollup of 2026-07-10: D1_ERROR: D1 DB is overloaded.\"}', '2026-07-11T00:31:00.000Z')" >/dev/null 2>&1
 META="$(get "/api/meta")"
 field "the last run's error is passed on"       rollup_error.message 'rollup of 2026-07-10: D1_ERROR: D1 DB is overloaded.' "$META"
 field "…with when it happened"                  rollup_error.at      2026-07-11T00:31:00.000Z "$META"
 field "nothing is said to be catching up"       rollup_catching_up   null "$META"
 # What a run after an outage leaves for the next ones: the page says how much is not counted yet.
-npx wrangler d1 execute codegraph-telemetry --local \
+npx wrangler d1 execute projectmap-telemetry --local \
   --command "INSERT INTO rollup_state (key, value, updated_at) VALUES ('last_run', '{\"msg\":\"rollup run\",\"deferred\":2,\"short_left\":17,\"days_left\":19,\"failed\":0,\"windows_left\":1,\"cohorts_complete\":true}', '2026-07-11T00:41:00.000Z')" >/dev/null 2>&1
 META="$(get "/api/meta")"
 field "days a run left for the next are counted" rollup_catching_up.days    19    "$META"
 field "…and windows not counted yet"            rollup_catching_up.windows 1     "$META"
 field "…and the cohorts, which were"            rollup_catching_up.cohorts false "$META"
-npx wrangler d1 execute codegraph-telemetry --local --command "DELETE FROM rollup_state" >/dev/null 2>&1
-npx wrangler d1 execute codegraph-telemetry --local \
+npx wrangler d1 execute projectmap-telemetry --local --command "DELETE FROM rollup_state" >/dev/null 2>&1
+npx wrangler d1 execute projectmap-telemetry --local \
   --command "DELETE FROM machine_days WHERE machine_id = '$STALE_ID'" >/dev/null 2>&1
 
 echo
 echo "Usage counters alone are not a stalled ingest"
 # Usage lands in usage_daily, not events, so a day of tool calls with no install or
 # index run must not read as "not storing anything". Removed again straight after.
-npx wrangler d1 execute codegraph-telemetry --local \
-  --command "INSERT INTO usage_daily (day, machine_id, kind, name, count) VALUES ('$YESTERDAY', '$STALE_ID', 'mcp_tool', 'codegraph_explore', 3)" >/dev/null 2>&1
+npx wrangler d1 execute projectmap-telemetry --local \
+  --command "INSERT INTO usage_daily (day, machine_id, kind, name, count) VALUES ('$YESTERDAY', '$STALE_ID', 'mcp_tool', 'projectmap_explore', 3)" >/dev/null 2>&1
 META="$(get "/api/meta")"
 field "not stalled while usage arrives"           ingest_stalled    false        "$META"
 field "…the usage day is the last day stored"     latest_ingest_day "$YESTERDAY" "$META"
 field "…though the last lifecycle event is 07-10" latest_raw_day    2026-07-10   "$META"
-npx wrangler d1 execute codegraph-telemetry --local \
+npx wrangler d1 execute projectmap-telemetry --local \
   --command "DELETE FROM usage_daily WHERE machine_id = '$STALE_ID'" >/dev/null 2>&1
 
 echo

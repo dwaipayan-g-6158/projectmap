@@ -5,7 +5,7 @@
  * through a small better-sqlite3-shaped interface so the rest of the codebase
  * is storage-agnostic.
  *
- * CodeGraph ships with a bundled Node runtime, so `node:sqlite` (real SQLite,
+ * ProjectMap ships with a bundled Node runtime, so `node:sqlite` (real SQLite,
  * with WAL + FTS5) is always available — there is no native build step and no
  * wasm fallback. When run from source instead, it requires Node >= 22.5.
  */
@@ -58,7 +58,7 @@ export interface SqliteDatabase {
 
 /**
  * The active SQLite backend. Only one now (`node:sqlite`); kept as a named type
- * so `codegraph status` and the per-instance reporting have a stable shape.
+ * so `projectmap status` and the per-instance reporting have a stable shape.
  */
 export type SqliteBackend = 'node-sqlite';
 
@@ -84,7 +84,7 @@ class NodeSqliteAdapter implements SqliteDatabase {
 
   /**
    * What a failed call throws: the error itself, or — for a "disk I/O error"
-   * on a WSL index that Windows CodeGraph shares — the actionable rewrite
+   * on a WSL index that Windows ProjectMap shares — the actionable rewrite
    * (#995). Every open runs its PRAGMAs and first reads through the methods
    * below, and so does every later query. `iterate()` is left raw: a
    * row-by-row wrapper would tax the unbounded scans it exists for, and a

@@ -1,4 +1,4 @@
--- codegraph telemetry — the first day each machine ran an index.
+-- projectmap telemetry — the first day each machine ran an index.
 --
 -- Serves the install → first-index activation funnel. Until this column, the
 -- dashboard answered that funnel by joining every cohort machine against raw

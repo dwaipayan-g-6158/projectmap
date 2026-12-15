@@ -11,10 +11,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-js-local-'));
@@ -55,7 +55,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 });
 
 afterAll(() => {
@@ -93,7 +93,7 @@ describe('JS names the calling function binds', () => {
  */
 describe('TS parameters of any type are the calling function’s, in any file', () => {
   let tsRoot = '';
-  let ts: CodeGraph;
+  let ts: ProjectMap;
 
   beforeAll(async () => {
     tsRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-js-local-ts-'));
@@ -230,7 +230,7 @@ export function describeBiometrics(OsBiometrics: unknown): string {
       fs.mkdirSync(path.dirname(path.join(tsRoot, rel)), { recursive: true });
       fs.writeFileSync(path.join(tsRoot, rel), content);
     }
-    ts = await CodeGraph.init(tsRoot, { index: true });
+    ts = await ProjectMap.init(tsRoot, { index: true });
   });
 
   afterAll(() => {

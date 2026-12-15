@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm VB.NET extraction parity.
  *
- * Asserts the native walker (codegraph-kernel/src/vbnet.rs) produces the SAME
+ * Asserts the native walker (projectmap-kernel/src/vbnet.rs) produces the SAME
  * ExtractionResult as the wasm TreeSitterExtractor — nodes, edges and
  * unresolved refs as full objects, IN EMISSION ORDER (resolution reads refs
  * in row order, so an order change is a graph change) — over the checked-in
@@ -24,7 +24,7 @@
  * CRLF and no-final-newline variants are derived in memory so no checkout
  * can normalize them away. The full-repo sweep lives in
  * scripts/kernel-parity.mjs; this suite keeps the invariant in `npm test`.
- * Skips when no kernel binary is staged; CODEGRAPH_KERNEL_EXPECT=1 turns that
+ * Skips when no kernel binary is staged; PROJECTMAP_KERNEL_EXPECT=1 turns that
  * into a failure (kernel-scaffold.test.ts).
  */
 
@@ -39,10 +39,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -58,7 +58,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
   };
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel VB.NET extraction parity', () => {
@@ -81,14 +81,14 @@ describe.skipIf(!kernelBuilt)('kernel VB.NET extraction parity', () => {
   });
 
   function assertParity(filePath: string, source: string, minNodes = 3): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'vbnet');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
 
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource(filePath, source, 'vbnet');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
 
     const k = canon(viaKernel!);
     const w = canon(viaWasm);
@@ -215,12 +215,12 @@ describe.skipIf(!kernelBuilt)('kernel VB.NET extraction parity', () => {
 
     const wide = broken.replace('x!Key', 'x!Kéy');
     expect(wide).not.toBe(broken);
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     expect(tryKernelExtract('src/BrokenWide.vb', wide, 'vbnet')).toBeNull();
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const viaWasm = extractFromSource('src/BrokenWide.vb', wide, 'vbnet');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     expect(viaWasm.nodes.some((n) => n.kind === 'file')).toBe(true);
   });
 });

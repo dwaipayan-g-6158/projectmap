@@ -10,7 +10,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction/tree-sitter';
 import type { Node } from '../src/types';
 
@@ -19,24 +19,24 @@ afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 
-async function indexed(files: Record<string, string>): Promise<CodeGraph> {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-macro-methods-'));
+async function indexed(files: Record<string, string>): Promise<ProjectMap> {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-macro-methods-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  return CodeGraph.init(root, { index: true });
+  return ProjectMap.init(root, { index: true });
 }
 
-function callable(cg: CodeGraph, qualifiedName: string): Node {
+function callable(cg: ProjectMap, qualifiedName: string): Node {
   const node = [...cg.getNodesByKind('method'), ...cg.getNodesByKind('function')].find((n) => n.qualifiedName === qualifiedName);
   if (!node) throw new Error(`no function or method ${qualifiedName}`);
   return node;
 }
 
 /** `calls` callees of a function or method, as `qualifiedName@file:line`. */
-function calls(cg: CodeGraph, caller: string): string[] {
+function calls(cg: ProjectMap, caller: string): string[] {
   return cg
     .getCallees(callable(cg, caller).id)
     .filter((r) => r.edge.kind === 'calls')
@@ -45,7 +45,7 @@ function calls(cg: CodeGraph, caller: string): string[] {
 }
 
 /** The methods of a file, as `qualifiedName:line`. */
-function methodsIn(cg: CodeGraph, file: string): string[] {
+function methodsIn(cg: ProjectMap, file: string): string[] {
   return cg.getNodesByKind('method').filter((n) => n.filePath === file).map((n) => `${n.qualifiedName}:${n.startLine}`).sort();
 }
 
@@ -325,9 +325,9 @@ describe('a C++ method a macro defines', () => {
 
   it('is minted alike whether the kernel or the wasm extractor reads the file', () => {
     const minted = (kernel: boolean): string[] => {
-      const saved = process.env.CODEGRAPH_KERNEL;
-      if (kernel) delete process.env.CODEGRAPH_KERNEL;
-      else process.env.CODEGRAPH_KERNEL = '0';
+      const saved = process.env.PROJECTMAP_KERNEL;
+      if (kernel) delete process.env.PROJECTMAP_KERNEL;
+      else process.env.PROJECTMAP_KERNEL = '0';
       try {
         const result = extractFromSource('src/descriptor.h', DESCRIPTOR_H, 'cpp');
         const byId = new Map(result.nodes.map((n) => [n.id, n]));
@@ -339,8 +339,8 @@ describe('a C++ method a macro defines', () => {
           })
           .sort();
       } finally {
-        if (saved === undefined) delete process.env.CODEGRAPH_KERNEL;
-        else process.env.CODEGRAPH_KERNEL = saved;
+        if (saved === undefined) delete process.env.PROJECTMAP_KERNEL;
+        else process.env.PROJECTMAP_KERNEL = saved;
       }
     };
     const wasm = minted(false);

@@ -7,7 +7,7 @@
  *
  * The grammar has no rule for `export type *` (upstream's neither), so `type`
  * parsed as an error. A barrel of re-exports was then reported as producing no
- * symbols, `codegraph status` listed it among the files it could not parse,
+ * symbols, `projectmap status` listed it among the files it could not parse,
  * and the native kernel handed every file holding such a line to the wasm
  * parser. The TypeScript extractor's preParse now blanks that `type` to spaces
  * where a statement starts, offsets kept, so the line reads as the `export *`
@@ -19,7 +19,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import {
@@ -35,12 +35,12 @@ import type { ExtractionResult, Language } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 
 /** The issue's barrel, plus the namespace form. */
 const BARREL = [
@@ -95,7 +95,7 @@ describe('blankExportTypeStar', () => {
   });
 });
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 describe('a type-only star re-export parses in both engines', () => {
   let savedEnv: Record<string, string | undefined> = {};
@@ -120,11 +120,11 @@ describe('a type-only star re-export parses in both engines', () => {
 
   function extract(backend: 'kernel' | 'wasm', file: string, source: string, language: Language): ExtractionResult {
     if (backend === 'wasm') {
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       return extractFromSource(file, source, language);
     }
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     // Null when the kernel defers the file to the wasm parser (a file with a parse error outside ASCII).
     const result = tryKernelExtract(file, source, language);
     expect(result, `kernel extraction of ${file}`).not.toBeNull();
@@ -170,8 +170,8 @@ describe('a type-only star re-export parses in both engines', () => {
     // ASCII, so the kernel defers the whole file (policy Ascii: a file with a
     // parse error is read natively only when it is all ASCII).
     const source = '// café\nexport type * from "./types.js";\nexport const = ;\n';
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     expect(tryKernelExtract('src/broken.ts', source, 'typescript')).toBeNull();
     const result = extractFromSource('src/broken.ts', source, 'typescript');
     expect(result.nodes.filter((n) => n.kind === 'import').map((n) => n.signature)).toEqual([
@@ -195,8 +195,8 @@ describe('a type-only star re-export parses in both engines', () => {
   });
 
   it.runIf(kernelAvailable)('leaves the undecoded kernel path to files with nothing to keep as written', () => {
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     // A kernel that applies TypeScript's preParse itself reads the import nodes'
     // statements as written, so the barrel takes the undecoded path too, with
     // the reference's result. (A binary that does not, whose output the route
@@ -241,7 +241,7 @@ describe('a type-only star re-export parses in both engines', () => {
 
 describe('indexing a barrel with `export type *` (#2474)', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-export-type-star-'));
@@ -269,7 +269,7 @@ describe('indexing a barrel with `export type *` (#2474)', () => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {

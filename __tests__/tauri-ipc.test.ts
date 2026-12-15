@@ -8,14 +8,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { hasSynthesisPattern } from '../src/resolution/callback-synthesizer';
 import { describeSynthesizedHop } from '../src/graph/synthesized-hop';
 import { ToolHandler } from '../src/mcp/tools';
 import type { Edge, Node } from '../src/types';
 
 const roots: string[] = [];
-const graphs: CodeGraph[] = [];
+const graphs: ProjectMap[] = [];
 
 function write(root: string, file: string, source: string): void {
   const target = path.join(root, file);
@@ -23,11 +23,11 @@ function write(root: string, file: string, source: string): void {
   fs.writeFileSync(target, source);
 }
 
-async function index(files: Record<string, string>): Promise<{ root: string; graph: CodeGraph }> {
+async function index(files: Record<string, string>): Promise<{ root: string; graph: ProjectMap }> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-tauri-'));
   roots.push(root);
   for (const [file, source] of Object.entries(files)) write(root, file, source);
-  const graph = CodeGraph.initSync(root);
+  const graph = ProjectMap.initSync(root);
   graphs.push(graph);
   await graph.indexAll();
   return { root, graph };
@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 /** Everything the pass drew, in edge order. */
-function links(graph: CodeGraph, by = 'tauri-command'): Array<{ from: Node; to: Node; edge: Edge }> {
+function links(graph: ProjectMap, by = 'tauri-command'): Array<{ from: Node; to: Node; edge: Edge }> {
   const db = (graph as unknown as { db: { db: { prepare(sql: string): { all(...args: unknown[]): unknown[] } } } }).db.db;
   const rows = db.prepare(
     `SELECT source, target, kind, line, col AS "column", provenance, metadata FROM edges WHERE json_extract(metadata, '$.synthesizedBy') = ?`
@@ -710,7 +710,7 @@ describe('How a Tauri hop reads', () => {
     expect(event).toMatchObject({ summary: 'Tauri event `saved`', detail: ' → frontend', registeredAt: 'src/a.ts:3' });
   });
 
-  it('carries a flow across the seam in codegraph_explore', async () => {
+  it('carries a flow across the seam in projectmap_explore', async () => {
     const { graph } = await index({
       'src-tauri/src/lib.rs': [
         'fn persist() {}',
@@ -724,7 +724,7 @@ describe('How a Tauri hop reads', () => {
       ].join('\n'),
     });
     const handler = new ToolHandler(graph);
-    const res = await handler.execute('codegraph_explore', { query: 'onSaveClick save_file persist' });
+    const res = await handler.execute('projectmap_explore', { query: 'onSaveClick save_file persist' });
     const text = res.content[0]!.text;
     expect(text).toContain('Tauri command `save_file`');
     expect(text).toContain('src-tauri/src/lib.rs:4');

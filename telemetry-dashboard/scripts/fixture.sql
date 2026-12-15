@@ -46,7 +46,7 @@ DELETE FROM usage_daily;
 -- ---------------------------------------------------------------------------
 -- install — 12, one per machine on its first day
 -- ---------------------------------------------------------------------------
-INSERT INTO events (received_at, ts, day, event, machine_id, codegraph_version, os, arch, node_major, ci, schema_version, props)
+INSERT INTO events (received_at, ts, day, event, machine_id, projectmap_version, os, arch, node_major, ci, schema_version, props)
 VALUES
  ('2026-07-01T09:00:00Z','2026-07-01T09:00:00Z','2026-07-01','install','00000000-0000-4000-8000-000000000001','1.4.0','darwin','arm64',22,0,2,'{"scope":"local","kind":"fresh","targets":["claude","cursor"]}'),
  ('2026-07-01T09:05:00Z','2026-07-01T09:05:00Z','2026-07-01','install','00000000-0000-4000-8000-000000000002','1.4.0','darwin','arm64',22,0,2,'{"scope":"global","kind":"fresh","targets":["claude"]}'),
@@ -67,7 +67,7 @@ VALUES
 --   file_count_bucket  <100 2 · 100-1k 5 · 1k-10k 4 · 10k+ 2
 --   duration_bucket    <10s 5 · 10-60s 4 · 1-5m 2 · 5m+ 2
 -- ---------------------------------------------------------------------------
-INSERT INTO events (received_at, ts, day, event, machine_id, codegraph_version, os, arch, node_major, ci, schema_version, props)
+INSERT INTO events (received_at, ts, day, event, machine_id, projectmap_version, os, arch, node_major, ci, schema_version, props)
 VALUES
  ('2026-07-01T09:10:00Z','2026-07-01T09:10:00Z','2026-07-01','index','00000000-0000-4000-8000-000000000001','1.4.0','darwin','arm64',22,0,2,'{"languages":["typescript","javascript"],"file_count_bucket":"100-1k","duration_bucket":"<10s"}'),
  ('2026-07-01T09:20:00Z','2026-07-01T09:20:00Z','2026-07-01','index','00000000-0000-4000-8000-000000000002','1.4.0','darwin','arm64',22,0,2,'{"languages":["typescript"],"file_count_bucket":"<100","duration_bucket":"<10s"}'),
@@ -86,22 +86,22 @@ VALUES
 -- ---------------------------------------------------------------------------
 -- uninstall — 2
 -- ---------------------------------------------------------------------------
-INSERT INTO events (received_at, ts, day, event, machine_id, codegraph_version, os, arch, node_major, ci, schema_version, props)
+INSERT INTO events (received_at, ts, day, event, machine_id, projectmap_version, os, arch, node_major, ci, schema_version, props)
 VALUES
  ('2026-07-06T12:00:00Z','2026-07-06T12:00:00Z','2026-07-06','uninstall','00000000-0000-4000-8000-000000000004','1.4.0','win32','x64',22,0,2,'{"targets":["claude","opencode"]}'),
  ('2026-07-07T12:00:00Z','2026-07-07T12:00:00Z','2026-07-07','uninstall','00000000-0000-4000-8000-000000000006','1.4.1','linux','x64',20,0,2,'{"targets":["cursor"]}');
 
 -- ---------------------------------------------------------------------------
 -- usage_rollup — 5 rows, 85 calls (the `count` prop is summed, never the rows)
---   codegraph_explore 82 · index 3   |   Claude Code 70 · Cursor 12
+--   projectmap_explore 82 · index 3   |   Claude Code 70 · Cursor 12
 -- ---------------------------------------------------------------------------
-INSERT INTO events (received_at, ts, day, event, machine_id, codegraph_version, os, arch, node_major, ci, schema_version, props)
+INSERT INTO events (received_at, ts, day, event, machine_id, projectmap_version, os, arch, node_major, ci, schema_version, props)
 VALUES
- ('2026-07-03T02:00:00Z','2026-07-02T12:00:00Z','2026-07-02','usage_rollup','00000000-0000-4000-8000-000000000001','1.4.0','darwin','arm64',22,0,2,'{"kind":"mcp_tool","name":"codegraph_explore","count":40,"error_count":1,"client_name":"Claude Code"}'),
- ('2026-07-04T02:00:00Z','2026-07-03T12:00:00Z','2026-07-03','usage_rollup','00000000-0000-4000-8000-000000000001','1.4.0','darwin','arm64',22,0,2,'{"kind":"mcp_tool","name":"codegraph_explore","count":25,"client_name":"Claude Code"}'),
+ ('2026-07-03T02:00:00Z','2026-07-02T12:00:00Z','2026-07-02','usage_rollup','00000000-0000-4000-8000-000000000001','1.4.0','darwin','arm64',22,0,2,'{"kind":"mcp_tool","name":"projectmap_explore","count":40,"error_count":1,"client_name":"Claude Code"}'),
+ ('2026-07-04T02:00:00Z','2026-07-03T12:00:00Z','2026-07-03','usage_rollup','00000000-0000-4000-8000-000000000001','1.4.0','darwin','arm64',22,0,2,'{"kind":"mcp_tool","name":"projectmap_explore","count":25,"client_name":"Claude Code"}'),
  ('2026-07-04T02:00:00Z','2026-07-03T12:00:00Z','2026-07-03','usage_rollup','00000000-0000-4000-8000-000000000005','1.4.0','darwin','arm64',22,0,2,'{"kind":"cli_command","name":"index","count":3}'),
- ('2026-07-07T02:00:00Z','2026-07-06T12:00:00Z','2026-07-06','usage_rollup','00000000-0000-4000-8000-000000000009','1.5.0','win32','x64',22,0,2,'{"kind":"mcp_tool","name":"codegraph_explore","count":12,"client_name":"Cursor"}'),
- ('2026-07-11T02:00:00Z','2026-07-10T12:00:00Z','2026-07-10','usage_rollup','00000000-0000-4000-8000-000000000011','1.5.0','linux','x64',22,0,2,'{"kind":"mcp_tool","name":"codegraph_explore","count":5,"client_name":"Claude Code"}');
+ ('2026-07-07T02:00:00Z','2026-07-06T12:00:00Z','2026-07-06','usage_rollup','00000000-0000-4000-8000-000000000009','1.5.0','win32','x64',22,0,2,'{"kind":"mcp_tool","name":"projectmap_explore","count":12,"client_name":"Cursor"}'),
+ ('2026-07-11T02:00:00Z','2026-07-10T12:00:00Z','2026-07-10','usage_rollup','00000000-0000-4000-8000-000000000011','1.5.0','linux','x64',22,0,2,'{"kind":"mcp_tool","name":"projectmap_explore","count":5,"client_name":"Claude Code"}');
 
 -- ---------------------------------------------------------------------------
 -- Derived: what the ingest worker writes on every batch
@@ -165,10 +165,10 @@ SELECT day, event, 'arch', CAST(arch AS TEXT),
   FROM events WHERE arch IS NOT NULL AND arch <> '' GROUP BY day, event, arch;
 
 INSERT INTO daily_dim_counts (day, event, dim, value, count, machines)
-SELECT day, event, 'codegraph_version', CAST(codegraph_version AS TEXT),
+SELECT day, event, 'projectmap_version', CAST(projectmap_version AS TEXT),
        CASE WHEN event = 'usage_rollup' THEN sum(coalesce(json_extract(props, '$.count'), 0)) ELSE count(*) END,
        count(DISTINCT machine_id)
-  FROM events WHERE codegraph_version IS NOT NULL AND codegraph_version <> '' GROUP BY day, event, codegraph_version;
+  FROM events WHERE projectmap_version IS NOT NULL AND projectmap_version <> '' GROUP BY day, event, projectmap_version;
 
 INSERT INTO daily_dim_counts (day, event, dim, value, count, machines)
 SELECT day, event, 'node_major', CAST(node_major AS TEXT),

@@ -14,7 +14,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const pages = ['Home', 'Login', 'Orders', 'OrderDetail', 'Admin', 'Account', 'Reports', 'Help', 'Faq', 'Settings', 'Dashboard', 'Landing', 'NotFound'];
 
@@ -157,7 +157,7 @@ export default function App() {
 };
 
 /** `path -> Component` for every route whose node sits under `dir`. */
-function routeBindings(cg: CodeGraph, dir: string): string[] {
+function routeBindings(cg: ProjectMap, dir: string): string[] {
   return cg.getNodesByKind('route').filter((r) => r.filePath.startsWith(dir)).flatMap((r) => cg.getOutgoingEdges(r.id)
     .filter((e) => e.kind === 'references')
     .map((e) => `${r.name} ${(e.metadata as Record<string, unknown> | undefined)?.layout ? '~>' : '->'} ${cg.getNode(e.target)?.name}`))
@@ -166,14 +166,14 @@ function routeBindings(cg: CodeGraph, dir: string): string[] {
 
 describe('react-router: the tables a route-building function returns', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rr-returns-'));
     for (const [rel, content] of Object.entries(FILES)) {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   }, 60_000);
   afterAll(() => {
     cg?.close();

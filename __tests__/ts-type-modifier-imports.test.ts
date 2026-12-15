@@ -13,7 +13,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractImportMappings, extractReExports } from '../src/resolution/import-resolver';
 
 function mappings(content: string) {
@@ -226,7 +226,7 @@ describe('re-exports with a `type` modifier', () => {
 
 describe('a type imported with a `type` modifier resolves to its declaration', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-ts-type-mod-'));
@@ -245,7 +245,7 @@ describe('a type imported with a `type` modifier resolves to its declaration', (
     w('fx/a.ts', dollar);
     w('fx/b.ts', dollar);
     w('fx/main.ts', "import { $fetch, user$, café } from './b';\nexport function main() { $fetch(); user$(); café(); }\n");
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
   });
 
   afterAll(() => {

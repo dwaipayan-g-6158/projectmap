@@ -20,7 +20,7 @@
 // (`writeNodes`), so the kernel decodes what it would decode; a list the
 // kernel cannot hold (a lone surrogate, a line that is not a row's integer)
 // must be refused, never answered.
-// `real`: every file of each project (indexed: `.codegraph/` present), its
+// `real`: every file of each project (indexed: `.projectmap/` present), its
 // node list and its import mappings as the resolver's own context hands them
 // out, every lookup at every line that starts or ends a node (and the lines
 // beside), on every name, owner and lowered name in the file and on names
@@ -30,7 +30,7 @@
 //
 // Every answer is compared as text: `L` for the very list the lookup was
 // asked of, else the places of the nodes (imports) returned, in order. Exits
-// 1 on any difference. `--dist` names another build; CODEGRAPH_KERNEL_PATH
+// 1 on any difference. `--dist` names another build; PROJECTMAP_KERNEL_PATH
 // another kernel binary (a planted fault).
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
@@ -488,7 +488,7 @@ async function realRuns(projects) {
   const { createResolver } = require(join(DIST, 'resolution/index.js'));
   const perProject = {};
   for (const root of projects) {
-    const db = DatabaseConnection.open(join(root, '.codegraph', 'codegraph.db'), { readOnly: true });
+    const db = DatabaseConnection.open(join(root, '.projectmap', 'projectmap.db'), { readOnly: true });
     const resolver = createResolver(root, new QueryBuilder(db.getDb()));
     const ctx = resolver.getResolutionContext();
     const stats = { files: 0, nodes: 0, queries: 0, importLists: 0, imports: 0, importQueries: 0, unreadable: 0, largest: 0 };

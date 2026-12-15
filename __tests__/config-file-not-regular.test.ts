@@ -1,10 +1,10 @@
 /**
- * A name CodeGraph reads that isn't a regular file (#3308).
+ * A name ProjectMap reads that isn't a regular file (#3308).
  *
  * Opening a FIFO waits for its other end. `mkfifo package.json` made `init`
  * and `sync` wait until they were killed, and so did a FIFO under any other
  * name read with a plain `readFileSync`: an ignore file, a workspace manifest,
- * `go.mod`, `codegraph.json`, a `.vbproj`. Such a name now counts as a file
+ * `go.mod`, `projectmap.json`, a `.vbproj`. Such a name now counts as a file
  * that can't be read, it is never written to (opening a FIFO to write waits
  * for a reader), and a link to a regular file is still read.
  *
@@ -18,12 +18,12 @@ import { execFileSync, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { readRegularFileSync, writeRegularFileSync } from '../src/file-limits';
 import { NODE_RUNTIME_FLAGS, WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 
 const DIST = path.resolve(__dirname, '../dist');
-const BIN = path.join(DIST, 'bin', 'codegraph.js');
+const BIN = path.join(DIST, 'bin', 'projectmap.js');
 // mkfifo is POSIX-only.
 const posix = process.platform !== 'win32';
 /** How long a child may run. A tiny project indexes in a second or two; a child still running is waiting on a FIFO. */
@@ -42,7 +42,7 @@ const FILES: Record<string, string> = {
   'sub/b.ts': "import { libFn } from '@pipes/lib';\nexport const b = libFn();\n",
   'sub/.gitignore': 'ignored/\n',
   '.gitignore': 'node_modules/\n',
-  'codegraph.json': JSON.stringify({ exclude: ['skipped/**'] }),
+  'projectmap.json': JSON.stringify({ exclude: ['skipped/**'] }),
   'go.mod': 'module example.com/pipes\n\ngo 1.21\n',
   'main.go': 'package main\n\nimport "example.com/pipes/pkg/util"\n\nfunc main() { util.Util() }\n',
   'pkg/util/util.go': 'package util\n\nfunc Util() {}\n',
@@ -79,8 +79,8 @@ const REPORTED = [
   'oh-package.json5',
   'go.mod',
   '.gitignore',
-  'codegraph.json',
-  '.codegraph/.gitignore',
+  'projectmap.json',
+  '.projectmap/.gitignore',
   'sub/package.json',
   'sub/.gitignore',
   'src/P.vbproj',
@@ -104,7 +104,7 @@ function node(args: string[]): Promise<Run> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, args, {
       cwd: os.tmpdir(),
-      env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_TELEMETRY: '0', CODEGRAPH_NO_UPDATE_CHECK: '1', NO_COLOR: '1', CI: '1' },
+      env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_TELEMETRY: '0', PROJECTMAP_NO_UPDATE_CHECK: '1', NO_COLOR: '1', CI: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let output = '';
@@ -166,12 +166,12 @@ function expectFinished(run: Run | undefined, what: string): void {
   expect(finished(run), `${what}: ${finished(run)}\n${run?.output ?? ''}`).toBe('exit 0');
 }
 
-describe.runIf(posix)('a FIFO under a name CodeGraph reads (#3308)', () => {
+describe.runIf(posix)('a FIFO under a name ProjectMap reads (#3308)', () => {
   let base: string;
   const runs = new Map<string, { init?: Run; explore?: Run; sync?: Run; fifoAfterInit?: boolean; fifoAfterSync?: boolean }>();
 
   beforeAll(async () => {
-    base = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-not-regular-'));
+    base = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-not-regular-'));
     const tasks = NAMES.map((name, i) => async () => {
       const result: NonNullable<ReturnType<typeof runs.get>> = {};
       runs.set(name, result);
@@ -232,13 +232,13 @@ describe.runIf(posix)('a FIFO under a name CodeGraph reads (#3308)', () => {
     const dir = path.join(base, 'lock');
     writeProject(dir, { 'a.ts': 'export const a = 1;\n' });
     expectFinished(await cli('init', '-i', '-y', dir), 'init');
-    const lock = makeFifo(dir, '.codegraph/codegraph.lock');
+    const lock = makeFifo(dir, '.projectmap/projectmap.lock');
     fs.appendFileSync(path.join(dir, 'a.ts'), 'export const b = 2;\n');
     const sync = await cli('sync', dir);
     expect(sync.killed, sync.output).toBe(false);
     expect(sync.status).not.toBe(0);
     expect(sync.output).toMatch(/locked by another process/);
-    expect(sync.output).toMatch(/codegraph unlock/);
+    expect(sync.output).toMatch(/projectmap unlock/);
     // `unlock` removes it without opening it.
     expectFinished(await cli('unlock', dir), 'unlock');
     expect(fs.existsSync(lock)).toBe(false);
@@ -254,7 +254,7 @@ describe.runIf(posix)('a FIFO under a name CodeGraph reads (#3308)', () => {
     let dir: string;
 
     beforeAll(() => {
-      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-not-regular-helpers-'));
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-not-regular-helpers-'));
     });
     afterAll(() => {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -318,16 +318,16 @@ describe.runIf(posix)('a FIFO under a name CodeGraph reads (#3308)', () => {
     let dir: string;
 
     beforeAll(() => {
-      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-not-regular-writeback-'));
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-not-regular-writeback-'));
     });
     afterAll(() => {
       fs.rmSync(dir, { recursive: true, force: true });
     });
 
-    it('codegraph.json: adding patterns to a FIFO fails at once and writes nothing', async () => {
+    it('projectmap.json: adding patterns to a FIFO fails at once and writes nothing', async () => {
       const project = path.join(dir, 'config');
       fs.mkdirSync(project);
-      const fifo = makeFifo(project, 'codegraph.json');
+      const fifo = makeFifo(project, 'projectmap.json');
       const reader = fs.openSync(fifo, fs.constants.O_RDONLY | NONBLOCK);
       try {
         const run = await script(
@@ -344,10 +344,10 @@ describe.runIf(posix)('a FIFO under a name CodeGraph reads (#3308)', () => {
       }
     });
 
-    it('.codegraph/.gitignore: neither the repair on open nor `--local-only` writes into a FIFO', async () => {
+    it('.projectmap/.gitignore: neither the repair on open nor `--local-only` writes into a FIFO', async () => {
       const project = path.join(dir, 'ignore');
-      fs.mkdirSync(path.join(project, '.codegraph'), { recursive: true });
-      const fifo = makeFifo(project, '.codegraph/.gitignore');
+      fs.mkdirSync(path.join(project, '.projectmap'), { recursive: true });
+      const fifo = makeFifo(project, '.projectmap/.gitignore');
       const reader = fs.openSync(fifo, fs.constants.O_RDONLY | NONBLOCK);
       try {
         const run = await script(
@@ -371,10 +371,10 @@ describe.runIf(posix)('a FIFO under a name CodeGraph reads (#3308)', () => {
 
 describe('a regular file under those names is read and written as before', () => {
   let dir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeAll(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-regular-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-regular-'));
   });
   afterAll(() => {
     cg?.destroy();
@@ -406,7 +406,7 @@ describe('a regular file under those names is read and written as before', () =>
     const project = path.join(dir, 'linked');
     writeProject(project, {
       'real/gitignore': 'ignored/\n',
-      'real/codegraph.json': JSON.stringify({ exclude: ['skipped/**'] }),
+      'real/projectmap.json': JSON.stringify({ exclude: ['skipped/**'] }),
       'real/go.mod': 'module example.com/linked\n\ngo 1.21\n',
       'main.go': 'package main\n\nimport "example.com/linked/pkg/util"\n\nfunc main() { util.Util() }\n',
       'pkg/util/util.go': 'package util\n\nfunc Util() {}\n',
@@ -415,9 +415,9 @@ describe('a regular file under those names is read and written as before', () =>
       'skipped/c.ts': 'export const c = 3;\n',
     });
     fs.symlinkSync(path.join(project, 'real/gitignore'), path.join(project, '.gitignore'));
-    fs.symlinkSync(path.join(project, 'real/codegraph.json'), path.join(project, 'codegraph.json'));
+    fs.symlinkSync(path.join(project, 'real/projectmap.json'), path.join(project, 'projectmap.json'));
     fs.symlinkSync(path.join(project, 'real/go.mod'), path.join(project, 'go.mod'));
-    cg = CodeGraph.initSync(project);
+    cg = ProjectMap.initSync(project);
     await cg.indexAll();
     const files = cg.getFiles().map((f) => f.path);
     expect(files).toContain('kept/a.ts');

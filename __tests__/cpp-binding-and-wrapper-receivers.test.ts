@@ -17,7 +17,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { Node } from '../src/types';
 
 const roots: string[] = [];
@@ -25,24 +25,24 @@ afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
 
-async function indexed(files: Record<string, string>): Promise<CodeGraph> {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-cpp-binding-'));
+async function indexed(files: Record<string, string>): Promise<ProjectMap> {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cpp-binding-'));
   roots.push(root);
   for (const [rel, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  return CodeGraph.init(root, { index: true });
+  return ProjectMap.init(root, { index: true });
 }
 
-function callable(cg: CodeGraph, qualifiedName: string): Node {
+function callable(cg: ProjectMap, qualifiedName: string): Node {
   const node = [...cg.getNodesByKind('method'), ...cg.getNodesByKind('function')].find((n) => n.qualifiedName === qualifiedName);
   if (!node) throw new Error(`no function or method ${qualifiedName}`);
   return node;
 }
 
 /** `calls` edges of a function or method, as `qualifiedName @confidence`, one per call. */
-function calls(cg: CodeGraph, caller: string): string[] {
+function calls(cg: ProjectMap, caller: string): string[] {
   return cg
     .getOutgoingEdgesFrom([callable(cg, caller).id], ['calls'])
     .map((e) => `${cg.getNode(e.target)?.qualifiedName} @${(e.metadata as { confidence?: number } | undefined)?.confidence}`)

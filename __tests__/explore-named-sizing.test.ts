@@ -1,5 +1,5 @@
 /**
- * codegraph_explore for a query that NAMES TWO OR MORE SYMBOLS.
+ * projectmap_explore for a query that NAMES TWO OR MORE SYMBOLS.
  *
  * `goStatementEnd goHeaderValueEnd goValueIsCall goDeclaredValueType` names
  * four helpers, 58 lines together. Explore answered it as it answers a
@@ -21,36 +21,36 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { MIN_EXPLORE_CAP_CHARS, ToolHandler, cappedExploreBudget, getExploreOutputBudget, namedSymbolsShown, showsEveryNamedSymbol, sizedToNamedSymbols } from '../src/mcp/tools';
 import { MAX_NAMED_SYMBOLS, codeShapedQueryTokens, namedSymbolAnchors } from '../src/mcp/explore-one-symbol';
 import type { Node } from '../src/types';
 
-interface Project { dir: string; cg: CodeGraph }
+interface Project { dir: string; cg: ProjectMap }
 
 async function project(files: Record<string, string>): Promise<Project> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-named-sizing-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-named-sizing-'));
   for (const [rel, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), text);
   }
-  const cg = CodeGraph.initSync(dir);
+  const cg = ProjectMap.initSync(dir);
   await cg.indexAll();
   return { dir, cg };
 }
 
 /** The answer to `query`, with the sizing on (the default) or turned off. */
 async function explore(p: Project, query: string, sizing = true): Promise<string> {
-  const previous = process.env.CODEGRAPH_EXPLORE_NAMED_SIZING;
-  if (sizing) delete process.env.CODEGRAPH_EXPLORE_NAMED_SIZING;
-  else process.env.CODEGRAPH_EXPLORE_NAMED_SIZING = '0';
+  const previous = process.env.PROJECTMAP_EXPLORE_NAMED_SIZING;
+  if (sizing) delete process.env.PROJECTMAP_EXPLORE_NAMED_SIZING;
+  else process.env.PROJECTMAP_EXPLORE_NAMED_SIZING = '0';
   try {
-    const result = await new ToolHandler(p.cg).execute('codegraph_explore', { query });
+    const result = await new ToolHandler(p.cg).execute('projectmap_explore', { query });
     expect(result.isError ?? false).toBe(false);
     return result.content?.[0]?.text ?? '';
   } finally {
-    if (previous === undefined) delete process.env.CODEGRAPH_EXPLORE_NAMED_SIZING;
-    else process.env.CODEGRAPH_EXPLORE_NAMED_SIZING = previous;
+    if (previous === undefined) delete process.env.PROJECTMAP_EXPLORE_NAMED_SIZING;
+    else process.env.PROJECTMAP_EXPLORE_NAMED_SIZING = previous;
   }
 }
 
@@ -274,14 +274,14 @@ describe('the answer for a list of names', () => {
   it('holds a description to the cap a host sets', async () => {
     const query = 'where does a statement end and how is a call told from a value';
     const free = await explore(p!, query);
-    const previous = process.env.CODEGRAPH_EXPLORE_MAX_CHARS;
-    process.env.CODEGRAPH_EXPLORE_MAX_CHARS = '6000';
+    const previous = process.env.PROJECTMAP_EXPLORE_MAX_CHARS;
+    process.env.PROJECTMAP_EXPLORE_MAX_CHARS = '6000';
     let capped = '';
     try {
       capped = await explore(p!, query);
     } finally {
-      if (previous === undefined) delete process.env.CODEGRAPH_EXPLORE_MAX_CHARS;
-      else process.env.CODEGRAPH_EXPLORE_MAX_CHARS = previous;
+      if (previous === undefined) delete process.env.PROJECTMAP_EXPLORE_MAX_CHARS;
+      else process.env.PROJECTMAP_EXPLORE_MAX_CHARS = previous;
     }
     expect(free.length).toBeGreaterThan(8000);
     expect(capped.length).toBeLessThan(free.length);
@@ -603,7 +603,7 @@ describe('a named symbol is never lost to the sizing', () => {
     // Showing all eight costs what eight definitions cost, and no more than the tier allows.
     expect(text.length).toBeLessThanOrEqual(getExploreOutputBudget(p!.cg.getStats().fileCount).maxOutputChars + 2500);
     // A file count the caller passes is the caller's to keep.
-    const result = await new ToolHandler(p!.cg).execute('codegraph_explore', { query, maxFiles: 2 });
+    const result = await new ToolHandler(p!.cg).execute('projectmap_explore', { query, maxFiles: 2 });
     const two = result.content?.[0]?.text ?? '';
     expect(PARTS.filter((name) => two.includes(`export interface ${name} {`)).length).toBeLessThanOrEqual(2);
   });

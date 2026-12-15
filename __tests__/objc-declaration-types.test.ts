@@ -22,7 +22,7 @@ import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { extractFromSource } from '../src/extraction';
 import { getParser, initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import type { ExtractionResult } from '../src/types';
@@ -119,7 +119,7 @@ describe('a type defined in an Objective-C declaration', () => {
 
 describe('an indexed Objective-C project with types defined in declarations', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.destroy();
@@ -170,7 +170,7 @@ describe('an indexed Objective-C project with types defined in declarations', ()
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
 
     const placeholder = cg.searchNodes('placeholder', { limit: 5 }).map((r) => `${r.node.kind} ${r.node.name}`);
     expect(placeholder).toContain('struct placeholder');
@@ -215,7 +215,7 @@ describe('an indexed Objective-C project with types defined in declarations', ()
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
 
     const lock = cg.getNodesByName('Lock').map((n) => `${n.kind} ${n.filePath}`);
     expect(lock).toEqual(['struct src/runtime/synchronized.m']);

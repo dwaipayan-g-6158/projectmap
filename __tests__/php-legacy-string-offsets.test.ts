@@ -11,11 +11,11 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { phpExtractor } from '../src/extraction/languages/php';
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 const CURLY = `<?php
 function helper($v)
@@ -57,7 +57,7 @@ beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-php-curly-offsets-'));
   fs.writeFileSync(path.join(root, 'curly.php'), CURLY);
   fs.writeFileSync(path.join(root, 'shapes.php'), SHAPES);
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 });
 
 afterAll(() => {

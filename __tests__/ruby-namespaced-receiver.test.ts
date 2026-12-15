@@ -15,7 +15,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { getKernel } from '../src/extraction/kernel/loader';
 
 const FILES: Record<string, string> = {
@@ -168,7 +168,7 @@ end
 };
 
 let root = '';
-let cg: CodeGraph | undefined;
+let cg: ProjectMap | undefined;
 let savedKernel: string | undefined;
 
 afterEach(() => {
@@ -176,8 +176,8 @@ afterEach(() => {
   cg = undefined;
   if (root) fs.rmSync(root, { recursive: true, force: true });
   root = '';
-  if (savedKernel === undefined) delete process.env.CODEGRAPH_KERNEL;
-  else process.env.CODEGRAPH_KERNEL = savedKernel;
+  if (savedKernel === undefined) delete process.env.PROJECTMAP_KERNEL;
+  else process.env.PROJECTMAP_KERNEL = savedKernel;
 });
 
 function write(files: Record<string, string>): void {
@@ -187,18 +187,18 @@ function write(files: Record<string, string>): void {
   }
 }
 
-async function index(backend: string, files: Record<string, string> = FILES): Promise<CodeGraph> {
-  savedKernel = process.env.CODEGRAPH_KERNEL;
-  if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-  else delete process.env.CODEGRAPH_KERNEL;
+async function index(backend: string, files: Record<string, string> = FILES): Promise<ProjectMap> {
+  savedKernel = process.env.PROJECTMAP_KERNEL;
+  if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+  else delete process.env.PROJECTMAP_KERNEL;
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-ruby-nsrecv-'));
   write(files);
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
   return cg;
 }
 
 /** `<kind> <qualified name>:<line>` of every `calls`/`references` edge written on `line` of `file`. */
-function edgesAt(graph: CodeGraph, file: string, line: number): string[] {
+function edgesAt(graph: ProjectMap, file: string, line: number): string[] {
   const ids = graph.getNodesInFile(file).map((n) => n.id);
   return graph
     .getOutgoingEdgesFrom(ids)
@@ -211,7 +211,7 @@ function edgesAt(graph: CodeGraph, file: string, line: number): string[] {
 }
 
 /** `<file>:<line>` of every `references` edge into the class or module `qualifiedName`. */
-function referencedFrom(graph: CodeGraph, qualifiedName: string): string[] {
+function referencedFrom(graph: ProjectMap, qualifiedName: string): string[] {
   const target = graph.getNodesByQualifiedName(qualifiedName).find((n) => n.kind === 'class' || n.kind === 'module')!;
   return graph
     .getIncomingEdgesTo([target.id])

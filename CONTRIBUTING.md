@@ -1,8 +1,8 @@
-# Contributing to CodeGraph
+# Contributing to ProjectMap
 
 Thanks for helping out. Small, focused changes are the easiest to review and land.
 
-**Reporting a bug?** Open an [issue](https://github.com/colbymchenry/codegraph/issues) with your CodeGraph version (`codegraph --version`), Node.js version, operating system, the steps to reproduce it, what you expected, and what happened instead. A small public repository or snippet that shows the problem helps most.
+**Reporting a bug?** Open an [issue](https://github.com/dwaipayan-g-6158/projectmap/issues) with your ProjectMap version (`projectmap --version`), Node.js version, operating system, the steps to reproduce it, what you expected, and what happened instead. A small public repository or snippet that shows the problem helps most.
 
 **Asking for a feature?** Describe the use case and why what's there today doesn't cover it.
 
@@ -12,18 +12,18 @@ You need Git, npm, and Node.js 22.12 or later, below 25. `npm ci` stops on anyth
 
 ```bash
 # Fork the repository on GitHub, then:
-git clone https://github.com/<your-username>/codegraph.git
-cd codegraph
-git remote add upstream https://github.com/colbymchenry/codegraph.git
+git clone https://github.com/<your-username>/projectmap.git
+cd projectmap
+git remote add upstream https://github.com/dwaipayan-g-6158/projectmap.git
 
 npm ci
 npm run build
 ```
 
-A globally installed `codegraph` doesn't run your changes, so run your build directly:
+A globally installed `projectmap` doesn't run your changes, so run your build directly:
 
 ```bash
-node dist/bin/codegraph.js --help    # the build as it stands
+node dist/bin/projectmap.js --help    # the build as it stands
 npm run cli -- status                # rebuild first, then run a command
 npm run dev                          # recompile TypeScript on every save
 ```
@@ -42,7 +42,7 @@ npm run test:watch                                            # rerun as you edi
 npm test                                                      # everything
 ```
 
-Run the focused tests while you work, then `npm test` and `npm run gate` before opening a pull request. Nothing runs either for you: there is no check on a pull request, so the description says what you ran. The gate is the [regression gate](scripts/regression/README.md): it indexes a fixed set of projects with your build and fails if one got slower, its graph changed, or `codegraph_explore` lost something it showed. Tests that run the compiled CLI use `dist/`, and the test setup rebuilds it first when it's stale.
+Run the focused tests while you work, then `npm test` and `npm run gate` before opening a pull request. Nothing runs either for you: there is no check on a pull request, so the description says what you ran. The gate is the [regression gate](scripts/regression/README.md): it indexes a fixed set of projects with your build and fails if one got slower, its graph changed, or `projectmap_explore` lost something it showed. Tests that run the compiled CLI use `dist/`, and the test setup rebuilds it first when it's stale.
 
 - **Tests live in `__tests__/`** and use real files and real SQLite databases, with no database mocking. Create temporary folders with `fs.mkdtempSync` and remove them in `afterEach`.
 - **A bug fix needs a test that fails without the fix.**
@@ -59,7 +59,7 @@ Run the focused tests while you work, then `npm test` and `npm run gate` before 
 - Name commits `type(scope): what now works`, such as `fix(go): a constant in a const ( … ) group keeps its own doc comment`. Types in use are `feat`, `fix`, `docs`, `test`, `perf`, `chore` and `ci`.
 - In the description, explain the problem, the resulting behavior, and what you ran, including any failures and any platform you couldn't test.
 - Keep existing CLI commands and the default MCP tools working, unless the pull request exists to change them and says why.
-- Add a line to `CHANGELOG.md` under `## [Unreleased]`, in `### New Features` or `### Fixes`, for anything a user would notice. Write one plain sentence about what changed for them, without internal file names or benchmark numbers. Changes to the `codegraph ui` viewer, which isn't released yet, go in [`docs/viewer-launch-changelog.md`](docs/viewer-launch-changelog.md) instead.
+- Add a line to `CHANGELOG.md` under `## [Unreleased]`, in `### New Features` or `### Fixes`, for anything a user would notice. Write one plain sentence about what changed for them, without internal file names or benchmark numbers. Changes to the `projectmap ui` viewer, which isn't released yet, go in [`docs/viewer-launch-changelog.md`](docs/viewer-launch-changelog.md) instead.
 - Don't bump the version, and change `package-lock.json` only when you add or remove a dependency.
 - Use public or made-up examples. Keep local paths, private code and machine-specific settings out of fixtures.
 

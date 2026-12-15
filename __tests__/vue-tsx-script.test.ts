@@ -18,7 +18,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { readGrammarWasmBytes } from '../src/extraction/grammars';
 import { syntaxRegionsFor } from '../src/extraction/syntax-tokens';
 import type { Node } from '../src/types';
@@ -64,7 +64,7 @@ function sum(a, b) { return a + b; }
 };
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.close();
@@ -73,14 +73,14 @@ afterEach(() => {
   roots = [];
 });
 
-async function indexProject(): Promise<CodeGraph> {
+async function indexProject(): Promise<ProjectMap> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-vue-tsx-'));
   roots.push(root);
   for (const [file, text] of Object.entries(PROJECT)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
   }
-  const graph = await CodeGraph.init(root, { index: true });
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   return graph;
 }
@@ -91,7 +91,7 @@ const named = (nodes: Node[], kind: string, name: string) => nodes.find((n) => n
  * The file's extraction errors. The file must be stored: one whose grammar
  * was not loaded is never parsed, and nothing at all is stored for it.
  */
-function errorsOf(graph: CodeGraph, file: string) {
+function errorsOf(graph: ProjectMap, file: string) {
   const record = graph.getFile(file);
   expect(record, `${file} is stored`).not.toBeNull();
   return record!.errors ?? [];

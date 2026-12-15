@@ -22,7 +22,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { buildTypeHierarchy } from '../src/graph/type-hierarchy';
 import type { Edge, Node } from '../src/types';
 
@@ -155,7 +155,7 @@ type Serving Handler
 };
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-go-defined-types-'));
@@ -163,7 +163,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 }, 120_000);
 
 afterAll(() => {
@@ -182,7 +182,7 @@ function one(name: string, file: string): Node {
 }
 
 /** Every Go type in the graph that could implement an interface. */
-function goTypes(g: CodeGraph): Node[] {
+function goTypes(g: ProjectMap): Node[] {
   return [...g.getNodesByKind('struct'), ...g.getNodesByKind('type_alias')].filter((n) => n.language === 'go');
 }
 
@@ -277,7 +277,7 @@ describe('Go implicit satisfaction counts defined types as implementers', () => 
 
 describe('a sync that edits a defined type\'s method', () => {
   let dir = '';
-  let graph: CodeGraph | undefined;
+  let graph: ProjectMap | undefined;
 
   afterEach(() => {
     graph?.destroy();
@@ -296,7 +296,7 @@ describe('a sync that edits a defined type\'s method', () => {
     write('go.mod', 'module example.com/app\n\ngo 1.22\n');
     write('adt/comparable.go', 'package adt\n\ntype Comparable interface {\n\tCompare(c Comparable) int\n}\n');
     write('adt/int64.go', int64);
-    graph = await CodeGraph.init(dir, { index: true });
+    graph = await ProjectMap.init(dir, { index: true });
     const g = graph;
     const linked = () =>
       g

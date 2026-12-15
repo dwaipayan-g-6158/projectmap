@@ -2,8 +2,8 @@
 import { realpathSync } from 'fs';
 import * as path from 'path';
 import type { Socket } from 'net';
-import type CodeGraph from '../index';
-import { canonicalProjectRoot, getCodeGraphDir, isInitialized } from '../directory';
+import type ProjectMap from '../index';
+import { canonicalProjectRoot, getProjectMapDir, isInitialized } from '../directory';
 import { LockUnavailableError } from '../errors';
 import { watchDisabledReason } from '../sync/watch-policy';
 import { getDaemonSocketCandidates } from './daemon-paths';
@@ -30,7 +30,7 @@ function isWalValveAbort(err: unknown): boolean {
 interface Project {
   /** Identity key: one entry however the root is spelled (#2278). */
   key: string;
-  cg: CodeGraph;
+  cg: ProjectMap;
   refs: number;
   owner: boolean;
   caughtUp: boolean;
@@ -40,7 +40,7 @@ interface Project {
   gate: Promise<void> | null;
   socket: Socket | null;
   timer: NodeJS.Timeout;
-  options: Parameters<CodeGraph['watch']>[0];
+  options: Parameters<ProjectMap['watch']>[0];
   /** Drops the index files from the liveness watchdog's progress; set while this process writes them (#2404). */
   dropProgress: (() => void) | null;
   /** No catch-up starts before this time: the WAL valve stopped the last one (#3273). */
@@ -50,7 +50,7 @@ interface Project {
 }
 
 export interface ProjectLease {
-  cg: CodeGraph;
+  cg: ProjectMap;
   ready(): Promise<void>;
   release(): Promise<void>;
 }
@@ -60,8 +60,8 @@ const projects = new Map<string, Project>();
 /** Engines in one process share a graph; other processes share the writer slot. */
 export function acquireProject(
   root: string,
-  open: () => CodeGraph,
-  options: Parameters<CodeGraph['watch']>[0],
+  open: () => ProjectMap,
+  options: Parameters<ProjectMap['watch']>[0],
 ): ProjectLease {
   root = realpathSync(root);
   const key = canonicalProjectRoot(root);
@@ -144,17 +144,17 @@ function ready(root: string, project: Project): Promise<void> {
     project.retryAt = 0;
     project.retryDelayMs = 0;
   }, (err) => {
-    // A CLI/indexer can hold codegraph.lock even while we own writer.pid.
+    // A CLI/indexer can hold projectmap.lock even while we own writer.pid.
     // Leave caughtUp false so the next access or timer retries quietly (#1361).
     if (err instanceof LockUnavailableError) return;
     const message = err instanceof Error ? err.message : String(err);
     if (isWalValveAbort(err)) {
       project.retryDelayMs = Math.min(project.retryDelayMs > 0 ? project.retryDelayMs * 2 : VALVE_RETRY_BASE_MS, VALVE_RETRY_MAX_MS);
       project.retryAt = Date.now() + project.retryDelayMs;
-      process.stderr.write(`[CodeGraph MCP] Catch-up sync failed for ${root}: ${message} Trying again in ${Math.round(project.retryDelayMs / 1000)}s.\n`);
+      process.stderr.write(`[ProjectMap MCP] Catch-up sync failed for ${root}: ${message} Trying again in ${Math.round(project.retryDelayMs / 1000)}s.\n`);
       return;
     }
-    process.stderr.write(`[CodeGraph MCP] Catch-up sync failed for ${root}: ${message}\n`);
+    process.stderr.write(`[ProjectMap MCP] Catch-up sync failed for ${root}: ${message}\n`);
   }).finally(() => {
     if (project.gate === gate) project.gate = null;
   });
@@ -168,7 +168,7 @@ async function activate(root: string, project: Project): Promise<void> {
   // before writing: a sync's writes would wait out the rebuild's write lock
   // with this thread blocked.
   if (project.cg.hasPendingIndexRecovery?.()) await project.cg.recoverIndexes();
-  // A server that stepped aside for `codegraph index` has let the writer slot
+  // A server that stepped aside for `projectmap index` has let the writer slot
   // go for the rebuild to take; never claim it in that gap. The next access or
   // the timer below tries again once the rebuild is over.
   if (readWriterLock(root)?.pid !== process.pid && isRebuildRunning(root)) return;
@@ -211,15 +211,15 @@ async function activate(root: string, project: Project): Promise<void> {
   // for the project it was armed with; otherwise a long sync of any other
   // project reads as a wedge and the server is killed mid-sync (#2404).
   if (!project.dropProgress) {
-    const db = path.join(getCodeGraphDir(root), 'codegraph.db');
+    const db = path.join(getProjectMapDir(root), 'projectmap.db');
     project.dropProgress = addWatchdogProgressPaths([db, `${db}-wal`]);
   }
   const disabled = watchDisabledReason(root);
   if (disabled) {
-    process.stderr.write(`[CodeGraph MCP] File watcher disabled for ${root} — ${disabled}.\n`);
+    process.stderr.write(`[ProjectMap MCP] File watcher disabled for ${root} — ${disabled}.\n`);
   } else {
     if (project.cg.watch(project.options)) {
-      process.stderr.write(`[CodeGraph MCP] File watcher active for ${root} — graph will auto-sync on changes\n`);
+      process.stderr.write(`[ProjectMap MCP] File watcher active for ${root} — graph will auto-sync on changes\n`);
     }
   }
   await project.cg.sync();
@@ -255,6 +255,6 @@ function daemonCatchUp(socket: Socket): Promise<void> {
     socket.on('data', onData);
     socket.once('close', finish);
     socket.write(JSON.stringify({ jsonrpc: '2.0', id: 'project-catchup', method: 'tools/call',
-      params: { name: 'codegraph_status', arguments: {} } }) + '\n');
+      params: { name: 'projectmap_status', arguments: {} } }) + '\n');
   });
 }

@@ -5,12 +5,12 @@
  * `irm …/install.ps1 | iex` asked only the unauthenticated GitHub API for the
  * latest release. It allows 60 requests an hour per IP and then answers 403, so
  * a Windows install on a shared network or in CI died with a raw "(403)
- * Forbidden". A bare `CODEGRAPH_VERSION=1.6.2` built a download URL without the
+ * Forbidden". A bare `PROJECTMAP_VERSION=1.6.2` built a download URL without the
  * `v` that release tags carry, which 404s. install.sh (#336) and
- * `codegraph upgrade` already read the release redirect first and add the `v`.
+ * `projectmap upgrade` already read the release redirect first and add the `v`.
  *
  * These run the REAL resolver from install.ps1 — the block between its
- * `Resolve-CodeGraphVersion` markers — in Windows PowerShell, pointed at a
+ * `Resolve-ProjectMapVersion` markers — in Windows PowerShell, pointed at a
  * local stand-in for github.com and api.github.com. No request leaves the
  * machine.
  */
@@ -23,13 +23,13 @@ import type { AddressInfo } from 'net';
 import * as path from 'path';
 
 const INSTALL_PS1 = path.join(__dirname, '..', 'install.ps1');
-const REPO = 'colbymchenry/codegraph';
+const REPO = 'dwaipayan-g-6158/projectmap';
 
 /** The resolver exactly as install.ps1 ships it. */
 function extractResolver(): string {
   const text = fs.readFileSync(INSTALL_PS1, 'utf8').replace(/\r\n/g, '\n');
-  const m = /# >>> Resolve-CodeGraphVersion\n([\s\S]*?)# <<< Resolve-CodeGraphVersion/.exec(text);
-  if (!m) throw new Error('install.ps1 has no Resolve-CodeGraphVersion block');
+  const m = /# >>> Resolve-ProjectMapVersion\n([\s\S]*?)# <<< Resolve-ProjectMapVersion/.exec(text);
+  if (!m) throw new Error('install.ps1 has no Resolve-ProjectMapVersion block');
   return m[1]!;
 }
 
@@ -79,7 +79,7 @@ describe.runIf(process.platform === 'win32')('install.ps1 resolves the version t
       "$ErrorActionPreference = 'Stop'",
       "$ProgressPreference = 'SilentlyContinue'",
       extractResolver(),
-      `Resolve-CodeGraphVersion ${psq(pinned)} ${psq(REPO)} ${psq(base)} ${psq(base)}`,
+      `Resolve-ProjectMapVersion ${psq(pinned)} ${psq(REPO)} ${psq(base)} ${psq(base)}`,
     ].join('\n');
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
     return new Promise((resolve) => {
@@ -119,7 +119,7 @@ describe.runIf(process.platform === 'win32')('install.ps1 resolves the version t
     expect(r.code).not.toBe(0);
     expect(r.stdout).toBe('');
     expect(r.stderr).toContain('could not resolve the latest version');
-    expect(r.stderr).toContain('CODEGRAPH_VERSION');
+    expect(r.stderr).toContain('PROJECTMAP_VERSION');
     expect(r.stderr).not.toContain('403');
   }, 60_000);
 

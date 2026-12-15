@@ -4,7 +4,7 @@
  * `MyBase.Count`, a `With` block's `.Value`, an object initializer's
  * `.Switch` — is a use of the member of the type that value is declared as.
  * Before, calls through a typed receiver linked (#2351) and reads through a
- * type's name (#2305), but no read through a value, so `codegraph callers` on
+ * type's name (#2305), but no read through a value, so `projectmap callers` on
  * an instance field or property listed almost none of its uses.
  *
  * The receiver is typed by the rules calls use — its declaration (`As`, `As
@@ -18,12 +18,12 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 const files: Record<string, string> = {
   // The issue's two files, verbatim.
@@ -231,7 +231,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
 });
 
 afterAll(() => {

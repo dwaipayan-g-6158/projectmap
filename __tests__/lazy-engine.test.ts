@@ -2,7 +2,7 @@
  * A command that only reads an index doesn't load the code that writes one.
  *
  * Extraction and resolution are about 90% of the code, and loading them took
- * most of a `codegraph callers` run. `src/index.ts` now reaches them through
+ * most of a `projectmap callers` run. `src/index.ts` now reaches them through
  * `src/lazy-engine.ts`, which vitest swaps for an eager stand-in, so these tests
  * run the real one: the built CLI and the built library, in child processes.
  */
@@ -13,14 +13,14 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 
 const DIST = path.resolve(__dirname, '../dist');
-const BIN = path.join(DIST, 'bin', 'codegraph.js');
+const BIN = path.join(DIST, 'bin', 'projectmap.js');
 const ENGINE_FILES = ['extraction/index.js', 'extraction/tree-sitter.js', 'resolution/index.js', 'resolution/name-matcher.js', 'sync/watcher.js'];
 
-const env = { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_WASM_RELAUNCHED: '1' };
+const env = { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_WASM_RELAUNCHED: '1' };
 
 function node(args: string[], cwd: string): string {
   return execFileSync(process.execPath, [...WASM_RUNTIME_FLAGS, ...args], {
@@ -48,7 +48,7 @@ describe('the engine stays unloaded until something needs it', () => {
   }
 
   beforeAll(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-lazy-engine-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-lazy-engine-'));
     dir = path.join(root, 'project');
     fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'src/auth.ts'), 'export function parseToken(t: string) { return t.trim(); }\n');
@@ -56,7 +56,7 @@ describe('the engine stays unloaded until something needs it', () => {
       path.join(dir, 'src/login.ts'),
       "import { parseToken } from './auth';\nexport function login(t: string) { return parseToken(t); }\n",
     );
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     cg.destroy();
 
     loadedList = path.join(root, 'loaded.json');
@@ -74,21 +74,21 @@ describe('the engine stays unloaded until something needs it', () => {
   it.each([
     ['callers', ['callers', 'parseToken', '-p', '.'], 'login'],
     ['query', ['query', 'parseToken', '-p', '.'], 'parseToken'],
-  ])('`codegraph %s` answers without it', (_name, args, expected) => {
+  ])('`projectmap %s` answers without it', (_name, args, expected) => {
     const { stdout, loaded } = cli(args);
     expect(stdout).toContain(expected);
     expect(loaded).toContain('index.js');
     expect(loaded.filter((f) => ENGINE_FILES.includes(f))).toEqual([]);
   });
 
-  it('`codegraph status` loads it for what only the engine can answer', () => {
+  it('`projectmap status` loads it for what only the engine can answer', () => {
     const { stdout, loaded } = cli(['status', dir]);
     expect(stdout).toContain('Index Statistics');
     expect(stdout).not.toContain('Pending Changes');
     expect(loaded).toContain('extraction/index.js');
   });
 
-  it('`codegraph sync` writes through it', () => {
+  it('`projectmap sync` writes through it', () => {
     fs.writeFileSync(path.join(dir, 'src/auth.ts'), 'export function parseToken(t: string) { return t; }\nexport function freshName() {}\n');
     const { loaded } = cli(['sync', dir]);
     expect(loaded).toContain('extraction/index.js');
@@ -100,7 +100,7 @@ describe('the engine stays unloaded until something needs it', () => {
       const lib = require(${JSON.stringify(path.join(DIST, 'index.js'))});
       const loaded = (f) => Object.keys(require.cache).some((k) => k.endsWith(require('path').join(...f.split('/'))));
       const before = loaded('extraction/tree-sitter.js') || loaded('mcp/index.js');
-      const names = ['CodeGraph', 'MCPServer', 'FileWatcher', 'LockUnavailableError', 'initGrammars', 'detectLanguage', 'loadAllGrammars'];
+      const names = ['ProjectMap', 'MCPServer', 'FileWatcher', 'LockUnavailableError', 'initGrammars', 'detectLanguage', 'loadAllGrammars'];
       const missing = names.filter((n) => !Object.keys(lib).includes(n));
       const stillLazy = !loaded('extraction/tree-sitter.js');
       const server = typeof lib.MCPServer;

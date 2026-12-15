@@ -5,16 +5,16 @@
  * Routing policy is deliberately TS-side and per-language (migration plan §2):
  * a language routes to the kernel only after its equivalence gate passes;
  * everything else stays on the wasm path forever if need be. Rollback per
- * language = removing it from DEFAULT_ROUTED (or CODEGRAPH_KERNEL=0 for all).
+ * language = removing it from DEFAULT_ROUTED (or PROJECTMAP_KERNEL=0 for all).
  *
  * Routing status: TypeScript/TSX/JavaScript/JSX are default-routed (R3 gate
  * passed 2026-07-16 — full-index dumps byte-identical on express/excalidraw/
  * vscode, control repo unchanged; see the migration plan §4a). Override with
- *   CODEGRAPH_KERNEL_LANGS=<langs|all>  (replaces the default set), or
- *   CODEGRAPH_KERNEL=0                  (kill switch, everything → wasm).
+ *   PROJECTMAP_KERNEL_LANGS=<langs|all>  (replaces the default set), or
+ *   PROJECTMAP_KERNEL=0                  (kill switch, everything → wasm).
  *
  * Documents (docs/design/kernel-documents.md): a file of a template format is
- * a document, read whole by the kernel (`codegraph-kernel/src/doc/`,
+ * a document, read whole by the kernel (`projectmap-kernel/src/doc/`,
  * `extractDocument`) by its KIND and the file's language, two things: the
  * kind names the format's reader (`svelte`, `vue`), the language is what the
  * result is decoded with. A Svelte component is kind `svelte` in a `svelte`
@@ -22,7 +22,7 @@
  * a Delphi form is kind `dfm` in a `pascal` file, and a `.cfs` file
  * kind `cfml` in a `cfscript` file (named by its caller, below). Routing is by the
  * file's language like any language (`svelte`, `vue`, in DEFAULT_ROUTED; named in
- * CODEGRAPH_KERNEL_LANGS the same way; off with the kill switch).
+ * PROJECTMAP_KERNEL_LANGS the same way; off with the kill switch).
  * An Astro component is kind `astro` in an `astro` file, its frontmatter and
  * JavaScript `<script>` elements read as TypeScript parts.
  * A CFML file is kind `cfml` in a `cfml` file (`.cfc`, `.cfm`) or a
@@ -32,7 +32,7 @@
  * tells the document from its part. So the CFML branch of extractFromSource
  * names the kind (tryKernelExtract's `documentKind`), and a call without it
  * is a part, whatever its path. A CFML document is routed by `cfml`, the
- * kind's own language, for a `.cfs` file too (`CODEGRAPH_KERNEL_LANGS=cfscript`
+ * kind's own language, for a `.cfs` file too (`PROJECTMAP_KERNEL_LANGS=cfscript`
  * routes the parts alone, as before documents), and the two memos below
  * hold the kind, so a `.cfs` document that deferred never answers its own
  * part's call.
@@ -158,7 +158,7 @@ export { decodeExtractBuffers } from './decode';
  * between UTF-8 and UTF-16 parsing — wasm's recovery is canonical), unless
  * the language's error-tree policy lets the kernel parse the file again as
  * UTF-16, which builds the reference's own tree, and read that
- * (codegraph-kernel/src/tree.rs, docs/design/kernel-error-trees.md). Python,
+ * (projectmap-kernel/src/tree.rs, docs/design/kernel-error-trees.md). Python,
  * Java, Go, C, Objective-C, Pascal, Solidity, Nix, COBOL, Erlang, CFScript
  * and CFQuery do so, and every other language for its all-ASCII files; no
  * language defers every such file any more.
@@ -762,7 +762,7 @@ function unreadDocument(filePath: string, language: Language): boolean {
 }
 
 function isRouted(language: Language): boolean {
-  const env = process.env.CODEGRAPH_KERNEL_LANGS;
+  const env = process.env.PROJECTMAP_KERNEL_LANGS;
   if (env === undefined || env === '') return DEFAULT_ROUTED.has(language);
   if (env === 'all') return true;
   return env
@@ -812,7 +812,7 @@ function kernelExtract(
       source,
       language,
       budgetMs,
-      resolveParseTimeoutMs(process.env.CODEGRAPH_PARSE_TIMEOUT_MS),
+      resolveParseTimeoutMs(process.env.PROJECTMAP_PARSE_TIMEOUT_MS),
       kernelWritesCommonJsRequires(language),
       mintMacroMethods
     );
@@ -1041,7 +1041,7 @@ export function tryKernelExtractRaw(
     if (!warned.has(language)) {
       warned.add(language);
       process.stderr.write(
-        `[codegraph-kernel] ${language} extraction failed (${message}) — falling back to the wasm path\n`
+        `[projectmap-kernel] ${language} extraction failed (${message}) — falling back to the wasm path\n`
       );
     }
     return null;
@@ -1150,7 +1150,7 @@ export function tryKernelExtract(
     if (!warned.has(language)) {
       warned.add(language);
       process.stderr.write(
-        `[codegraph-kernel] ${language} extraction failed (${message}) — falling back to the wasm path\n`
+        `[projectmap-kernel] ${language} extraction failed (${message}) — falling back to the wasm path\n`
       );
     }
     return null;

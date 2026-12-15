@@ -8,25 +8,25 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 const roots: string[] = [];
-const graphs: CodeGraph[] = [];
+const graphs: ProjectMap[] = [];
 
-async function index(files: Record<string, string>): Promise<CodeGraph> {
+async function index(files: Record<string, string>): Promise<ProjectMap> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rust-crate-roots-'));
   roots.push(root);
   for (const [relative, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
     fs.writeFileSync(path.join(root, relative), content);
   }
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   graphs.push(cg);
   return cg;
 }
 
-let bin: CodeGraph;
-let member: CodeGraph;
+let bin: ProjectMap;
+let member: ProjectMap;
 
 beforeAll(async () => {
   bin = await index({
@@ -54,7 +54,7 @@ afterAll(() => {
   for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
 });
 
-const describeEdges = (cg: CodeGraph, file: string, kind: string, name?: string): string[] => {
+const describeEdges = (cg: ProjectMap, file: string, kind: string, name?: string): string[] => {
   const ids = cg.getNodesInFile(file).filter((n) => name === undefined || n.name === name).map((n) => n.id);
   return cg.getOutgoingEdgesFrom(ids).filter((e) => e.kind === kind)
     .map((e) => cg.getNode(e.target)!).map((t) => `${t.kind} ${t.qualifiedName} ${t.filePath}:${t.startLine}`);

@@ -4,7 +4,7 @@
  * root links the importing file to it, as `import loader` and `from
  * pkg.loader import X` already did. Before, an undotted module of a
  * from-import was left unresolved, so the file lost its dependency on the
- * module and `codegraph affected` missed it. A module from outside the
+ * module and `projectmap affected` missed it. A module from outside the
  * project still links nothing.
  */
 
@@ -12,10 +12,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 let tempDir: string;
-let cg: CodeGraph | null = null;
+let cg: ProjectMap | null = null;
 
 function write(files: Record<string, string>): void {
   for (const [rel, source] of Object.entries(files)) {
@@ -38,9 +38,9 @@ function importEdges(fromFile: string): string[] {
 }
 
 async function indexed(files: Record<string, string>): Promise<void> {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-from-module-'));
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-from-module-'));
   write(files);
-  cg = await CodeGraph.init(tempDir, { index: true });
+  cg = await ProjectMap.init(tempDir, { index: true });
 }
 
 afterEach(() => {
@@ -121,8 +121,8 @@ describe('the module of a Python from-import links its file', () => {
     await cg!.sync();
     const synced = importEdges('packs.py');
     cg!.close();
-    fs.rmSync(path.join(tempDir, '.codegraph'), { recursive: true, force: true });
-    cg = await CodeGraph.init(tempDir, { index: true });
+    fs.rmSync(path.join(tempDir, '.projectmap'), { recursive: true, force: true });
+    cg = await ProjectMap.init(tempDir, { index: true });
     expect(synced).toEqual(importEdges('packs.py'));
     expect(synced).toEqual(['class:Registry@loader.py', 'file:loader.py@loader.py']);
   });

@@ -1,11 +1,11 @@
 # Solidity kernel port (rust-port milestone 1) — the bug-for-bug checklist
 
-**Status: PORT COMPLETE (2026-11-30)** — walker `codegraph-kernel/src/solidity.rs`,
-grammar vendored C under `codegraph-kernel/grammars/solidity/`,
+**Status: PORT COMPLETE (2026-11-30)** — walker `projectmap-kernel/src/solidity.rs`,
+grammar vendored C under `projectmap-kernel/grammars/solidity/`,
 `DEFAULT_ROUTED += solidity`. Results are in §Gate results at the end. Survey
 basis: every TS-side branch a `.sol` file exercises, with `file:line` anchors as
 of **`1dd70eb2`** (the base, clean main). Every behavior claim below was probed
-against the real `dist/` extractor (`CODEGRAPH_KERNEL=0`, the shipped wasm);
+against the real `dist/` extractor (`PROJECTMAP_KERNEL=0`, the shipped wasm);
 the probe scripts and outputs live in the port kit `D:\cgwork\rkport\solidity\probes\`
 (`probe.js` prints the tree with fields and the extraction; `p1.sol`/`p2.sol`
 are the raw probes, `c1.sol`/`c2.sol` their parse-clean cuts;
@@ -51,7 +51,7 @@ touched, no `EXTRACTION_VERSION` bump, no wasm change.
 
 ## Architecture decisions
 
-1. **One walker module**, `codegraph-kernel/src/solidity.rs`, structured like
+1. **One walker module**, `projectmap-kernel/src/solidity.rs`, structured like
    `rlang.rs` (file node + hook + generic ladder + body walker). Per-file
    `has_error()` → `defer:`, like every walker. *(Since 2026-12-02 a tree
    with an error is read too: policy `All`, see
@@ -371,7 +371,7 @@ docstring (`uint x; // trailing` documents the line below) — PRESERVE. CRLF
   three warnings are pre-existing, in go.rs and rustlang.rs). `cargo clippy
   --release`: no finding in `solidity.rs` (the crate's 31 `deny(clippy::all)`
   errors are all pre-existing, in other walkers and shared modules).
-- **Kernel suites:** `CODEGRAPH_KERNEL_EXPECT=1 npx vitest run
+- **Kernel suites:** `PROJECTMAP_KERNEL_EXPECT=1 npx vitest run
   __tests__/kernel-*.test.ts` — 20 files, 351 tests, all green (base: 19 / 342).
 - **Parity sweeps** (`scripts/kernel-parity.mjs --lang solidity`), 0 diffs
   everywhere, order-sensitive:
@@ -387,13 +387,13 @@ docstring (`uint x; // trailing` documents the line below) — PRESERVE. CRLF
   Every deferral count equals the wasm parser's own `hasError` count for the
   same files (`probes/error-incidence.js`: 0, 60, 21, 9) — the walker never
   bails on a clean tree.
-- **Full-index dumps** (`codegraph init -y` per arm, `CODEGRAPH_KERNEL=0` for
+- **Full-index dumps** (`projectmap init -y` per arm, `PROJECTMAP_KERNEL=0` for
   the reference, private HOME, every CLI step exit 0): v3-core 8,205 lines,
   openzeppelin-contracts 65,150, chainlink-evm 73,552, optimism 88,608 — all
   byte-identical.
 - **Against the base** (`compare-graphs.mjs main-arm/dist dist` on v3-core,
   openzeppelin-contracts, chainlink-evm, `__tests__/fixtures`): 4 the same, 0
-  differ, both with the kernel on and with `CODEGRAPH_KERNEL=0`.
+  differ, both with the kernel on and with `PROJECTMAP_KERNEL=0`.
 - **Large files** (`other-languages.mjs`, two interleaved rounds, kernel /
   reference seconds at 0.3 / 1.2 / 3.9 MB): `solidity/members` 1.1–1.2 /
   3.5–3.7 / 6.9–8.0 against 1.3 / 3.9–4.1 / 8.1–8.5; `solidity/comments`

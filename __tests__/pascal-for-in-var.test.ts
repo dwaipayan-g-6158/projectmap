@@ -13,7 +13,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { getParser, initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { preParsePascal } from '../src/extraction/languages/pascal-preparse';
@@ -69,11 +69,11 @@ function callsFrom(code: string, qualifiedName: string, file = 'Loop.pas'): stri
     .map((r) => `${r.referenceName}:${r.line}`);
 }
 
-async function withIndex(files: Record<string, string>, check: (cg: CodeGraph) => void): Promise<void> {
+async function withIndex(files: Record<string, string>, check: (cg: ProjectMap) => void): Promise<void> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-pascal-for-var-'));
   try {
     for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), body);
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     try {
       check(cg);
     } finally {
@@ -84,7 +84,7 @@ async function withIndex(files: Record<string, string>, check: (cg: CodeGraph) =
   }
 }
 
-function callerNames(cg: CodeGraph, qualifiedName: string): string[] {
+function callerNames(cg: ProjectMap, qualifiedName: string): string[] {
   const target = cg.getNodesByKind('method').find((n) => n.qualifiedName === qualifiedName);
   if (!target) return [];
   return cg

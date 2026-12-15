@@ -1,7 +1,7 @@
 // The config readers of resolveImportPath's Python branch (import-resolver.ts:
 // iniTables, tomlPathList, iniPathList, pythonImportRootAt, pyrightExtraPaths,
 // declaredPythonImportPaths, declaredPythonRoots), each against its port in
-// the native kernel (codegraph-kernel/src/resolve/python_modules.rs, jsonc.rs),
+// the native kernel (projectmap-kernel/src/resolve/python_modules.rs, jsonc.rs),
 // on texts made of the readers' own vocabulary: table headers of every kind,
 // the keys they read, quotes, brackets, comments, `\n`, `\r\n`, a lone `\r`,
 // U+2028, white space, folder names that climb, are absolute or hold a

@@ -13,7 +13,7 @@ import * as fs from 'fs';
 import * as fsp from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import type { IndexResult } from '../src/extraction';
 
 // A pass-through `stat`, so one test can make a present file unreadable on
@@ -25,7 +25,7 @@ vi.mock('fs/promises', async (importOriginal) => {
 
 describe('full index of files git lists but the disk lacks (#2904)', () => {
   let root: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
   const git = (...args: string[]) =>
     cp.execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   const write = (rel: string, name = path.basename(rel, '.py')) => {
@@ -43,7 +43,7 @@ describe('full index of files git lists but the disk lacks (#2904)', () => {
     git('config', 'user.email', 'test@example.invalid');
     git('config', 'user.name', 'Test');
     git('config', 'commit.gpgsign', 'false');
-    fs.writeFileSync(path.join(root, '.gitignore'), '.codegraph/\n');
+    fs.writeFileSync(path.join(root, '.gitignore'), '.projectmap/\n');
   });
 
   afterEach(() => {
@@ -69,7 +69,7 @@ describe('full index of files git lists but the disk lacks (#2904)', () => {
     fs.unlinkSync(path.join(root, 'gone.py'));
     expect(git('ls-files')).toContain('gone.py'); // the premise: git still lists it
 
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     expectCleanRun(await cg.indexAll(), ['keep.py']);
     // A clean run records the commit it indexed, so `status` keeps its git
     // fast path instead of falling back to a full scan.
@@ -85,7 +85,7 @@ describe('full index of files git lists but the disk lacks (#2904)', () => {
     fs.writeFileSync(path.join(root, 'previous'), 'a file where the folder was\n');
     expect(git('ls-files')).toContain('previous/gone.py');
 
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     expectCleanRun(await cg.indexAll(), ['keep.py']);
   });
 
@@ -95,7 +95,7 @@ describe('full index of files git lists but the disk lacks (#2904)', () => {
     try { fs.symlinkSync('missing-target.py', path.join(root, 'broken.py')); } catch { ctx.skip(); }
     commit();
 
-    cg = CodeGraph.initSync(root);
+    cg = ProjectMap.initSync(root);
     expectCleanRun(await cg.indexAll(), ['keep.py']);
   });
 
@@ -114,7 +114,7 @@ describe('full index of files git lists but the disk lacks (#2904)', () => {
       return (realStat as (...a: unknown[]) => Promise<fs.Stats>)(p, ...rest);
     }) as typeof fsp.stat);
     try {
-      cg = CodeGraph.initSync(root);
+      cg = ProjectMap.initSync(root);
       const result = await cg.indexAll();
       expect(readErrors(result)).toEqual(['locked.py']);
       expect(result.filesErrored).toBe(1);

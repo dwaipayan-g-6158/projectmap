@@ -14,11 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { acquireProject } from '../src/mcp/project-lifecycle';
 import { getWriterPidPath, readWriterLock } from '../src/mcp/writer-lock';
 
-/** The parts of a CodeGraph the lifecycle drives, counting catch-up syncs. */
+/** The parts of a ProjectMap the lifecycle drives, counting catch-up syncs. */
 function fakeGraph() {
   let calls = 0;
   return {
@@ -42,7 +42,7 @@ describe('publishing that a server has caught up', () => {
 
   beforeEach(async () => {
     root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cg-ready-publish-')));
-    const cg = await CodeGraph.init(root);
+    const cg = await ProjectMap.init(root);
     cg.close();
     stderr = [];
     vi.spyOn(process.stderr, 'write').mockImplementation(((chunk: string | Uint8Array) => {
@@ -63,7 +63,7 @@ describe('publishing that a server has caught up', () => {
 
   it('publishes on the next access when the first publish failed, without a second catch-up', async () => {
     const graph = fakeGraph();
-    const lease = acquireProject(root, () => graph as unknown as CodeGraph, {});
+    const lease = acquireProject(root, () => graph as unknown as ProjectMap, {});
     try {
       await lease.ready();
       expect(graph.syncCalls).toBe(1);
@@ -89,7 +89,7 @@ describe('publishing that a server has caught up', () => {
   it("publishes on the project's once-a-second timer, and stops trying once it has", async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
     const graph = fakeGraph();
-    const lease = acquireProject(root, () => graph as unknown as CodeGraph, {});
+    const lease = acquireProject(root, () => graph as unknown as ProjectMap, {});
     try {
       await lease.ready();
       expect(readWriterLock(root)?.ready).toBe(false);

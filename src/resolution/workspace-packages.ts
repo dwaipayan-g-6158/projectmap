@@ -336,7 +336,7 @@ const NPM_MANIFEST = 'package.json';
 const OHPM_WALK_MAX_DEPTH = 6;
 const OHPM_WALK_DIR_BUDGET = 8000;
 const OHPM_SKIP_DIRS = new Set([
-  'node_modules', 'oh_modules', '.git', '.codegraph', '.hvigor', '.preview',
+  'node_modules', 'oh_modules', '.git', '.projectmap', '.hvigor', '.preview',
   'build', 'dist', 'out', 'oh-package-lock.json5',
 ]);
 

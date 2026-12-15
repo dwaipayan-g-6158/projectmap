@@ -10,7 +10,7 @@
  * healthy one.
  *
  * Gone looks different per platform. On macOS and Linux the whole folder goes.
- * On Windows the daemon's open database keeps `.codegraph/` from being
+ * On Windows the daemon's open database keeps `.projectmap/` from being
  * deleted with the rest (`rd /s /q`, `git worktree remove`), but `daemon.pid`,
  * which nothing holds open, goes with the folder, so a lock file that is gone
  * or names another process counts too.
@@ -20,13 +20,13 @@ import { ChildProcessWithoutNullStreams, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { Daemon, projectGoneReason } from '../src/mcp/daemon';
 import { encodeLockInfo, getDaemonPidPath } from '../src/mcp/daemon-paths';
 import { deregisterDaemon, listDaemons, registerDaemon } from '../src/mcp/daemon-registry';
 import { WASM_RUNTIME_FLAGS } from '../src/extraction/wasm-runtime-flags';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
 function writeLock(root: string, pid: number): string {
   const pidPath = getDaemonPidPath(root);
@@ -40,7 +40,7 @@ describe('projectGoneReason (#3245)', () => {
 
   beforeEach(() => {
     root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cg-project-gone-')));
-    fs.mkdirSync(path.join(root, '.codegraph'));
+    fs.mkdirSync(path.join(root, '.projectmap'));
     pidPath = writeLock(root, 4242);
   });
 
@@ -48,7 +48,7 @@ describe('projectGoneReason (#3245)', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it('is null while the folder, .codegraph/ and a lock naming this daemon are there', () => {
+  it('is null while the folder, .projectmap/ and a lock naming this daemon are there', () => {
     expect(projectGoneReason(root, pidPath, 4242)).toBeNull();
   });
 
@@ -57,9 +57,9 @@ describe('projectGoneReason (#3245)', () => {
     expect(projectGoneReason(root, pidPath, 4242)).toMatch(/was removed/);
   });
 
-  it('reports .codegraph/ removed', () => {
-    fs.rmSync(path.join(root, '.codegraph'), { recursive: true, force: true });
-    expect(projectGoneReason(root, pidPath, 4242)).toMatch(/\.codegraph was removed/);
+  it('reports .projectmap/ removed', () => {
+    fs.rmSync(path.join(root, '.projectmap'), { recursive: true, force: true });
+    expect(projectGoneReason(root, pidPath, 4242)).toMatch(/\.projectmap was removed/);
   });
 
   it('reports the lock file removed, as deleting the folder does on Windows', () => {
@@ -82,7 +82,7 @@ describe('Daemon.checkProject (#3245)', () => {
   // A Daemon is safe to construct (nothing binds until start()); stop() is
   // replaced so a positive check can't tear down the test process.
   const makeDaemon = (rootGoneGraceMs: number) => {
-    const d = new Daemon(path.join(os.tmpdir(), 'codegraph-project-gone-unit-test'), { idleTimeoutMs: 0, rootGoneGraceMs }) as any;
+    const d = new Daemon(path.join(os.tmpdir(), 'projectmap-project-gone-unit-test'), { idleTimeoutMs: 0, rootGoneGraceMs }) as any;
     d.stop = vi.fn(async () => {});
     return d;
   };
@@ -124,7 +124,7 @@ describe('deregisterDaemon with a pid (#3245)', () => {
   it('removes this daemon\'s record and leaves one that names another daemon', () => {
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cg-project-gone-registry-')));
     // The record files themselves: listDaemons leaves out a record whose pid is dead.
-    const registry = path.join(os.homedir(), '.codegraph', 'daemons');
+    const registry = path.join(os.homedir(), '.projectmap', 'daemons');
     const naming = (pid: number) => {
       let files: string[] = [];
       try { files = fs.readdirSync(registry); } catch { return 0; }
@@ -164,7 +164,7 @@ describe('a running daemon exits once its project is deleted (#3245)', () => {
   beforeEach(async () => {
     root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cg-project-gone-e2e-')));
     fs.writeFileSync(path.join(root, 'a.ts'), 'export function a(): number { return 1; }\n');
-    const cg = await CodeGraph.init(root, { index: true });
+    const cg = await ProjectMap.init(root, { index: true });
     cg.close();
   }, 60_000);
 
@@ -184,10 +184,10 @@ describe('a running daemon exits once its project is deleted (#3245)', () => {
       stdio: ['pipe', 'pipe', 'pipe'],
       env: {
         ...process.env,
-        CODEGRAPH_DAEMON_INTERNAL: '1',
-        CODEGRAPH_DAEMON_IDLE_TIMEOUT_MS: '120000',
-        CODEGRAPH_DAEMON_ROOT_CHECK_MS: '100',
-        CODEGRAPH_DAEMON_ROOT_GRACE_MS: '500',
+        PROJECTMAP_DAEMON_INTERNAL: '1',
+        PROJECTMAP_DAEMON_IDLE_TIMEOUT_MS: '120000',
+        PROJECTMAP_DAEMON_ROOT_CHECK_MS: '100',
+        PROJECTMAP_DAEMON_ROOT_GRACE_MS: '500',
       },
     }) as ChildProcessWithoutNullStreams;
     child.stdout.resume();

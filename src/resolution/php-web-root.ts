@@ -1,6 +1,6 @@
 /**
  * The folder PHP's `$_SERVER['DOCUMENT_ROOT']` names, worked out from the
- * project's own includes when its `codegraph.json` sets no `webRoot` (#3298).
+ * project's own includes when its `projectmap.json` sets no `webRoot` (#3298).
  *
  * The web server's configuration says which folder it serves, and that isn't
  * in the project. The includes are: `require $_SERVER['DOCUMENT_ROOT'] .
@@ -117,13 +117,13 @@ export function inferPhpWebRoots(
   return roots;
 }
 
-/** What a snapshot reads while `codegraph.json` names the web root itself. */
+/** What a snapshot reads while `projectmap.json` names the web root itself. */
 export const CONFIGURED_WEB_ROOT = 'webRoot';
 
 /**
  * A snapshot of the web roots resolution placed PHP's
  * `$_SERVER['DOCUMENT_ROOT']` includes under, for a later sync to compare:
- * CONFIGURED_WEB_ROOT under a `codegraph.json` `webRoot`, else each folder
+ * CONFIGURED_WEB_ROOT under a `projectmap.json` `webRoot`, else each folder
  * holding such an include → its inferred root (null for none), as JSON.
  */
 export function phpWebRootSnapshot(configured: string | null, inferred: ReadonlyMap<string, string | null>): string {
@@ -133,7 +133,7 @@ export function phpWebRootSnapshot(configured: string | null, inferred: Readonly
 
 /**
  * Whether the web roots moved for files a sync never touched, between two
- * snapshots (see phpWebRootSnapshot): `codegraph.json`'s `webRoot` came or
+ * snapshots (see phpWebRootSnapshot): `projectmap.json`'s `webRoot` came or
  * went, or a folder both know takes another root now. A folder only one knows
  * holds files the sync added, changed or removed, which it resolves anyway.
  */

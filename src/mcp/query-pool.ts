@@ -3,7 +3,7 @@
  * the shared daemon's main event loop stays free for the MCP transport.
  *
  * Why this exists: see {@link ./query-worker}. One daemon, one event loop, one
- * synchronous SQLite connection serializes every concurrent `codegraph_explore`
+ * synchronous SQLite connection serializes every concurrent `projectmap_explore`
  * AND starves the transport (a 10-way wave delivered 0 transport heartbeats in
  * 25s — responses can't flush until the whole batch drains, so clients time
  * out). Spreading the dispatch across worker threads (each its own WAL read
@@ -22,7 +22,7 @@
  *     place, so the next call finds a warm worker rather than a cold start.
  *   - graceful backstop: a call that can't be served within `softTimeoutMs`
  *     resolves with SUCCESS-shaped "busy, retry" guidance — never `isError`, so
- *     a momentary overload can't teach the agent to abandon codegraph — instead
+ *     a momentary overload can't teach the agent to abandon projectmap — instead
  *     of hanging past the client's hard timeout.
  */
 
@@ -150,7 +150,7 @@ export interface QueryPoolOptions {
 }
 
 /**
- * Resolve the pool size from the `CODEGRAPH_QUERY_POOL_SIZE` override and the
+ * Resolve the pool size from the `PROJECTMAP_QUERY_POOL_SIZE` override and the
  * machine's core count. `0` (or a negative) explicitly disables the pool (the
  * caller serves in-process — today's behavior). Unset → `clamp(cores-1, 1, 16)`:
  * leave a core for the main loop + OS, but never zero, since even one worker
@@ -166,7 +166,7 @@ export function resolvePoolSize(envVal: string | undefined, cpuCount: number): n
 }
 
 function resolveBusyTimeoutMs(): number {
-  const raw = process.env.CODEGRAPH_QUERY_BUSY_TIMEOUT_MS;
+  const raw = process.env.PROJECTMAP_QUERY_BUSY_TIMEOUT_MS;
   if (raw === undefined || raw === '') return DEFAULT_BUSY_TIMEOUT_MS;
   const n = Number(raw);
   if (!Number.isFinite(n) || n < 1000) return DEFAULT_BUSY_TIMEOUT_MS;
@@ -184,9 +184,9 @@ function resolveBusyTimeoutMs(): number {
 function busyGuidance(waitedMs: number, ranMs?: number): ToolResult {
   const secs = (ms: number): number => Math.max(1, Math.round(ms / 1000));
   const lead = ranMs === undefined
-    ? `CodeGraph is busy serving other concurrent requests right now (this call waited ${secs(waitedMs)}s in the queue). ` +
+    ? `ProjectMap is busy serving other concurrent requests right now (this call waited ${secs(waitedMs)}s in the queue). ` +
       `This is NOT an error and the index is fine — wait a few seconds and retry this exact call; it will return normally. `
-    : `CodeGraph is still working on this call: it has run for ${secs(ranMs)}s without finishing` +
+    : `ProjectMap is still working on this call: it has run for ${secs(ranMs)}s without finishing` +
       (waitedMs >= 1000 ? `, after ${secs(waitedMs)}s waiting for a free worker` : '') + `. ` +
       `This is NOT an error and the index is fine — a query can be this slow while the index is first read from disk ` +
       `or a large sync is under way, and the same call is usually quick once that is over. ` +
@@ -259,7 +259,7 @@ export class QueryPool {
     this.createWorker = opts.createWorker ?? (() => new Worker(WORKER_FILE, { workerData: { root: this.root } }));
     this.startSettleMs = opts.startSettleMs ?? WORKER_START_SETTLE_MS;
     this.slowCallLogMs = opts.slowCallLogMs ?? DEFAULT_SLOW_CALL_LOG_MS;
-    this.log = opts.log ?? ((line) => { process.stderr.write(`[CodeGraph MCP] ${line}\n`); });
+    this.log = opts.log ?? ((line) => { process.stderr.write(`[ProjectMap MCP] ${line}\n`); });
     this.spawnOne(); // one eager warm worker, ready for the first call
   }
 
@@ -320,7 +320,7 @@ export class QueryPool {
    * Have every worker close its connection to the `projectPath` project at
    * `root`, and resolve once each has said so (or has gone, or `timeoutMs` has
    * passed). The main thread releases a project only after this, so a worker
-   * never holds one the main thread let go of: when `codegraph index` rebuilds
+   * never holds one the main thread let go of: when `projectmap index` rebuilds
    * it, one handle left open makes its delete of the database fail on Windows.
    * Workers retiring meanwhile are waited for too. The default project is not
    * this: the engine stops the whole pool for a rebuild of that one.
@@ -507,7 +507,7 @@ export class QueryPool {
         job.startedAt = undefined; // waiting again, for the worker that replaces this one
         this.queue.unshift(job); // head of line — retry promptly
       } else {
-        this.settle(job, { isError: true, content: [{ type: 'text', text: 'codegraph worker crashed; please retry the call.' }] });
+        this.settle(job, { isError: true, content: [{ type: 'text', text: 'projectmap worker crashed; please retry the call.' }] });
       }
     }
     this.drain();
@@ -657,7 +657,7 @@ export class QueryPool {
     this.pendingWorkers.clear();
     this.idle = [];
     for (const job of [...this.inflight.values(), ...this.queue]) {
-      this.settle(job, { isError: true, content: [{ type: 'text', text: 'codegraph is shutting down; retry shortly.' }] });
+      this.settle(job, { isError: true, content: [{ type: 'text', text: 'projectmap is shutting down; retry shortly.' }] });
     }
     this.inflight.clear();
     this.queue = [];

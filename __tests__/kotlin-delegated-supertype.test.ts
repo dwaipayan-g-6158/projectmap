@@ -16,7 +16,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { tryKernelExtract, resetKernelForTests } from '../src/extraction/kernel';
@@ -25,10 +25,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -77,7 +77,7 @@ function checkSupertypes(result: ExtractionResult): void {
   expect(supertypesOf(result, 'Single')).toEqual(['extends Drawable 19:16']);
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 describe('Kotlin `I by x`: extraction', () => {
   let savedEnv: Record<string, string | undefined>;
@@ -101,13 +101,13 @@ describe('Kotlin `I by x`: extraction', () => {
   });
 
   it('the wasm extractor reads the delegated interface as a supertype', () => {
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     checkSupertypes(extractFromSource('src/demo/By.kt', SOURCE, 'kotlin'));
   });
 
   it.skipIf(!kernelBuilt)('the native kernel reads the delegated interface as a supertype', () => {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
     const result = tryKernelExtract('src/demo/By.kt', SOURCE, 'kotlin');
     expect(result, 'kernel extraction deferred or failed').not.toBeNull();
     checkSupertypes(result!);
@@ -116,7 +116,7 @@ describe('Kotlin `I by x`: extraction', () => {
 
 describe('Kotlin `I by x`: the class implements the interface', () => {
   let root = '';
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-kotlin-by-'));
@@ -221,7 +221,7 @@ class PlainHeaders : Headers {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
 
   afterAll(() => {

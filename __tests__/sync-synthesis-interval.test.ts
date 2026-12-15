@@ -1,5 +1,5 @@
 /**
- * CODEGRAPH_SYNTH_MIN_INTERVAL_MS bounds how often a long-lived instance's
+ * PROJECTMAP_SYNTH_MIN_INTERVAL_MS bounds how often a long-lived instance's
  * syncs rebuild the synthesized edges (#2911). The synthesis passes read the
  * whole graph, and nearly every TypeScript or Vue file is one of their inputs,
  * so the daemon's watcher paid for a repo-wide pass on almost every edit. With
@@ -11,13 +11,13 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph, parseSynthMinIntervalEnv } from '../src';
+import { ProjectMap, parseSynthMinIntervalEnv } from '../src';
 import { createDatabase } from '../src/db/sqlite-adapter';
 
 // A sync on a saturated machine can take seconds, and it has to fall inside this.
 const HOLD_MS = 10_000;
 const SHORTEST_MS = 1000;
-const ENV = 'CODEGRAPH_SYNTH_MIN_INTERVAL_MS';
+const ENV = 'PROJECTMAP_SYNTH_MIN_INTERVAL_MS';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -28,7 +28,7 @@ interface Internals {
   deferredSynthesisTimer: NodeJS.Timeout | null;
   runDeferredSynthesis(): Promise<void>;
 }
-const internals = (graph: CodeGraph) => graph as unknown as Internals;
+const internals = (graph: ProjectMap) => graph as unknown as Internals;
 
 function write(dir: string, rel: string, content: string): void {
   const full = path.join(dir, rel);
@@ -52,7 +52,7 @@ function addRemovedEvent(dir: string): void {
 
 /** `synthesis_pending` as stored, read through a connection of its own. */
 function pending(dir: string): string | null {
-  const { db } = createDatabase(path.join(dir, '.codegraph', 'codegraph.db'), { readOnly: true });
+  const { db } = createDatabase(path.join(dir, '.projectmap', 'projectmap.db'), { readOnly: true });
   try {
     const row = db.prepare("SELECT value FROM project_metadata WHERE key = 'synthesis_pending'").get() as { value: string } | undefined;
     return row?.value ?? null;
@@ -62,7 +62,7 @@ function pending(dir: string): string | null {
 }
 
 /** Every synthesized edge between functions, as `caller->callee`. */
-function synthesized(cg: CodeGraph): string[] {
+function synthesized(cg: ProjectMap): string[] {
   const out: string[] = [];
   for (const n of cg.getNodesByKind('function')) {
     for (const e of cg.getOutgoingEdges(n.id)) {
@@ -77,9 +77,9 @@ async function waitUntil(check: () => boolean, timeoutMs: number): Promise<void>
   while (!check() && Date.now() < deadline) await sleep(50);
 }
 
-describe('CODEGRAPH_SYNTH_MIN_INTERVAL_MS holds a sync\'s synthesis (#2911)', () => {
+describe('PROJECTMAP_SYNTH_MIN_INTERVAL_MS holds a sync\'s synthesis (#2911)', () => {
   let dir = '';
-  let cg: CodeGraph | null = null;
+  let cg: ProjectMap | null = null;
 
   afterEach(async () => {
     delete process.env[ENV];
@@ -94,10 +94,10 @@ describe('CODEGRAPH_SYNTH_MIN_INTERVAL_MS holds a sync\'s synthesis (#2911)', ()
     dir = '';
   });
 
-  async function indexed(): Promise<CodeGraph> {
+  async function indexed(): Promise<ProjectMap> {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-synth-interval-'));
     fixture(dir);
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
     expect(synthesized(cg)).toEqual(['save->onSaved']);
     expect(pending(dir)).not.toBe('1');
     return cg;
@@ -149,7 +149,7 @@ describe('CODEGRAPH_SYNTH_MIN_INTERVAL_MS holds a sync\'s synthesis (#2911)', ()
     expect(pending(dir)).toBe('1');
 
     // The next instance's first sync runs it: it has no synthesis of its own to measure from.
-    const again = await CodeGraph.open(dir);
+    const again = await ProjectMap.open(dir);
     cg = again;
     await again.sync();
     expect(pending(dir)).toBe('0');

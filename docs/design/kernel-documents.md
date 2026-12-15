@@ -1,6 +1,6 @@
 # Documents in the native kernel
 
-The native kernel (`codegraph-kernel/`) reads a file of a grammar language by walking its
+The native kernel (`projectmap-kernel/`) reads a file of a grammar language by walking its
 tree-sitter tree. A **document** is a file of a template format: its text is scanned by the
 format's own extractor, which finds the embedded scripts in it and reads each with a language's
 grammar. Svelte, Vue, Astro, Liquid, Razor, CFML's tags, Delphi forms, MyBatis mappers and
@@ -68,7 +68,7 @@ On the TypeScript side (`src/extraction/kernel/index.ts`):
   is routed by the language whose files are all of that kind (`cfml`), and the one-slot memos
   (deferral, timeout) hold the kind, so a document that deferred never answers its own part.
 - A document is routed by its **language**, like any file: `svelte` and `vue` are in `DEFAULT_ROUTED`, can be
-  named in `CODEGRAPH_KERNEL_LANGS`, and `CODEGRAPH_KERNEL=0` turns it off with everything else. A
+  named in `PROJECTMAP_KERNEL_LANGS`, and `PROJECTMAP_KERNEL=0` turns it off with everything else. A
   Delphi form goes where `pascal` goes.
 - A document is read from its text as written: the language's `preParse` hook is never applied to
   it (Pascal's would be, to a form, and the form's extractor reads the text it is given).
@@ -103,7 +103,7 @@ counted by the parity sweep (`scripts/kernel-parity.mjs`, documents mode) and pi
 |---|---|
 | `part-deferred` | A part's walker deferred: a tree with an error and a character outside ASCII, under the part language's error-tree policy. |
 | `part-timeout` | A part's parse ran past the document's deadline (one deadline for the whole document). |
-| `part-preparse` | None now. The part's language had a `preParse` hook that might change the part and the kernel did not apply it. Every part language's hook is applied by the kernel (`codegraph-kernel/src/preparse/`, `docs/design/kernel-preparse.md`), with the document's path: a TypeScript, TSX or C# part is read from the text its hook writes, a JavaScript part as written on the tree of the text its hook writes. Until 2026-12-08 a TypeScript or TSX part deferred here for `EXPORT_TYPE_STAR_HINT`, `VARIANCE_HINT` and `blankFlowSyntax` (under a document path ending in `.js`, `.jsx`, `.mjs` or `.cjs`), and a JavaScript part for `mayHoldJsx` (a `</` or `/>` in the text, the hook's own first test). |
+| `part-preparse` | None now. The part's language had a `preParse` hook that might change the part and the kernel did not apply it. Every part language's hook is applied by the kernel (`projectmap-kernel/src/preparse/`, `docs/design/kernel-preparse.md`), with the document's path: a TypeScript, TSX or C# part is read from the text its hook writes, a JavaScript part as written on the tree of the text its hook writes. Until 2026-12-08 a TypeScript or TSX part deferred here for `EXPORT_TYPE_STAR_HINT`, `VARIANCE_HINT` and `blankFlowSyntax` (under a document path ending in `.js`, `.jsx`, `.mjs` or `.cjs`), and a JavaScript part for `mayHoldJsx` (a `</` or `/>` in the text, the hook's own first test). |
 | `part-errors` | A part's walker wrote an error the document cannot read back as a value. No walker writes one today; only the one warning the walkers write (no symbols) is recognised, exactly. Pinned by a Rust test. |
 | `scan-budget` | The markup scan passed its work budget (64 steps a code unit plus 2^20). The reference's scanner rescans a line in a few corners (an escaped quote after an escaped quote, repeated); the port counts its steps and defers rather than spend what the reference spends. Vue's scanners count against the same budget and defer template literals nested past 256 levels (Vue results, below). |
 | guards | The whole document runs under the walker's guards: the stack guard (`defer: nesting too deep for the native walker`) and the arena budget. |
@@ -209,7 +209,7 @@ repository) and this repository's own viewer (`ui/src`):
   from the reference, 0 kernel failures.
 - **Parts alone:** 6,321 script blocks (3,796 TypeScript, 2,525 JavaScript), 6,246 read, 0
   differences, the same 75 deferred.
-- **Graphs:** each project indexed with the kernel and with `CODEGRAPH_KERNEL=0` gives the same
+- **Graphs:** each project indexed with the kernel and with `PROJECTMAP_KERNEL=0` gives the same
   graph as the build before this change.
 - **Damaged texts** (each document with one random edit, three copies, two seeds): 41,778
   texts, 0 differences, 0 failures, 0 timeouts; 1,765 deferred (976 `part-deferred`, 789
@@ -271,7 +271,7 @@ Nuxt) and the Vue files of Prettier's tests:
   reference, 0 kernel failures.
 - **Parts alone:** 4,700 script blocks (2,659 TypeScript, 11 TSX, 2,030 JavaScript), 3,949 read,
   0 differences, the same 751 deferred.
-- **Graphs:** each project indexed with the kernel and with `CODEGRAPH_KERNEL=0` gives the same
+- **Graphs:** each project indexed with the kernel and with `PROJECTMAP_KERNEL=0` gives the same
   graph as the build before this change.
 - **Damaged texts** (three copies, two seeds): 44,104 texts, 0 differences, 0 failures, 0
   timeouts; 7,554 deferred (6,091 `part-preparse`, 1,463 `part-deferred`).
@@ -295,7 +295,7 @@ Nuxt) and the Vue files of Prettier's tests:
 ## Astro results
 
 An Astro component (`astro-extractor.ts`) is kind `astro` in an `astro` file
-(`codegraph-kernel/src/doc/astro.rs`). Its parts are the frontmatter and every JavaScript
+(`projectmap-kernel/src/doc/astro.rs`). Its parts are the frontmatter and every JavaScript
 `<script>` element with a body, all read as TypeScript whatever the tag says, all folded per
 instance, the frontmatter first. The markup scanner is `sfc.rs`'s Astro host, as it was; the
 template's calls use Svelte's callee scan. No deferral class is added.
@@ -330,7 +330,7 @@ site):
   differences from the reference, 0 kernel failures.
 - **Parts alone:** 1,044 TypeScript blocks (905 frontmatters, 139 scripts), 1,035 read, 0
   differences, the same 9 deferred.
-- **Graphs:** each project indexed with the kernel and with `CODEGRAPH_KERNEL=0` gives the same
+- **Graphs:** each project indexed with the kernel and with `PROJECTMAP_KERNEL=0` gives the same
   graph as the build before this change.
 - **Damaged texts** (22 copies of each component, the format's own pieces among the damage), two
   seeds: 42,780 texts, 40,373 read, 0 differences, 0 failures; 2,407 deferred, 1,993
@@ -382,7 +382,7 @@ lighthousepro, Model-Glue) and Lucee, file by file:
 - **Parts alone:** every part the reference hands a grammar, read by the kernel's part function
   against `new TreeSitterExtractor`: 18,157 (14,858 cfscript, 3,299 cfquery), every one read, 0
   differences.
-- **Graphs:** each project but Lucee indexed with the kernel and with `CODEGRAPH_KERNEL=0` gives
+- **Graphs:** each project but Lucee indexed with the kernel and with `PROJECTMAP_KERNEL=0` gives
   the same graph as the build before this change, as do the 26 projects of other languages and
   the test fixtures.
 - **Damaged texts** (three copies, two seeds): 53,472 texts, 0 differences, 0 failures, none
@@ -423,7 +423,7 @@ ordinary XML: the Spring Framework, Maven and the Android architecture samples):
 
 - **Documents:** 5,191 XML files, all read by the kernel, none deferred; 0 differences from the
   reference, 0 kernel failures.
-- **Graphs:** each project indexed with the kernel and with `CODEGRAPH_KERNEL=0` gives the same
+- **Graphs:** each project indexed with the kernel and with `PROJECTMAP_KERNEL=0` gives the same
   graph as the build before this change; so do the error-tree repositories and the test fixtures.
 - **Damaged texts** (each file with one random edit, three copies, two seeds): 41,552 texts, 0
   differences, 0 failures, 0 timeouts, none deferred.
@@ -479,7 +479,7 @@ files):
 
 - **Documents:** 1,013 (913 templates, 100 theme JSON files), all read by the kernel; 0
   differences from the reference, 0 deferred, 0 kernel failures.
-- **Graphs:** each project indexed with the kernel and with `CODEGRAPH_KERNEL=0` gives the same
+- **Graphs:** each project indexed with the kernel and with `PROJECTMAP_KERNEL=0` gives the same
   graph as the build before this change (15 of 15, both parsers); so do the 26 projects of other
   languages and the test fixtures, and a sweep of every language routed and a Svelte sweep count
   the same as before.
@@ -536,7 +536,7 @@ demos):
 - **Forms:** 1,259 (822 with CRLF, 4 with a BOM), all read by the kernel; 0 deferred, 0
   differences from the reference, 0 kernel failures. The projects' Pascal sources beside them: 0
   differences.
-- **Graphs:** ten of the projects indexed whole with the kernel and with `CODEGRAPH_KERNEL=0`
+- **Graphs:** ten of the projects indexed whole with the kernel and with `PROJECTMAP_KERNEL=0`
   give the same graph as the build before this change (SynEdit with the error-tree set's other
   projects and the test fixtures, 27 the same on both parsers).
 - **Damaged texts** (each form with one random edit, eight copies, two seeds): 20,144 texts, 0
@@ -570,7 +570,7 @@ server repository's views, aspnetcore, eShop, blazor-samples) and roslyn's views
 - **Parts alone:** 6,728 blocks (6,513 C# code blocks, 215 JavaScript scripts; no project has a
   TypeScript script, which the inline, hand-built and random texts cover), 6,707 read, 0
   differences, the same 21 deferred.
-- **Graphs:** each project indexed with the kernel and with `CODEGRAPH_KERNEL=0` gives the same
+- **Graphs:** each project indexed with the kernel and with `PROJECTMAP_KERNEL=0` gives the same
   graph as the build before this change (aspnetcore and roslyn compared file by file only; of the
   server repository, whose whole dump is longer than a JavaScript string, the two projects that
   hold its views).

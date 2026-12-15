@@ -56,7 +56,7 @@ function fileWithNameAt(shape: Shape, at: number, name: string): string {
   return source;
 }
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 describe('a character outside the BMP is never split between two parser reads', () => {
   let savedEnv: Record<string, string | undefined> = {};
@@ -69,7 +69,7 @@ describe('a character outside the BMP is never split between two parser reads', 
   beforeEach(() => {
     savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
     // The wasm path is the one under test; the native kernel reads UTF-8 and never split.
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     resetKernelForTests();
   });
 

@@ -2,7 +2,7 @@
  * Sync Module Tests
  *
  * Tests for sync functionality (incremental updates).
- * Note: Git hooks functionality has been removed in favor of codegraph's
+ * Note: Git hooks functionality has been removed in favor of projectmap's
  * Claude Code hooks integration.
  */
 
@@ -11,22 +11,22 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { execFileSync } from 'child_process';
-import CodeGraph, { LockUnavailableError } from '../src/index';
+import ProjectMap, { LockUnavailableError } from '../src/index';
 import { QueryBuilder } from '../src/db/queries';
 import { MAX_SOURCE_FILE_SIZE_BYTES } from '../src/file-limits';
 import { __emitWatchEventForTests } from '../src/sync/watcher';
 
 /**
- * Index `cg`'s project again from an empty database, as `codegraph index`
+ * Index `cg`'s project again from an empty database, as `projectmap index`
  * does, and return the new handle: the graph a synced index has to match.
  * indexAll over the synced index is no stand-in — it skips every file whose
  * content is unchanged, so the edges the sync wrote survive it untouched.
  */
-async function reindexFromScratch(cg: CodeGraph): Promise<CodeGraph> {
+async function reindexFromScratch(cg: ProjectMap): Promise<ProjectMap> {
   const root = cg.getProjectRoot();
   // recreate unlinks the database file; a held handle makes that EBUSY on Windows.
   cg.close();
-  const rebuilt = await CodeGraph.recreate(root);
+  const rebuilt = await ProjectMap.recreate(root);
   await rebuilt.indexAll();
   return rebuilt;
 }
@@ -38,7 +38,7 @@ async function reindexFromScratch(cg: CodeGraph): Promise<CodeGraph> {
 const REINDEX_TIMEOUT = 60_000;
 
 /** Every node and edge by natural key, so two indexes of the same files compare directly. */
-function graphOf(cg: CodeGraph): { nodes: string[]; edges: string[] } {
+function graphOf(cg: ProjectMap): { nodes: string[]; edges: string[] } {
   const keys = new Map(
     cg.getFiles()
       .flatMap((file) => cg.getNodesInFile(file.path))
@@ -52,10 +52,10 @@ function graphOf(cg: CodeGraph): { nodes: string[]; edges: string[] } {
 describe('Sync Module', () => {
   describe('Sync Functionality', () => {
     let testDir: string;
-    let cg: CodeGraph;
+    let cg: ProjectMap;
 
     beforeEach(async () => {
-      testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-sync-func-'));
+      testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-sync-func-'));
 
       // Create initial source files
       const srcDir = path.join(testDir, 'src');
@@ -66,7 +66,7 @@ describe('Sync Module', () => {
       );
 
       // Initialize and index
-      cg = CodeGraph.initSync(testDir, {
+      cg = ProjectMap.initSync(testDir, {
         config: {
           include: ['**/*.ts'],
           exclude: [],
@@ -127,7 +127,7 @@ describe('Sync Module', () => {
 
     describe('sync()', () => {
       it('rejects a live lock and applies the pending edit after release (#1361)', async () => {
-        const lockPath = path.join(testDir, '.codegraph', 'codegraph.lock');
+        const lockPath = path.join(testDir, '.projectmap', 'projectmap.lock');
         fs.writeFileSync(path.join(testDir, 'src', 'index.ts'),
           'export function changedUnderLock() { return 2; }');
         fs.writeFileSync(lockPath, String(process.pid));
@@ -143,14 +143,14 @@ describe('Sync Module', () => {
       });
 
       it('open with sync rejects contention without removing the held lock (#1361)', async () => {
-        const lockPath = path.join(testDir, '.codegraph', 'codegraph.lock');
+        const lockPath = path.join(testDir, '.projectmap', 'projectmap.lock');
         fs.writeFileSync(lockPath, String(process.pid));
-        await expect(CodeGraph.open(testDir, { sync: true })).rejects.toBeInstanceOf(LockUnavailableError);
+        await expect(ProjectMap.open(testDir, { sync: true })).rejects.toBeInstanceOf(LockUnavailableError);
         expect(fs.readFileSync(lockPath, 'utf8')).toBe(String(process.pid));
       });
 
       it('watch retains pending edits under a live lock and retries after release (#1361)', async () => {
-        const lockPath = path.join(testDir, '.codegraph', 'codegraph.lock');
+        const lockPath = path.join(testDir, '.projectmap', 'projectmap.lock');
         const sync = vi.spyOn(cg, 'sync');
         const onSyncComplete = vi.fn();
         const onSyncError = vi.fn();
@@ -264,14 +264,14 @@ describe('Sync Module', () => {
 
   describe('Git-based sync', () => {
     let testDir: string;
-    let cg: CodeGraph;
+    let cg: ProjectMap;
 
     function git(...args: string[]) {
       execFileSync('git', args, { cwd: testDir, stdio: 'pipe' });
     }
 
     beforeEach(async () => {
-      testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-git-sync-'));
+      testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-git-sync-'));
 
       // Initialize a git repo with an initial commit
       git('init');
@@ -288,8 +288,8 @@ describe('Sync Module', () => {
       git('add', '-A');
       git('commit', '-m', 'initial');
 
-      // Initialize CodeGraph and index
-      cg = CodeGraph.initSync(testDir, {
+      // Initialize ProjectMap and index
+      cg = ProjectMap.initSync(testDir, {
         config: {
           include: ['**/*.ts'],
           exclude: [],
@@ -336,7 +336,7 @@ describe('Sync Module', () => {
     });
 
     it('should stop reporting untracked files once they are indexed (issue #206)', async () => {
-      // Untracked files stay `??` in git status even after codegraph indexes
+      // Untracked files stay `??` in git status even after projectmap indexes
       // them. Change detection must compare them against the DB by hash, not
       // report every untracked file as "added" on every sync/status.
       fs.writeFileSync(
@@ -421,14 +421,14 @@ describe('Sync Module', () => {
   // git fast path must exclude exactly what the full scan does. (#766)
   describe('Incremental sync honors the ignore matcher (#766)', () => {
     let testDir: string;
-    let cg: CodeGraph;
+    let cg: ProjectMap;
 
     function git(...args: string[]) {
       execFileSync('git', args, { cwd: testDir, stdio: 'pipe' });
     }
 
     beforeEach(async () => {
-      testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-766-'));
+      testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-766-'));
 
       git('init');
       git('config', 'user.email', 'test@test.com');
@@ -462,7 +462,7 @@ describe('Sync Module', () => {
       git('add', '-f', 'generated/out.ts'); // force the ignored-but-tracked file in
       git('commit', '-m', 'initial');
 
-      cg = CodeGraph.initSync(testDir, {
+      cg = ProjectMap.initSync(testDir, {
         config: { include: ['**/*.ts'], exclude: [] },
       });
       await cg.indexAll();
@@ -511,7 +511,7 @@ describe('Sync Module', () => {
     });
 
     it('status (getChangedFiles) agrees with sync — no phantom pending changes', async () => {
-      // The user-visible symptom today: `codegraph status` reads getChangedFiles
+      // The user-visible symptom today: `projectmap status` reads getChangedFiles
       // and reports a vendor edit as a pending change that `sync` (a filesystem
       // reconcile) then never indexes — so the count never clears. Both must now
       // agree that nothing happened.
@@ -548,7 +548,7 @@ describe('Sync Module', () => {
   // carrying a matching symbol name. (#1240)
   describe('Sync resolves refs satisfied by a new export in another file (#1240)', () => {
     let testDir: string;
-    let cg: CodeGraph;
+    let cg: ProjectMap;
 
     function write(rel: string, content: string) {
       fs.writeFileSync(path.join(testDir, rel), content);
@@ -562,14 +562,14 @@ describe('Sync Module', () => {
     }
 
     beforeEach(async () => {
-      testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-1240-'));
+      testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-1240-'));
 
       // a.ts references `greet`, which does not exist anywhere yet — the ref
       // fails resolution during the initial index.
       write('a.ts', `import { greet } from './b';\n\nexport function run(): number {\n  return greet();\n}\n`);
       write('b.ts', `export function other(): number {\n  return 1;\n}\n`);
 
-      cg = CodeGraph.initSync(testDir, {
+      cg = ProjectMap.initSync(testDir, {
         config: { include: ['**/*.ts'], exclude: [] },
       });
       await cg.indexAll();
@@ -646,7 +646,7 @@ describe('Sync Module', () => {
   // failed until the symbol reappears.
   describe('Sync rebinds or parks refs when a resolved symbol is removed (#1240 removal case)', () => {
     let testDir: string;
-    let cg: CodeGraph;
+    let cg: ProjectMap;
 
     function write(rel: string, content: string) {
       fs.writeFileSync(path.join(testDir, rel), content);
@@ -664,14 +664,14 @@ describe('Sync Module', () => {
     }
 
     beforeEach(async () => {
-      testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-1240-removal-'));
+      testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-1240-removal-'));
 
       // No import — cross-file name matching, so the caller can legitimately
       // rebind to a definition in ANY file, which is what a full re-index does.
       write('a.ts', `export function run(): number {\n  return greet();\n}\n`);
       write('b.ts', `export function greet(): number {\n  return 42;\n}\n`);
 
-      cg = CodeGraph.initSync(testDir, {
+      cg = ProjectMap.initSync(testDir, {
         config: { include: ['**/*.ts'], exclude: [] },
       });
       await cg.indexAll();
@@ -732,10 +732,10 @@ describe('Sync Module', () => {
 
   describe('Cross-file module-attribute caller edges survive callee re-index (#899)', () => {
     let testDir: string;
-    let cg: CodeGraph;
+    let cg: ProjectMap;
 
     beforeEach(async () => {
-      testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-899-'));
+      testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-899-'));
 
       // pkg/mod.py — a module with two functions, both called from a separate
       // test file via `mod.<fn>(...)` (module-attribute access). This is the
@@ -776,7 +776,7 @@ describe('Sync Module', () => {
         ].join('\n')
       );
 
-      cg = CodeGraph.initSync(testDir, {
+      cg = ProjectMap.initSync(testDir, {
         config: { include: ['**/*.py'], exclude: [] },
       });
       await cg.indexAll();
@@ -867,7 +867,7 @@ describe('Sync Module', () => {
 
 describe('Same-named symbols keep their own cross-file callers across a re-index (#2276)', () => {
   const dirs: string[] = [];
-  const graphs: CodeGraph[] = [];
+  const graphs: ProjectMap[] = [];
 
   afterEach(() => {
     for (const cg of graphs.splice(0)) cg.destroy();
@@ -875,20 +875,20 @@ describe('Same-named symbols keep their own cross-file callers across a re-index
   });
 
   async function indexProject(files: Record<string, string>, include: string[]) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-2276-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-2276-'));
     dirs.push(dir);
     for (const [rel, content] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), content);
     }
-    const cg = CodeGraph.initSync(dir, { config: { include, exclude: [] } });
+    const cg = ProjectMap.initSync(dir, { config: { include, exclude: [] } });
     graphs.push(cg);
     await cg.indexAll();
     return { dir, cg };
   }
 
   /** Every method named `name`, in file/line order, with its callers. */
-  function callersOf(cg: CodeGraph, name: string): string[] {
+  function callersOf(cg: ProjectMap, name: string): string[] {
     return cg
       .getNodesByName(name)
       .filter((n) => n.kind === 'method')
@@ -1089,9 +1089,9 @@ describe('Same-named symbols keep their own cross-file callers across a re-index
 
 describe('Scoped sync parity (#watcher-scoped)', () => {
   let testDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
-  const snapshot = (g: CodeGraph): string => {
+  const snapshot = (g: ProjectMap): string => {
     // Natural-key snapshot of the whole graph, mirroring dump-graph.mjs at
     // unit scale: scoped and full sync must land the DB in the same state.
     const nodes = g
@@ -1104,12 +1104,12 @@ describe('Scoped sync parity (#watcher-scoped)', () => {
   };
 
   beforeEach(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-sync-scoped-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-sync-scoped-'));
     const srcDir = path.join(testDir, 'src');
     fs.mkdirSync(srcDir);
     fs.writeFileSync(path.join(srcDir, 'a.ts'), `export function alpha() { return beta(); }`);
     fs.writeFileSync(path.join(srcDir, 'b.ts'), `export function beta() { return 1; }`);
-    cg = CodeGraph.initSync(testDir);
+    cg = ProjectMap.initSync(testDir);
     await cg.indexAll();
   });
 
@@ -1159,11 +1159,11 @@ describe('Scoped sync parity (#watcher-scoped)', () => {
     expect(cg.searchNodes('beta').length).toBeGreaterThan(0);
   });
 
-  it('a scoped path that codegraph.json now excludes is removed, never re-parsed (#1590)', async () => {
+  it('a scoped path that projectmap.json now excludes is removed, never re-parsed (#1590)', async () => {
     // The daemon's watcher hands sync the exact edited path. If the project's
     // scope changed underneath it, that path must be treated the way the full
     // scan treats it — out of scope, hence gone — never parsed on trust.
-    const cfg = path.join(testDir, 'codegraph.json');
+    const cfg = path.join(testDir, 'projectmap.json');
     fs.writeFileSync(cfg, JSON.stringify({ exclude: ['src/b.ts'] }));
     fs.writeFileSync(path.join(testDir, 'src', 'b.ts'), `export function beta() { return 2; }\nexport function gamma() { return 3; }`);
     const scoped = await cg.sync({ paths: ['src/b.ts'] });
@@ -1197,13 +1197,13 @@ describe('Scoped sync parity (#watcher-scoped)', () => {
 // (#1829)
 describe('committed-but-unindexed changes (#1829)', () => {
   let testDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: testDir, encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] });
 
   beforeEach(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-1829-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-1829-'));
     git('init');
     git('config', 'user.email', 'test@test.com');
     git('config', 'user.name', 'Test');
@@ -1213,7 +1213,7 @@ describe('committed-but-unindexed changes (#1829)', () => {
     git('add', '-A');
     git('commit', '-m', 'initial');
 
-    cg = CodeGraph.initSync(testDir, { config: { include: ['**/*.ts'], exclude: [] } });
+    cg = ProjectMap.initSync(testDir, { config: { include: ['**/*.ts'], exclude: [] } });
     await cg.indexAll();
   });
 
@@ -1354,13 +1354,13 @@ describe('committed-but-unindexed changes (#1829)', () => {
 
 describe('sync pending-reference recovery reporting (#1360)', () => {
   let testDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeEach(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-sync-recovery-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-sync-recovery-'));
     fs.writeFileSync(path.join(testDir, 'index.ts'),
       'export function caller() { return target(); }\nexport function target() { return 1; }\n');
-    cg = CodeGraph.initSync(testDir);
+    cg = ProjectMap.initSync(testDir);
     await cg.indexAll();
   });
 

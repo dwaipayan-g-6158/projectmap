@@ -1,6 +1,6 @@
 /**
  * Resolver-pool sizing (§7a.1 P1.2): cgroup-honest CPU term + memory-aware
- * cap + the CODEGRAPH_RESOLVE_WORKERS override. resolvePoolSize is pure —
+ * cap + the PROJECTMAP_RESOLVE_WORKERS override. resolvePoolSize is pure —
  * these pin the whole decision matrix, including the two failure modes the
  * measurement round exposed: os.cpus() cpuset-blindness (6 workers inside a
  * 2-CPU container) and memory-blind sizing (six ~1GB workers OOM-killing a
@@ -79,7 +79,7 @@ describe('ResolverPool.resolvePoolSize', () => {
     expect(resolveWorkersWorthStarting(2900)).toBe(2);
   });
 
-  it('CODEGRAPH_RESOLVE_WORKERS overrides everything: 0 disables, values clamp at 16', () => {
+  it('PROJECTMAP_RESOLVE_WORKERS overrides everything: 0 disables, values clamp at 16', () => {
     expect(size({ explicit: '0' })).toBeNull();
     expect(size({ explicit: '3', memoryBudget: 512 * MB })).toBe(3); // override skips the memory term
     expect(size({ explicit: '5', worth: 2 })).toBe(5); // and what the work is worth
@@ -168,12 +168,12 @@ describe('the pool starts before the first batch', () => {
   });
 
   it('moves with an override of the gate', () => {
-    vi.stubEnv('CODEGRAPH_PARALLEL_RESOLVE_MIN', '30');
+    vi.stubEnv('PROJECTMAP_PARALLEL_RESOLVE_MIN', '30');
     expect(nearGatePoolMin()).toBe(20);
     expect(poolStartBeforeFirstBatch(25, true)).toBe('near-gate');
     expect(poolStartBeforeFirstBatch(25, false)).toBeNull();
     expect(poolStartBeforeFirstBatch(30, false)).toBe('up-front');
-    vi.stubEnv('CODEGRAPH_PARALLEL_RESOLVE_MIN', '0');
+    vi.stubEnv('PROJECTMAP_PARALLEL_RESOLVE_MIN', '0');
     expect(poolStartBeforeFirstBatch(0, false)).toBe('up-front');
   });
 });

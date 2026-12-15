@@ -22,20 +22,20 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { getKernel, resetKernelForTests } from '../src/extraction/kernel';
 
-const kernelBuilt = fs.existsSync(path.join(__dirname, '../codegraph-kernel/prebuilds',
-  `${process.platform}-${process.arch}`, 'codegraph-kernel.node'));
+const kernelBuilt = fs.existsSync(path.join(__dirname, '../projectmap-kernel/prebuilds',
+  `${process.platform}-${process.arch}`, 'projectmap-kernel.node'));
 
 describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kernelBuilt))(
   'default-exported object members (%s, #3393)', (backend) => {
   let dir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   beforeEach(() => {
-    vi.stubEnv('CODEGRAPH_KERNEL', backend === 'wasm' ? '0' : '1');
-    vi.stubEnv('CODEGRAPH_KERNEL_LANGS', 'all');
+    vi.stubEnv('PROJECTMAP_KERNEL', backend === 'wasm' ? '0' : '1');
+    vi.stubEnv('PROJECTMAP_KERNEL_LANGS', 'all');
     resetKernelForTests();
     if (backend === 'native') expect(getKernel()).not.toBeNull();
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-3393-'));
@@ -49,29 +49,29 @@ describe.each(['native', 'wasm'].filter((backend) => backend === 'wasm' || kerne
     resetKernelForTests();
   });
 
-  async function index(files: Record<string, string>): Promise<CodeGraph> {
+  async function index(files: Record<string, string>): Promise<ProjectMap> {
     for (const [rel, body] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), body);
     }
-    cg = await CodeGraph.init(dir, { index: true });
+    cg = await ProjectMap.init(dir, { index: true });
     return cg;
   }
 
   /** The one node with this qualified name in `file`. */
-  function node(g: CodeGraph, qualifiedName: string, file: string) {
+  function node(g: ProjectMap, qualifiedName: string, file: string) {
     const found = g.getNodesByQualifiedName(qualifiedName).filter((n) => n.filePath === file);
     expect(found, `${qualifiedName}@${file}`).toHaveLength(1);
     return found[0]!;
   }
   /** `qualifiedName@file` at the other end of a node's `calls` edges. */
-  const calls = (g: CodeGraph, id: string, direction: 'in' | 'out') =>
+  const calls = (g: ProjectMap, id: string, direction: 'in' | 'out') =>
     (direction === 'in' ? g.getIncomingEdges(id) : g.getOutgoingEdges(id))
       .filter((e) => e.kind === 'calls')
       .map((e) => { const n = g.getNode(direction === 'in' ? e.source : e.target)!; return `${n.qualifiedName}@${n.filePath}`; })
       .sort();
-  const callees = (g: CodeGraph, qn: string, file: string) => calls(g, node(g, qn, file).id, 'out');
-  const callers = (g: CodeGraph, qn: string, file: string) => calls(g, node(g, qn, file).id, 'in');
+  const callees = (g: ProjectMap, qn: string, file: string) => calls(g, node(g, qn, file).id, 'out');
+  const callers = (g: ProjectMap, qn: string, file: string) => calls(g, node(g, qn, file).id, 'in');
 
   it("gives the issue's default-exported object its members, in JS, TS and TSX", async () => {
     const g = await index({

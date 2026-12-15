@@ -42,7 +42,7 @@ export async function endFreshnessMeasurements(): Promise<void> {
 /**
  * Terminate the measurement running for one project, if any, once it has
  * loaded its modules: it holds a connection to that project's database, which
- * a server closing the project for a `codegraph index` rebuild must let go of.
+ * a server closing the project for a `projectmap index` rebuild must let go of.
  * The status call it was measuring for reports the count as unknown.
  */
 export async function endFreshnessMeasurement(root: string): Promise<void> {

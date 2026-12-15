@@ -35,7 +35,7 @@ import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages, getParser } from '../src/extraction/grammars';
 import { cppExtractor } from '../src/extraction/languages/c-cpp';
@@ -46,12 +46,12 @@ import type { ExtractionResult, Node } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 
 /** protocolbuffers/protobuf descriptor.h: an unknown attribute macro in front of a member. */
 const PROTOBUF_SHAPE = `namespace google {
@@ -164,13 +164,13 @@ const SHAPES: Record<string, string> = {
 };
 
 function wasmExtract(file: string, source: string): ExtractionResult {
-  const saved = process.env.CODEGRAPH_KERNEL;
-  process.env.CODEGRAPH_KERNEL = '0';
+  const saved = process.env.PROJECTMAP_KERNEL;
+  process.env.PROJECTMAP_KERNEL = '0';
   try {
     return extractFromSource(file, source, 'cpp');
   } finally {
-    if (saved === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = saved;
+    if (saved === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = saved;
   }
 }
 
@@ -253,7 +253,7 @@ describe('C++ scopes from the source braces of a file whose tree has errors', ()
         path.join(dir, 'src', 'other.h'),
         'namespace other {\nnamespace internal {\nclass SymbolBase {\n public:\n  int kind() const;\n};\n}  // namespace internal\n}  // namespace other\n'
       );
-      const cg = await CodeGraph.init(dir);
+      const cg = await ProjectMap.init(dir);
       try {
         await cg.indexAll();
         const derived = cg.searchNodes('FieldDescriptor').map((r) => r.node).find((n) => n.kind === 'class')!;
@@ -351,14 +351,14 @@ describe('scanCppBraceScopes', () => {
   });
 });
 
-describe.skipIf(!kernelAvailable || process.env.CODEGRAPH_KERNEL === '0')('C++ brace scopes: native kernel parity', () => {
+describe.skipIf(!kernelAvailable || process.env.PROJECTMAP_KERNEL === '0')('C++ brace scopes: native kernel parity', () => {
   beforeAll(async () => {
     await initGrammars();
     await loadGrammarsForLanguages(['cpp']);
   });
 
   afterEach(() => {
-    delete process.env.CODEGRAPH_KERNEL_LANGS;
+    delete process.env.PROJECTMAP_KERNEL_LANGS;
     resetKernelForTests();
   });
 
@@ -371,7 +371,7 @@ describe.skipIf(!kernelAvailable || process.env.CODEGRAPH_KERNEL === '0')('C++ b
   it.each(Object.keys(SHAPES))('%s: the kernel walks the same scopes as the wasm walker', (file) => {
     for (const eol of ['\n', '\r\n']) {
       const source = SHAPES[file]!.replace(/\n/g, eol);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'cpp';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'cpp';
       // A file with parse errors, all ASCII: the kernel reads it, no deferral.
       const viaKernel = tryKernelExtract(file, source, 'cpp');
       expect(viaKernel).not.toBeNull();

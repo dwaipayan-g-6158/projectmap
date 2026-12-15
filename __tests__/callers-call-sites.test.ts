@@ -1,5 +1,5 @@
 /**
- * `codegraph callers` lists every place a caller calls the symbol, and a
+ * `projectmap callers` lists every place a caller calls the symbol, and a
  * symbol that calls itself among its callers (#2909).
  *
  * Callers kept one row per caller (#1086), with the caller's first edge only,
@@ -7,7 +7,7 @@
  * showed one, and a recursive call none at all, though the index stores them
  * and each is a line to edit when the symbol changes. The rows stay one per
  * caller; the sites go inside the row: `src/report.ts:9, 10`. The CLI, the
- * codegraph_callers / codegraph_callees tools and codegraph_node's trail read
+ * projectmap_callers / projectmap_callees tools and projectmap_node's trail read
  * them from one place, `getCallSites`, while `getCallers` / `getCallees`, which
  * ranking and the flow and impact walks use, read as they did.
  */
@@ -16,15 +16,15 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ToolHandler } from '../src/mcp/tools';
 import type { Node } from '../src/types';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 const BUSY = 30;
 
 let root = '';
-let cg: CodeGraph;
+let cg: ProjectMap;
 let handler: ToolHandler;
 
 const files: Record<string, string> = {
@@ -87,7 +87,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), content);
   }
-  cg = await CodeGraph.init(root, { index: true });
+  cg = await ProjectMap.init(root, { index: true });
   handler = new ToolHandler(cg);
 });
 
@@ -105,7 +105,7 @@ function named(name: string, file: string): Node {
 function cli(...args: string[]): string {
   const result = spawnSync(process.execPath, [BIN, ...args, '-p', root], {
     encoding: 'utf-8',
-    env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', NO_COLOR: '1', DO_NOT_TRACK: '1', CODEGRAPH_TELEMETRY: '0' },
+    env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', NO_COLOR: '1', DO_NOT_TRACK: '1', PROJECTMAP_TELEMETRY: '0' },
     timeout: 60_000,
   });
   expect(result.status, result.stderr).toBe(0);
@@ -153,7 +153,7 @@ describe('call sites of a symbol (#2909)', () => {
   });
 });
 
-describe('codegraph callers / callees', () => {
+describe('projectmap callers / callees', () => {
   it('prints a caller at the lines it calls from, and a recursive one as calling itself', () => {
     const text = cli('callers', 'Logger.log');
     expect(text).toMatch(/method\s+build\n\s+src\/report\.ts:9, 10\n/);
@@ -181,21 +181,21 @@ describe('codegraph callers / callees', () => {
   });
 });
 
-describe('codegraph_callers / codegraph_callees and the codegraph_node trail', () => {
+describe('projectmap_callers / projectmap_callees and the projectmap_node trail', () => {
   it('lists every site of a caller, capped, and a recursive call', async () => {
-    const callers = await tool('codegraph_callers', { symbol: 'Logger.log' });
+    const callers = await tool('projectmap_callers', { symbol: 'Logger.log' });
     expect(callers).toContain('- build (method) - src/report.ts:9, 10');
     expect(callers).toContain('- once (function) - src/once.ts:4');
     expect(callers).toContain('- busy (function) - src/busy.ts:4, 5, 6, 7, 8, 9, 10, 11, 12, 13, +20 more');
-    expect(await tool('codegraph_callers', { symbol: 'factorial' })).toContain('- factorial (function) - src/math.ts:2 — calls itself');
-    expect(await tool('codegraph_callees', { symbol: 'factorial' })).toContain('- factorial (function) - src/math.ts:1 — calls itself');
+    expect(await tool('projectmap_callers', { symbol: 'factorial' })).toContain('- factorial (function) - src/math.ts:2 — calls itself');
+    expect(await tool('projectmap_callees', { symbol: 'factorial' })).toContain('- factorial (function) - src/math.ts:1 — calls itself');
   });
 
   it('shows callers in the trail at their sites, three at most, and the recursion once', async () => {
-    const log = await tool('codegraph_node', { symbol: 'Logger.log' });
+    const log = await tool('projectmap_node', { symbol: 'Logger.log' });
     expect(log).toMatch(/\*\*Called by ←\*\* .*build \(src\/report\.ts:9, 10\)/);
     expect(log).toContain('busy (src/busy.ts:4, 5, 6, +27 more)');
-    const factorial = await tool('codegraph_node', { symbol: 'factorial' });
+    const factorial = await tool('projectmap_node', { symbol: 'factorial' });
     expect(factorial).toMatch(/\*\*Called by ←\*\* .*factorial \(src\/math\.ts:2, calls itself\)/);
     expect(factorial).toContain('tally (src/math.ts:6)');
     expect(factorial).not.toMatch(/\*\*Calls →\*\*.*factorial/);

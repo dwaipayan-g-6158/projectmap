@@ -1,9 +1,9 @@
 /**
  * Git Worktree Awareness
  *
- * A CodeGraph index lives in a `.codegraph/` directory and is resolved by
+ * A ProjectMap index lives in a `.projectmap/` directory and is resolved by
  * walking up parent directories to the nearest one (see
- * `findNearestCodeGraphRoot`). That walk is unaware of git worktrees: when a
+ * `findNearestProjectMapRoot`). That walk is unaware of git worktrees: when a
  * worktree is created *inside* the main checkout (e.g. some tools place them
  * under `.gitignore`d paths like `.claude/worktrees/<name>/`), a command run
  * from the worktree walks up and silently resolves the MAIN checkout's index.
@@ -75,19 +75,19 @@ export function gitCommonDir(dir: string): string | null {
 export interface WorktreeIndexMismatch {
   /** The git working tree the command was run from. */
   worktreeRoot: string;
-  /** The (different) working tree whose `.codegraph` index is being used. */
+  /** The (different) working tree whose `.projectmap` index is being used. */
   indexRoot: string;
 }
 
 /**
  * Detect when `startPath` lives in one git working tree but the resolved
- * CodeGraph index (`indexRoot`) belongs to a *different* working tree.
+ * ProjectMap index (`indexRoot`) belongs to a *different* working tree.
  *
  * Returns null — meaning "nothing to warn about" — when:
  *   - `startPath` isn't in a git repo (or git is unavailable),
  *   - the index already lives in `startPath`'s own working tree, or
  *   - `indexRoot` isn't itself a working-tree root (an unrelated parent dir
- *     that merely happens to contain a `.codegraph/`), which keeps non-git
+ *     that merely happens to contain a `.projectmap/`), which keeps non-git
  *     and monorepo-subdir layouts from producing false warnings.
  */
 export function detectWorktreeIndexMismatch(
@@ -111,7 +111,7 @@ export function detectWorktreeIndexMismatch(
   // and gitlinked clones, so a query run from inside one resolves up to the
   // parent index — whose graph *does* contain that nested repo's files. The
   // warning's premise ("results are a different branch; symbols changed only
-  // here are missing") is false there, and its "codegraph init" advice would
+  // here are missing") is false there, and its "projectmap init" advice would
   // needlessly fragment the unified workspace index. A genuine borrowed
   // worktree and the index root are the SAME repository (they share a git
   // common dir); a submodule/embedded clone is a DIFFERENT repository and does
@@ -134,7 +134,7 @@ export interface NestedRepository {
 /**
  * The repository `startPath` belongs to when it is a DIFFERENT git repository
  * nested strictly below `indexRoot` — an embedded clone, a submodule, a
- * gitignored checkout. The up-walk to the nearest `.codegraph/` crosses its
+ * gitignored checkout. The up-walk to the nearest `.projectmap/` crosses its
  * boundary without noticing, and the ancestor's index may or may not hold its
  * files, so the caller has to ask that index before answering for it (#2110).
  *
@@ -211,24 +211,24 @@ function directoryIdentity(p: string): string {
  * The way out of a borrowed index: one built in the worktree itself. A person
  * at the CLI is told to build it. An agent is told the user can: indexing is
  * the user's decision, and the server instructions tell the agent not to run
- * `codegraph init` itself, so a tool result must not tell it to.
+ * `projectmap init` itself, so a tool result must not tell it to.
  */
 function worktreeIndexAdvice(audience: 'user' | 'agent'): string {
   return audience === 'agent'
-    ? 'The user can run "codegraph init" in this worktree for a worktree-local index.'
-    : 'Run "codegraph init" in this worktree for a worktree-local index.';
+    ? 'The user can run "projectmap init" in this worktree for a worktree-local index.'
+    : 'Run "projectmap init" in this worktree for a worktree-local index.';
 }
 
 /**
- * One-line-per-fact warning describing a detected mismatch: `codegraph status`
- * prints it for the user, and `codegraph_status` shows the agent's wording.
+ * One-line-per-fact warning describing a detected mismatch: `projectmap status`
+ * prints it for the user, and `projectmap_status` shows the agent's wording.
  */
 export function worktreeMismatchWarning(
   m: WorktreeIndexMismatch,
   audience: 'user' | 'agent' = 'user',
 ): string {
   return (
-    `This CodeGraph index belongs to a different git working tree.\n` +
+    `This ProjectMap index belongs to a different git working tree.\n` +
     `  Running in: ${m.worktreeRoot}\n` +
     `  Index from: ${m.indexRoot}\n` +
     `Results reflect that tree's code (often a different branch), not this worktree — ` +
@@ -240,12 +240,12 @@ export function worktreeMismatchWarning(
  * Compact, single-line variant for prefixing a tool's result. Read tools
  * return their answer inline, so the heads-up has to ride on the same payload
  * the agent is already reading — a multi-line block would bury the result.
- * Its reader is an agent, through MCP, the prompt hook or the `codegraph
- * explore` and `codegraph node` CLI.
+ * Its reader is an agent, through MCP, the prompt hook or the `projectmap
+ * explore` and `projectmap node` CLI.
  */
 export function worktreeMismatchNotice(m: WorktreeIndexMismatch): string {
   return (
-    `⚠ CodeGraph results below come from a different git worktree (${m.indexRoot}), ` +
+    `⚠ ProjectMap results below come from a different git worktree (${m.indexRoot}), ` +
     `not where you're working (${m.worktreeRoot}) — they may reflect another branch, ` +
     `and symbols changed only here are missing. ${worktreeIndexAdvice('agent')}`
   );

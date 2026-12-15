@@ -1,6 +1,6 @@
 # Large-file indexing performance
 
-Read this before changing a loop in `src/extraction/`, `src/resolution/` or `codegraph-kernel/`, before reviewing a pull request that does, and before answering an issue that says indexing hangs, is slow, or left a file with no symbols.
+Read this before changing a loop in `src/extraction/`, `src/resolution/` or `projectmap-kernel/`, before reviewing a pull request that does, and before answering an issue that says indexing hangs, is slow, or left a file with no symbols.
 
 ## The rule
 
@@ -24,7 +24,7 @@ Each row is something that was in the code. The left column is what to look for 
 | `this.nodes.find(n => n.id === id)` in the extractor | Every node extracted so far, for each member. | The extractor's `nodesById` map. |
 | `for (let i = 0; i < node.childCount; i++) node.child(i)` and the `namedChild(i)` form; in the kernel `node.child(i)` and `named_child(i)` | Tree-sitter reaches child `i` by stepping from the first child when the children are a flat run, as a thousand comment lines or a thousand statements are. The loop is the square of the run. | Reading every child: `for (const c of node.namedChildren)`. Leaving early: `childrenOf(node)` or `namedChildrenOf(node)` in `src/extraction/tree-sitter-helpers.ts`. Kernel: `for c in node.named_children(&mut node.walk())`. |
 | Finding where a declaration stands among its parent's children, to look at the siblings before it (decorators, a visibility marker) | Counted from the first child for each declaration. | Walk back from the node: `previousNamedSibling`, `prev_named_sibling()`. Where the answer depends on everything before (Ruby visibility, C++ access), keep the last answer per parent. |
-| A column counted character by character from the start of its line (kernel) | A script minified to one line pays the line's length for each symbol. | `textutil::LineStarts` and `col16` in `codegraph-kernel/src/textutil.rs`. |
+| A column counted character by character from the start of its line (kernel) | A script minified to one line pays the line's length for each symbol. | `textutil::LineStarts` and `col16` in `projectmap-kernel/src/textutil.rs`. |
 | `new RegExp(…name…)` built and run over the file for each symbol | The file, for each symbol. | Read the names once per file into a set and look each up (`laterExports`, `jsCodeWordSites`, `wordsWrittenBare`). |
 | `source.indexOf(name, start)` or `source.includes(needle)` for each item | A scan for each item. A name declared late is found late. | Many names in one text: `firstIndexOfEach(text, names)` in `synth-utils.ts`. One fact about a file: ask once per file and keep it (`fileContains` in `src/resolution/index.ts`, `moduleDefaultStated` in `name-matcher.ts`). |
 | `pattern.test(code.slice(functionStart, callOffset))` for each call in a function | The function is read from its top for each call. | Find where the first match in the function ends, once, and compare offsets (`shadowed` in `tauri-synthesizer.ts`). |
@@ -43,7 +43,7 @@ Each row is something that was in the code. The left column is what to look for 
 
 Two more things that are not a line of code:
 
-- **The same code exists twice.** The native kernel (`codegraph-kernel/`) and the wasm extractor (`src/extraction/tree-sitter.ts`, `src/extraction/languages/`) extract the same languages. A fault fixed in one is usually in the other. The kernel reads 17 languages; the wasm extractor reads the rest, and all of them when the kernel is absent or `CODEGRAPH_KERNEL=0`.
+- **The same code exists twice.** The native kernel (`projectmap-kernel/`) and the wasm extractor (`src/extraction/tree-sitter.ts`, `src/extraction/languages/`) extract the same languages. A fault fixed in one is usually in the other. The kernel reads 17 languages; the wasm extractor reads the rest, and all of them when the kernel is absent or `PROJECTMAP_KERNEL=0`.
 - **Frameworks and bridges are their own passes.** `src/resolution/frameworks/*.ts` and the synthesizers read a routes file or a bridge with patterns, and link each route to its handler. They had the fault as much as the extractors, and a benchmark of plain functions never reaches them.
 
 ## Rules for a lookup that keeps an index
@@ -66,7 +66,7 @@ Before an extraction gives a node to each of something a project can hold by the
 2. **Count them on real code.** Index a real project before and after and count the new kind (`SELECT kind, count(*) FROM nodes GROUP BY kind`). The form that was kept adds 98 nodes to this repository's own source.
 3. **Every edge that was there is still there.** `scripts/dump-graph.mjs` before and after, on real code, on both extractors. A node of a new kind is offered to the resolver as one more node of its name: a settings field named `URL` took `new URL(…)`, and one named `ParseError` halved the confidence of every `new ParseError()`. A node that exists to be searched, not referred to, is kept out of the resolver's lookups, out of a sync's list of changed definitions, and out of the dead-code report (`src/resolution/object-members.ts`).
 4. **What it costs where there is nothing to find.** Most literals hold no comment. Visiting every member to learn that made a plain object of 100,000 values 16 to 35% slower to index, for no node. Ask the text first: the offsets where a comment could begin are read once for the file (`commentMarks`), and a literal or a member with none in its stretch of the source is left without a visit.
-5. **What an answer does with it.** `codegraph_explore` walks out from each match, and the walk read every edge and every neighbour of a node to keep a few. One field of an object of 10,000 cost 50 ms, all of it reading the other 9,999, and so did any question that landed on the object. The walk now fetches a step's neighbours a batch at a time and only while it can still keep one, and leaves unread the edges of a wide node that lead to kinds it does not keep: an id that begins with a kind's name is a node of that kind, so those edges are a few stretches of the edge index (`getOutgoingEdgesToKinds`, `__tests__/node-id-kind.test.ts`). It first read only the stretches of the kinds it keeps, which is the same thing only if every id begins with its kind. A bridge's does not (`expo-module:…`, `rn-export:…`, `fabric-prop:…`), and a function that called 285 methods of an Expo module walked to none of them. No test held a bridge's nodes to the rule; the explore-answer sweep before the release found it, as an answer a fifth the size it had been. Skip what you know to be unwanted, never read only what you know to be wanted. 50 ms became 6, and a walk out of a class of 10,000 methods went from 59 ms to 21. A match that is itself a member is not walked at all; what holds it is added instead.
+5. **What an answer does with it.** `projectmap_explore` walks out from each match, and the walk read every edge and every neighbour of a node to keep a few. One field of an object of 10,000 cost 50 ms, all of it reading the other 9,999, and so did any question that landed on the object. The walk now fetches a step's neighbours a batch at a time and only while it can still keep one, and leaves unread the edges of a wide node that lead to kinds it does not keep: an id that begins with a kind's name is a node of that kind, so those edges are a few stretches of the edge index (`getOutgoingEdgesToKinds`, `__tests__/node-id-kind.test.ts`). It first read only the stretches of the kinds it keeps, which is the same thing only if every id begins with its kind. A bridge's does not (`expo-module:…`, `rn-export:…`, `fabric-prop:…`), and a function that called 285 methods of an Expo module walked to none of them. No test held a bridge's nodes to the rule; the explore-answer sweep before the release found it, as an answer a fifth the size it had been. Skip what you know to be unwanted, never read only what you know to be wanted. 50 ms became 6, and a walk out of a class of 10,000 methods went from 59 ms to 21. A match that is itself a member is not walked at all; what holds it is added instead.
 6. **What a search does with it.** A word of a query visits every row of the text index that holds it, and a member's row holds its owner's name. An object of 10,000 documented fields adds about 5 ms to a question that names the object, and a class of 10,000 documented methods costs 12 to 27 ms for the same questions. That is the floor without a change to the text index, and it is why a node for every member was not affordable.
 
 A lookup made as a last resort, when nothing else matched, reads the text index only (`SearchOptions.indexedTextOnly`). The substring scan and the nearest-name guess a search falls back to read every name, and a pasted log is fifty words that match nothing.
@@ -109,7 +109,7 @@ node scripts/benchmarks/large-files/other-languages.mjs dist 1.2
 node scripts/benchmarks/large-files/other-languages.mjs dist 3.9 express,rails
 
 # The wasm extractor, which is what a machine without the kernel runs
-CODEGRAPH_KERNEL=0 node scripts/benchmarks/large-files/other-languages.mjs dist 1.2
+PROJECTMAP_KERNEL=0 node scripts/benchmarks/large-files/other-languages.mjs dist 1.2
 ```
 
 How to read them:
@@ -138,14 +138,14 @@ A speed fix must leave the graph as it was, and the check is mechanical. Build t
 
 ```bash
 node scripts/benchmarks/large-files/compare-graphs.mjs ../main/dist dist __tests__/fixtures src
-CODEGRAPH_KERNEL=0 node scripts/benchmarks/large-files/compare-graphs.mjs ../main/dist dist __tests__/fixtures src
+PROJECTMAP_KERNEL=0 node scripts/benchmarks/large-files/compare-graphs.mjs ../main/dist dist __tests__/fixtures src
 
 # The benchmark's own projects, small, one a case
 BENCH_WRITE=/tmp/cases node scripts/benchmarks/large-files/other-languages.mjs dist 0.06
 node scripts/benchmarks/large-files/compare-graphs.mjs ../main/dist dist --each /tmp/cases
 ```
 
-Compare over, at least: `__tests__/fixtures`, this repository's `src`, real projects in the languages the change touches, the benchmark's projects written with `BENCH_WRITE`, and a small project written for each decision the faster path makes (a nested route, a name that is part of another name, Windows line endings, a file with no newline at its end). Run it with the kernel and with `CODEGRAPH_KERNEL=0`. A difference is a bug in the fix until shown otherwise.
+Compare over, at least: `__tests__/fixtures`, this repository's `src`, real projects in the languages the change touches, the benchmark's projects written with `BENCH_WRITE`, and a small project written for each decision the faster path makes (a nested route, a name that is part of another name, Windows line endings, a file with no newline at its end). Run it with the kernel and with `PROJECTMAP_KERNEL=0`. A difference is a bug in the fix until shown otherwise.
 
 Then the tests. Four files pin this, and a fix adds to the one that fits:
 
@@ -160,7 +160,7 @@ A test that only bounds the time is half a test. Each case also asserts somethin
 
 ## Traps that cost a run
 
-- **Run the suite without `CODEGRAPH_NO_DAEMON`.** The benchmark scripts set it for themselves. In the environment of `npm test` it fails exactly the daemon tests (38 tests in 7 files), which looks like a regression and is not.
+- **Run the suite without `PROJECTMAP_NO_DAEMON`.** The benchmark scripts set it for themselves. In the environment of `npm test` it fails exactly the daemon tests (38 tests in 7 files), which looks like a regression and is not.
 - **The test setup rebuilds `dist` when `src` is newer.** Do not run tests while a benchmark is reading `dist`, and do not edit `src` while the suite runs: the tests that start the built CLI fail.
 - **The first case pays for loading the engine.** The harnesses index a small project first; a timing script of your own must too.
 - **A hand-written expectation is often wrong.** Ask the unchanged engine what it yields for a small input before asserting it. Things that surprised: a bare Ruby `private` is not read as a visibility (only `private :name`), a Kotlin `@Deprecated("x")` yields no `decorates` reference, a Python decorator written as a call is a `calls` reference.
@@ -175,9 +175,9 @@ A test that only bounds the time is half a test. Each case also asserts somethin
 
 ## When an issue says indexing is slow, hangs, or a file has no symbols
 
-1. Get the file's language, its size, and what it mostly holds (see the shapes above). Ask for `codegraph status`: it names files left out for their size, and an index run reports a parse that timed out.
+1. Get the file's language, its size, and what it mostly holds (see the shapes above). Ask for `projectmap status`: it names files left out for their size, and an index run reports a parse that timed out.
 2. Check the report's date against the release that carries these fixes (see the house rule on anchoring reports in `AGENTS.md`). Before that release, every large file was slow.
-3. **Run the file the report names**, when it names one. #3501 gave a public file and its checksum, was answered from the release notes ("patched in 1.6.5"), and was not fixed: that release's benchmark had no case of its shape, and the file took 36 seconds where it had taken 39. `CODEGRAPH_SYNTH_TIMINGS=1` names the pass.
+3. **Run the file the report names**, when it names one. #3501 gave a public file and its checksum, was answered from the release notes ("patched in 1.6.5"), and was not fixed: that release's benchmark had no case of its shape, and the file took 36 seconds where it had taken 39. `PROJECTMAP_SYNTH_TIMINGS=1` names the pass.
 4. Reproduce with a generated file of that shape at that size. If no case in the harnesses has the shape, add one: that is the first half of the fix.
 5. Time it at three sizes. Four times the size for four times the time is not this fault: look at the parser (profile) or at the project (many files, not one large one).
 6. Profile, fix the line, compare the graphs, add the test. Then profile the generated case again: the report's file showed one pass, and the generated one showed a second with the same fault behind it.

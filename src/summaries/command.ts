@@ -1,8 +1,8 @@
 /**
- * `codegraph summarize`: off unless CODEGRAPH_SUMMARIES=1, shows its plan and
+ * `projectmap summarize`: off unless PROJECTMAP_SUMMARIES=1, shows its plan and
  * estimated cost first, and asks before it spends. Loaded lazily by the CLI.
  */
-import CodeGraph from '../index';
+import ProjectMap from '../index';
 import { isInitialized } from '../directory';
 import { loadSummariesExcludePatterns } from '../project-config';
 import { selectSummaryInputs, type SkippedFile } from './select';
@@ -46,20 +46,20 @@ export async function summarizeCommand(
     return null;
   }
   if (!isInitialized(root)) {
-    print(`CodeGraph is not initialized in ${root}. Run "codegraph init" first, then "codegraph summarize --dry-run".`);
+    print(`ProjectMap is not initialized in ${root}. Run "projectmap init" first, then "projectmap summarize --dry-run".`);
     return null;
   }
-  if (!opts.dryRun && deps.env.CODEGRAPH_SUMMARIES !== '1') {
+  if (!opts.dryRun && deps.env.PROJECTMAP_SUMMARIES !== '1') {
     print('AI summaries are off. They send file text (never secret-named files, secret-looking text or config values) to Anthropic.');
-    print('To turn them on: set CODEGRAPH_SUMMARIES=1, then sign in with `ant auth login` (or set ANTHROPIC_API_KEY),');
+    print('To turn them on: set PROJECTMAP_SUMMARIES=1, then sign in with `ant auth login` (or set ANTHROPIC_API_KEY),');
     print('or add --via claude-code to use your Claude plan through Claude Code instead of an API account.');
-    print('See what would be sent, and the estimated cost, with: codegraph summarize --dry-run');
+    print('See what would be sent, and the estimated cost, with: projectmap summarize --dry-run');
     return null;
   }
-  const model = opts.model || deps.env.CODEGRAPH_SUMMARIES_MODEL || (via === 'claude-code' ? DEFAULT_CLAUDE_CODE_MODEL : DEFAULT_SUMMARY_MODEL);
+  const model = opts.model || deps.env.PROJECTMAP_SUMMARIES_MODEL || (via === 'claude-code' ? DEFAULT_CLAUDE_CODE_MODEL : DEFAULT_SUMMARY_MODEL);
   const cost = (input: number, output: number, est: boolean) => (via === 'claude-code' ? PLAN_COST : costOf(model, input, output, est));
 
-  const cg = CodeGraph.openSync(root, { readOnly: true });
+  const cg = ProjectMap.openSync(root, { readOnly: true });
   let selection: ReturnType<typeof selectSummaryInputs>;
   try {
     selection = selectSummaryInputs(cg, cg.getDocStore(), root, { exclude: loadSummariesExcludePatterns(root) });
@@ -82,7 +82,7 @@ export async function summarizeCommand(
     print(`To summarize: ${p.files} file(s) and ${p.dirs} directory(ies); ${plan.unchanged} file(s) unchanged since the last run.`);
     const byReason = new Map<string, number>();
     for (const s of skipped) byReason.set(s.reason, (byReason.get(s.reason) ?? 0) + 1);
-    if (byReason.size) print('Not sent: ' + [...byReason].map(([r, n]) => `${n} ${r}${r === 'excluded' ? ' (codegraph.json summaries.exclude)' : ''}`).join(', ') + '.');
+    if (byReason.size) print('Not sent: ' + [...byReason].map(([r, n]) => `${n} ${r}${r === 'excluded' ? ' (projectmap.json summaries.exclude)' : ''}`).join(', ') + '.');
     print(`About ${p.estInputTokens.toLocaleString('en-US')} input and ${p.estOutputTokens.toLocaleString('en-US')} output tokens (est.); ${cost(p.estInputTokens, p.estOutputTokens, true)}.`);
     if (opts.dryRun && restamp.files.length > 0) {
       print(`${restamp.files.length} file(s) differ from their summary only in line endings; a real run re-stamps them with no model call, so it plans fewer than the figures above.`);

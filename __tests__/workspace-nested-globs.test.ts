@@ -14,13 +14,13 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { loadWorkspacePackages } from '../src/resolution/workspace-packages';
 
 type Files = Record<string, string>;
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.close();
@@ -156,7 +156,7 @@ describe('a call through an import of a nested workspace member', () => {
       'packages/internal/utils/package.json': pkg('@acme/utils'),
       'packages/internal/utils/index.ts': 'export function fmt(s: string) {\n  return s.trim();\n}\n',
     });
-    const graph = await CodeGraph.init(root, { index: true });
+    const graph = await ProjectMap.init(root, { index: true });
     graphs.push(graph);
     const fmt = graph.getNodesInFile('packages/internal/utils/index.ts').find((n) => n.name === 'fmt');
     expect(fmt).toBeDefined();

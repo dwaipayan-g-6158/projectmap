@@ -12,7 +12,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { vueTemplateCalls } from '../src/extraction/vue-template-calls';
 
 const names = (source: string) => vueTemplateCalls(source).map((c) => c.name);
@@ -90,7 +90,7 @@ const x = scriptCall()
 
 describe('calls written in Vue components, indexed (#2340)', () => {
   let root = '';
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.close();
@@ -126,7 +126,7 @@ describe('calls written in Vue components, indexed (#2340)', () => {
       'G.ts': 'const { a } = useFoo(1)\nexport const g = a\n',
       'D.ts': 'export function probe() { const { a } = useFoo(1); return a }\n',
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
 
     expect(callersOf('useFoo', 'composables/useFoo.ts')).toEqual([
       'D.ts:function', // inside a function: already found
@@ -171,7 +171,7 @@ export default {
 </script>
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
 
     const edgesFrom = (file: string) => {
       const comp = cg!.getNodesInFile(file).find((n) => n.kind === 'component')!;
@@ -208,7 +208,7 @@ onDeactivated(() => clearError(false));
 </script>
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
 
     const nodes = cg.getNodesInFile('pages/lists.vue');
     const comp = nodes.find((n) => n.kind === 'component')!;
@@ -236,7 +236,7 @@ function close() { open = false; }
 </script>
 `,
     });
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
 
     const comp = cg.getNodesInFile('components/Dialog.vue').find((n) => n.kind === 'component')!;
     const targets = cg.getOutgoingEdges(comp.id)

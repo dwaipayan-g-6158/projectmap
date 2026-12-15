@@ -13,11 +13,11 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 beforeAll(async () => {
   await initGrammars();
@@ -96,7 +96,7 @@ beforeAll(async () => {
       '  run(): string { return this.users.load(); }\n' +
       '}\n'
   );
-  cg = CodeGraph.initSync(dir);
+  cg = ProjectMap.initSync(dir);
   await cg.indexAll();
 });
 
@@ -156,7 +156,7 @@ describe('this.<field>.<method>() (#1496)', () => {
 
 describe.each(['ts', 'tsx', 'js', 'jsx'])('private field receivers in %s (#1987)', (ext) => {
   let temp: string;
-  let graph: CodeGraph | undefined;
+  let graph: ProjectMap | undefined;
   afterEach(() => {
     graph?.destroy();
     graph = undefined;
@@ -179,7 +179,7 @@ export class Vault {
 }
 `;
     fs.writeFileSync(path.join(temp, `vault.${ext}`), ending === 'CRLF' ? source.replace(/\n/g, '\r\n') : source);
-    graph = await CodeGraph.init(temp, { index: true });
+    graph = await ProjectMap.init(temp, { index: true });
     const callees = (name: string) => {
       const caller = graph!.getNodesByKind('method').find(n => n.qualifiedName === `Vault::${name}`)!;
       expect(caller).toBeDefined();

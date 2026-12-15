@@ -13,7 +13,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { DatabaseConnection } from '../src/db';
 import { QueryBuilder } from '../src/db/queries';
 import { SynthesisStage } from '../src/db/synthesis-stage';
@@ -33,7 +33,7 @@ const WORKSPACE: Files = {
 };
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.close();
@@ -49,17 +49,17 @@ function write(root: string, files: Files): void {
   }
 }
 
-async function indexed(files: Files): Promise<{ root: string; graph: CodeGraph }> {
+async function indexed(files: Files): Promise<{ root: string; graph: ProjectMap }> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-sync-synth-inputs-'));
   roots.push(root);
   write(root, files);
-  const graph = await CodeGraph.init(root, { index: true });
+  const graph = await ProjectMap.init(root, { index: true });
   graphs.push(graph);
   return { root, graph };
 }
 
 /** Every edge, by its ends' natural keys. */
-function edgesOf(graph: CodeGraph): string[] {
+function edgesOf(graph: ProjectMap): string[] {
   const keys = new Map(
     graph.getFiles()
       .flatMap((file) => graph.getNodesInFile(file.path))

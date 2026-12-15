@@ -21,8 +21,8 @@
  * file, and saying so is part of the answer too: it tells the reader there is
  * no copybook source here to go looking for.
  *
- * Shared by the context builder (entry points for `codegraph_explore` and
- * `codegraph context`) and by explore's renderer (pinning the copybook, listing
+ * Shared by the context builder (entry points for `projectmap_explore` and
+ * `projectmap context`) and by explore's renderer (pinning the copybook, listing
  * its include sites), so the two read one answer and cannot drift apart.
  */
 

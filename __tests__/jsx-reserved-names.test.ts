@@ -23,7 +23,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { extractFromSource } from '../src/extraction';
 import { getParser, initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { getKernel, tryKernelExtract, tryKernelExtractRaw, takeDeferredPreParse, resetKernelForTests } from '../src/extraction/kernel';
@@ -34,12 +34,12 @@ import type { ExtractionResult, Language, Node } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 
 describe('renameReservedJsxNames', () => {
   it('gives a reserved word in a JSX name a stand-in of its length', () => {
@@ -262,7 +262,7 @@ export function after() {
 }
 `;
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 /**
  * Runs `fn` with a binary whose contract lists no hook it applies itself (one
@@ -309,17 +309,17 @@ describe('a file with reserved words as JSX names is read by both engines', () =
   });
 
   const wasm = (file: string, source: string, language: Language): ExtractionResult => {
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     return extractFromSource(file, source, language);
   };
   const routed = (file: string, source: string, language: Language): ExtractionResult => {
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     return extractFromSource(file, source, language);
   };
   const kernel = (file: string, source: string, language: Language): ExtractionResult | null => {
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     // Null when the kernel leaves the file to the wasm extractor.
     return tryKernelExtract(file, source, language);
   };
@@ -397,8 +397,8 @@ describe('a file with reserved words as JSX names is read by both engines', () =
     });
 
     it.runIf(kernelAvailable)(`${file}: the bulk route, which stores the kernel's tables undecoded, makes the same choice`, () => {
-      delete process.env.CODEGRAPH_KERNEL;
-      process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+      delete process.env.PROJECTMAP_KERNEL;
+      process.env.PROJECTMAP_KERNEL_LANGS = 'all';
       expect(tryKernelExtractRaw(file, IN_BODIES, language)).not.toBeNull();
       expect(tryKernelExtractRaw(file, IN_STORED_TEXT, language)).not.toBeNull();
       expect(takeDeferredPreParse(file, IN_STORED_TEXT, language)).toBeNull();
@@ -492,26 +492,26 @@ export const options = { class: 'a', for: 'b', default: helper('d') };
 
 describe.each(['default', 'wasm'])('a project that writes class= and for= in JSX (%s)', (backend) => {
   let root = '';
-  let graph: CodeGraph | undefined;
+  let graph: ProjectMap | undefined;
   let kernelEnv: string | undefined;
 
   beforeAll(async () => {
-    kernelEnv = process.env.CODEGRAPH_KERNEL;
-    if (backend === 'wasm') process.env.CODEGRAPH_KERNEL = '0';
-    else delete process.env.CODEGRAPH_KERNEL;
+    kernelEnv = process.env.PROJECTMAP_KERNEL;
+    if (backend === 'wasm') process.env.PROJECTMAP_KERNEL = '0';
+    else delete process.env.PROJECTMAP_KERNEL;
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-jsx-reserved-names-'));
     for (const [file, text] of Object.entries(PROJECT)) {
       fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       fs.writeFileSync(path.join(root, file), text);
     }
-    graph = await CodeGraph.init(root, { index: true });
+    graph = await ProjectMap.init(root, { index: true });
   }, 60_000);
 
   afterAll(() => {
     graph?.close();
     if (root) fs.rmSync(root, { recursive: true, force: true });
-    if (kernelEnv === undefined) delete process.env.CODEGRAPH_KERNEL;
-    else process.env.CODEGRAPH_KERNEL = kernelEnv;
+    if (kernelEnv === undefined) delete process.env.PROJECTMAP_KERNEL;
+    else process.env.PROJECTMAP_KERNEL = kernelEnv;
   });
 
   const named = (file: string, kind: string, name: string): Node => {

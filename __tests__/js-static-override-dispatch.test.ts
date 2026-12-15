@@ -11,7 +11,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadGrammarsForLanguages } from '../src/extraction/grammars';
 import { tryKernelExtract, resetKernelForTests } from '../src/extraction/kernel';
@@ -20,12 +20,12 @@ import type { ExtractionResult, Language } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
-const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const kernelAvailable = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 
 const MEMBERS = `export class Flags {
   static create() {}
@@ -40,7 +40,7 @@ const MEMBERS = `export class Flags {
 }
 `;
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 
 describe('a JS/TS class member records whether it is static (#2761)', () => {
   let savedEnv: Record<string, string | undefined> = {};
@@ -65,11 +65,11 @@ describe('a JS/TS class member records whether it is static (#2761)', () => {
 
   function extract(backend: 'kernel' | 'wasm', file: string, source: string, language: Language): ExtractionResult {
     if (backend === 'wasm') {
-      process.env.CODEGRAPH_KERNEL = '0';
+      process.env.PROJECTMAP_KERNEL = '0';
       return extractFromSource(file, source, language);
     }
-    delete process.env.CODEGRAPH_KERNEL;
-    process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+    delete process.env.PROJECTMAP_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'all';
     const result = tryKernelExtract(file, source, language);
     expect(result, `kernel extraction of ${file}`).not.toBeNull();
     return result!;
@@ -103,7 +103,7 @@ describe('a JS/TS class member records whether it is static (#2761)', () => {
 
 describe('an override pairs a static method with a static one only (#2761)', () => {
   let root = '';
-  let graph: CodeGraph | null = null;
+  let graph: ProjectMap | null = null;
 
   afterEach(() => {
     graph?.close();
@@ -113,7 +113,7 @@ describe('an override pairs a static method with a static one only (#2761)', () 
   });
 
   /** `base -> override` for every interface-impl edge, by qualified name and kind of method. */
-  function overrides(g: CodeGraph, file: string): string[] {
+  function overrides(g: ProjectMap, file: string): string[] {
     const out: string[] = [];
     const label = (id: string) => {
       const n = g.getNode(id)!;
@@ -162,7 +162,7 @@ describe('an override pairs a static method with a static one only (#2761)', () 
     );
     // Java, whose override edges this leaves as they were.
     fs.writeFileSync(path.join(root, 'src/Base.java'), 'class Base { static void s() {} void r() {} }\nclass Derived extends Base { static void s() {} void r() {} }\n');
-    graph = await CodeGraph.init(root, { index: true });
+    graph = await ProjectMap.init(root, { index: true });
 
     const expected = [
       'IB::go -> Both::go',

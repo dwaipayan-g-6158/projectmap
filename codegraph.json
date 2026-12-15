@@ -1,8 +1,0 @@
-{
-  "summaries": {
-    "exclude": [
-      "__tests__/**",
-      "codegraph-kernel/grammars/**"
-    ]
-  }
-}

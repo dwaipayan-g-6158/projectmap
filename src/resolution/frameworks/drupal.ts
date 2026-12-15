@@ -18,7 +18,7 @@
  *      b. Name pattern: function `{moduleName}_{hookSuffix}()` → catches hooks without
  *         docblocks but may produce false positives on helper functions.
  *    Detected hooks emit an `UnresolvedRef` from the implementing function node to the
- *    canonical `hook_X` name, linking implementations to the hook when `codegraph_callers`
+ *    canonical `hook_X` name, linking implementations to the hook when `projectmap_callers`
  *    is invoked. A method marked `#[Hook('x')]`, the way Drupal 11 writes one, does the same,
  *    from the method; on a class, the attribute names the method or means `__invoke`.
  *
@@ -42,7 +42,7 @@
  * - Hook graph resolution (v1): hook references are stored as UnresolvedRef pointing to the
  *   canonical `hook_X` name. If Drupal core is indexed, these will resolve to core hook
  *   definitions. Without core, they remain unresolved but are still searchable via
- *   `codegraph_search("form_alter")`. Full hook-node creation (virtual nodes for every hook)
+ *   `projectmap_search("form_alter")`. Full hook-node creation (virtual nodes for every hook)
  *   is deferred to a future iteration.
  *
  * - Twig templates (out of scope for v1): `.twig` files are tracked as file nodes but no
@@ -52,7 +52,7 @@
  * ## TODOs for future iterations
  *
  * - TODO: Add Twig symbol extraction when a tree-sitter Twig grammar becomes available.
- * - TODO: Improve hook resolution: create virtual `hook_*` nodes so `codegraph_callers`
+ * - TODO: Improve hook resolution: create virtual `hook_*` nodes so `projectmap_callers`
  *   returns all implementations even when Drupal core is not indexed.
  */
 

@@ -2,7 +2,7 @@
 // the release's.
 //   ARM=<arm name> node scripts/benchmarks/explore-answers/compare.mjs <work folder> [--rows] [--lost]
 // Reads the arms `old` (the release), <arm>, <arm>-off (the change switched off) and
-// <arm>-cap (CODEGRAPH_EXPLORE_MAX_CHARS=8000). What must hold for a change to be safe:
+// <arm>-cap (PROJECTMAP_EXPLORE_MAX_CHARS=8000). What must hold for a change to be safe:
 //   A. With the change switched off, the build answers exactly as the release did.
 //   B. A question the change does not claim (plain words, a question in prose, one name, nine
 //      names) is answered exactly as before.

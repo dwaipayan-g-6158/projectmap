@@ -15,10 +15,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 
 /** Every node and edge by natural key, so two indexes of the same files compare directly. */
-function graphOf(cg: CodeGraph): { nodes: string[]; edges: string[] } {
+function graphOf(cg: ProjectMap): { nodes: string[]; edges: string[] } {
   const keys = new Map(
     cg.getFiles()
       .flatMap((file) => cg.getNodesInFile(file.path))
@@ -29,10 +29,10 @@ function graphOf(cg: CodeGraph): { nodes: string[]; edges: string[] } {
   return { nodes: [...keys.values()].sort(), edges: edges.sort() };
 }
 
-async function reindexFromScratch(cg: CodeGraph): Promise<CodeGraph> {
+async function reindexFromScratch(cg: ProjectMap): Promise<ProjectMap> {
   const root = cg.getProjectRoot();
   cg.close();
-  const rebuilt = await CodeGraph.recreate(root);
+  const rebuilt = await ProjectMap.recreate(root);
   await rebuilt.indexAll();
   return rebuilt;
 }
@@ -41,7 +41,7 @@ const REINDEX_TIMEOUT = 60_000;
 
 describe('sync re-resolves a call whose competing candidate went away', () => {
   let dir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   const write = (rel: string, content: string) => fs.writeFileSync(path.join(dir, rel), content);
 
   function callTargets(caller: string): string[] {
@@ -62,7 +62,7 @@ describe('sync re-resolves a call whose competing candidate went away', () => {
       // `x` is a parameter nothing annotates, so its type is unknown. (Bound
       // by `x = make()` from a `make` that returns `A()`, it would be an A.)
       write('t.py', 'def use(x):\n    x.go()\n');
-      cg = CodeGraph.initSync(dir);
+      cg = ProjectMap.initSync(dir);
       await cg.indexAll();
       // Two candidates: the call stays unresolved.
       expect(callTargets('use')).toEqual([]);
@@ -105,7 +105,7 @@ describe('sync re-resolves a call whose competing candidate went away', () => {
       write('a.ts', 'export class A {\n  go(): number { return 1; }\n}\n');
       write('b.ts', 'export class B {\n  go(): number { return 2; }\n}\n');
       write('t.ts', 'export function use(x: any): void {\n  x.go();\n}\n');
-      cg = CodeGraph.initSync(dir);
+      cg = ProjectMap.initSync(dir);
       await cg.indexAll();
       expect(callTargets('use')).toEqual([]);
     });

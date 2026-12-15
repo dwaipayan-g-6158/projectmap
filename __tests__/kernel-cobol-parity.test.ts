@@ -1,7 +1,7 @@
 /**
  * Kernel↔wasm COBOL extraction parity.
  *
- * Asserts the native walker (codegraph-kernel/src/cobol.rs) produces the SAME
+ * Asserts the native walker (projectmap-kernel/src/cobol.rs) produces the SAME
  * ExtractionResult as the wasm TreeSitterExtractor — nodes, edges and
  * unresolved refs as full objects, IN EMISSION ORDER (resolution reads refs
  * in row order, so an order change is a graph change) — over the checked-in
@@ -32,7 +32,7 @@
  * COBOL is routed by default (2026-12-02); every case still routes it by name,
  * so each runs the kernel whatever the environment. The full-repo sweep lives in
  * scripts/kernel-parity.mjs; this suite keeps the invariant in `npm test`.
- * Skips when no kernel binary is staged; CODEGRAPH_KERNEL_EXPECT=1 turns that
+ * Skips when no kernel binary is staged; PROJECTMAP_KERNEL_EXPECT=1 turns that
  * into a failure (kernel-scaffold.test.ts).
  */
 
@@ -55,10 +55,10 @@ import type { ExtractionResult } from '../src/types';
 const KERNEL_PATH = path.join(
   __dirname,
   '..',
-  'codegraph-kernel',
+  'projectmap-kernel',
   'prebuilds',
   `${process.platform}-${process.arch}`,
-  'codegraph-kernel.node'
+  'projectmap-kernel.node'
 );
 const kernelBuilt = fs.existsSync(KERNEL_PATH);
 
@@ -77,7 +77,7 @@ function canon(result: ExtractionResult): { nodes: string[]; edges: string[]; re
 const read = (file: string) => fs.readFileSync(path.join(FIXTURE_DIR, file), 'utf8').replace(/\r\n/g, '\n');
 const crlf = (s: string) => s.replace(/\n/g, '\r\n');
 
-const ENV_KEYS = ['CODEGRAPH_KERNEL', 'CODEGRAPH_KERNEL_LANGS'] as const;
+const ENV_KEYS = ['PROJECTMAP_KERNEL', 'PROJECTMAP_KERNEL_LANGS'] as const;
 let savedEnv: Record<string, string | undefined>;
 
 describe.skipIf(!kernelBuilt)('kernel COBOL extraction parity', () => {
@@ -100,15 +100,15 @@ describe.skipIf(!kernelBuilt)('kernel COBOL extraction parity', () => {
   });
 
   function viaReference(filePath: string, source: string): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL = '0';
+    process.env.PROJECTMAP_KERNEL = '0';
     const result = extractFromSource(filePath, source, 'cobol');
-    delete process.env.CODEGRAPH_KERNEL;
+    delete process.env.PROJECTMAP_KERNEL;
     return result;
   }
 
   function assertParity(filePath: string, source: string, minNodes = 3): ExtractionResult {
-    process.env.CODEGRAPH_KERNEL_LANGS = 'cobol';
-    delete process.env.CODEGRAPH_KERNEL;
+    process.env.PROJECTMAP_KERNEL_LANGS = 'cobol';
+    delete process.env.PROJECTMAP_KERNEL;
     const viaKernel = tryKernelExtract(filePath, source, 'cobol');
     expect(viaKernel, `kernel extraction failed for ${filePath}`).not.toBeNull();
     const viaWasm = viaReference(filePath, source);
@@ -224,7 +224,7 @@ describe.skipIf(!kernelBuilt)('kernel COBOL extraction parity', () => {
       // The CRLF form of the period-less include has a parse error on both
       // arms; the kernel reads that tree too and the result is the reference's.
       const source = crlf(m.source);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'cobol';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'cobol';
       const routed = canon(extractFromSource(`micro/${m.name}.cbl`, source, 'cobol'));
       expect(routed).toEqual(canon(viaReference(`micro/${m.name}.cbl`, source)));
     });
@@ -259,12 +259,12 @@ describe.skipIf(!kernelBuilt)('kernel COBOL extraction parity', () => {
       expect(kernel.debugTree('cobol', pre, 'utf8', 10_000)[0], 'the kernel\'s tree is in error exactly when the wasm tree is').toBe(
         wasmHasError ? 'E' : 'C'
       );
-      process.env.CODEGRAPH_KERNEL_LANGS = 'cobol';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'cobol';
       const viaKernel = tryKernelExtract(`micro/${name}.cbl`, source, 'cobol');
       expect(viaKernel, 'the kernel reads it, broken or not').not.toBeNull();
       const reference = canon(viaReference(`micro/${name}.cbl`, source));
       expect(canon(viaKernel!)).toEqual(reference);
-      process.env.CODEGRAPH_KERNEL_LANGS = 'cobol';
+      process.env.PROJECTMAP_KERNEL_LANGS = 'cobol';
       const routed = canon(extractFromSource(`micro/${name}.cbl`, source, 'cobol'));
       expect(routed).toEqual(reference);
     });
@@ -277,7 +277,7 @@ describe.skipIf(!kernelBuilt)('kernel COBOL extraction parity', () => {
   // byte-identical. Pinned against node:sqlite itself, strings otherwise equal.
   it('a signature cut through a surrogate pair is stored as the reference stores it', () => {
     const source = read('cobol-surrogate-cut.cbl');
-    process.env.CODEGRAPH_KERNEL_LANGS = 'cobol';
+    process.env.PROJECTMAP_KERNEL_LANGS = 'cobol';
     const viaKernel = tryKernelExtract('fixtures/cobol-surrogate-cut.cbl', source, 'cobol');
     expect(viaKernel).not.toBeNull();
     const viaWasm = viaReference('fixtures/cobol-surrogate-cut.cbl', source);
@@ -313,10 +313,10 @@ describe.skipIf(!kernelBuilt)('kernel COBOL extraction parity', () => {
   // The routing decision (2026-12-02): COBOL is routed by default, now that
   // the kernel reads a file with parse errors itself (kernel/index.ts has the
   // numbers). With no variable set the kernel extracts it, a clean file and a
-  // broken one alike, and the result is the reference's; CODEGRAPH_KERNEL=0
-  // still sends it to the reference, even with CODEGRAPH_KERNEL_LANGS=all;
+  // broken one alike, and the result is the reference's; PROJECTMAP_KERNEL=0
+  // still sends it to the reference, even with PROJECTMAP_KERNEL_LANGS=all;
   // routing it by name is the same as the default.
-  it('is routed by default: the default route gives the reference result, broken or not, and CODEGRAPH_KERNEL=0 is the reference', () => {
+  it('is routed by default: the default route gives the reference result, broken or not, and PROJECTMAP_KERNEL=0 is the reference', () => {
     const kernel = getKernel();
     expect(kernel).not.toBeNull();
     const calls: string[] = [];
@@ -342,21 +342,21 @@ describe.skipIf(!kernelBuilt)('kernel COBOL extraction parity', () => {
         expect(reference.nodes.length, file).toBeGreaterThanOrEqual(minNodes);
 
         // The kill switch: the reference path, and the kernel is never called ...
-        process.env.CODEGRAPH_KERNEL = '0';
-        delete process.env.CODEGRAPH_KERNEL_LANGS;
+        process.env.PROJECTMAP_KERNEL = '0';
+        delete process.env.PROJECTMAP_KERNEL_LANGS;
         expect(kernelRoutes('cobol'), file).toBe(false);
         calls.length = 0;
         expect(canon(extractFromSource(file, source, 'cobol')), file).toEqual(reference);
-        expect(calls, `${file}: no kernel call with CODEGRAPH_KERNEL=0`).toEqual([]);
+        expect(calls, `${file}: no kernel call with PROJECTMAP_KERNEL=0`).toEqual([]);
         // ... with every language named as well.
-        process.env.CODEGRAPH_KERNEL_LANGS = 'all';
+        process.env.PROJECTMAP_KERNEL_LANGS = 'all';
         expect(kernelRoutes('cobol'), file).toBe(false);
         expect(canon(extractFromSource(file, source, 'cobol')), file).toEqual(reference);
-        expect(calls, `${file}: no kernel call with CODEGRAPH_KERNEL=0 and CODEGRAPH_KERNEL_LANGS=all`).toEqual([]);
+        expect(calls, `${file}: no kernel call with PROJECTMAP_KERNEL=0 and PROJECTMAP_KERNEL_LANGS=all`).toEqual([]);
 
         // A clean environment: the kernel extracts it, to the reference's result.
-        delete process.env.CODEGRAPH_KERNEL;
-        delete process.env.CODEGRAPH_KERNEL_LANGS;
+        delete process.env.PROJECTMAP_KERNEL;
+        delete process.env.PROJECTMAP_KERNEL_LANGS;
         expect(kernelRoutes('cobol')).toBe(true);
         expect(kernelRoutes('java')).toBe(true);
         calls.length = 0;
@@ -365,7 +365,7 @@ describe.skipIf(!kernelBuilt)('kernel COBOL extraction parity', () => {
         expect(tryKernelExtractRaw(file, source, 'cobol'), file).not.toBeNull();
 
         // Routed by name: the same.
-        process.env.CODEGRAPH_KERNEL_LANGS = 'cobol';
+        process.env.PROJECTMAP_KERNEL_LANGS = 'cobol';
         expect(kernelRoutes('cobol')).toBe(true);
         calls.length = 0;
         expect(canon(extractFromSource(file, source, 'cobol')), file).toEqual(reference);

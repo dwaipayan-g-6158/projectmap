@@ -10,12 +10,12 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { extractFromSource } from '../src/extraction';
 import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
 
 let dir: string;
-let cg: CodeGraph;
+let cg: ProjectMap;
 
 const files: Record<string, string> = {
   'src/db.ts':
@@ -56,7 +56,7 @@ beforeAll(async () => {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), text);
   }
-  cg = CodeGraph.initSync(dir);
+  cg = ProjectMap.initSync(dir);
   await cg.indexAll();
 });
 
@@ -102,7 +102,7 @@ describe('new-expression receivers', () => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), text);
     }
-    const graph = CodeGraph.initSync(root);
+    const graph = ProjectMap.initSync(root);
     try {
       await graph.indexAll();
       const target = (caller: string) => {
@@ -135,7 +135,7 @@ describe('new-expression receivers', () => {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), text);
     }
-    const graph = CodeGraph.initSync(root);
+    const graph = ProjectMap.initSync(root);
     try {
       await graph.indexAll();
       const callees = (caller: string) => {

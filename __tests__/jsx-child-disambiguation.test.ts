@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { jsxCode } from '../src/resolution/jsx-code';
 
 /**
@@ -43,7 +43,7 @@ describe('JSX child disambiguation among same-named components', () => {
   };
 
   async function index() {
-    cg = await CodeGraph.init(dir, { silent: true });
+    cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
     return (cg as any).db.db;
   }
@@ -170,7 +170,7 @@ describe('JSX child: a name the parent writes only as a type, or binds itself', 
   };
 
   async function index(): Promise<void> {
-    cg = await CodeGraph.init(dir, { silent: true });
+    cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
   }
 
@@ -571,7 +571,7 @@ describe('JSX child: a tag that passes type arguments', () => {
   };
 
   async function index(): Promise<void> {
-    cg = await CodeGraph.init(dir, { silent: true });
+    cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
   }
 
@@ -733,7 +733,7 @@ describe('JSX child: a value the file declares itself', () => {
   };
 
   async function index(): Promise<void> {
-    cg = await CodeGraph.init(dir, { silent: true });
+    cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
   }
 
@@ -1027,7 +1027,7 @@ describe('JSX child: a tag imported from a module of the project', () => {
   };
 
   async function index(): Promise<void> {
-    cg = await CodeGraph.init(dir, { silent: true });
+    cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
   }
 
@@ -1235,7 +1235,7 @@ describe('JSX child: a tag written in a comment or a string', () => {
   const component = (name: string, tag = 'div') => [`export function ${name}() {`, `  return <${tag} />;`, '}'];
 
   async function index(): Promise<void> {
-    cg = await CodeGraph.init(dir, { silent: true });
+    cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
   }
 

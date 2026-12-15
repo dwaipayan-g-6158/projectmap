@@ -1,4 +1,4 @@
-// `codegraph affected --filter <glob>` matches whole names (#1273).
+// `projectmap affected --filter <glob>` matches whole names (#1273).
 //
 // The filter used to be hand-converted to an unanchored regex (`**` → `.+`,
 // `*` → `[^/]*`), so it matched anywhere inside a path: `tests/**/*.py`
@@ -12,24 +12,24 @@ import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
-const BIN = path.resolve(__dirname, '../dist/bin/codegraph.js');
+const BIN = path.resolve(__dirname, '../dist/bin/projectmap.js');
 
-describe('codegraph affected --filter globs (#1273)', () => {
+describe('projectmap affected --filter globs (#1273)', () => {
   let dir: string;
 
   function affected(changed: string, filter: string): string[] {
     const out = execFileSync(process.execPath, [BIN, 'affected', changed, '--filter', filter, '--quiet', '-p', dir], {
       encoding: 'utf-8',
-      env: { ...process.env, CODEGRAPH_NO_DAEMON: '1', CODEGRAPH_WASM_RELAUNCHED: '1' },
+      env: { ...process.env, PROJECTMAP_NO_DAEMON: '1', PROJECTMAP_WASM_RELAUNCHED: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     return out.split('\n').map((s) => s.trim()).filter(Boolean);
   }
 
   beforeAll(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-affected-globs-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-affected-globs-'));
     const w = (rel: string, body: string) => {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), body);
@@ -48,7 +48,7 @@ describe('codegraph affected --filter globs (#1273)', () => {
     w('e2e/login.spec.ts', spec('../src/login'));
     w('apps/web/e2e/login.spec.ts', spec('../../../src/login'));
     w('xe2e/login.spec.ts', spec('../src/login'));
-    const cg = CodeGraph.initSync(dir);
+    const cg = ProjectMap.initSync(dir);
     try {
       await cg.indexAll();
     } finally {

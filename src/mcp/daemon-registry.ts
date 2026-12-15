@@ -1,11 +1,11 @@
 /**
  * Global daemon registry + stop/list control — the discovery layer behind
- * `codegraph list` and `codegraph stop [--all]`.
+ * `projectmap list` and `projectmap stop [--all]`.
  *
  * Every per-project daemon already writes an authoritative lockfile at
- * `<root>/.codegraph/daemon.pid`. That's enough to stop ONE daemon you can name,
+ * `<root>/.projectmap/daemon.pid`. That's enough to stop ONE daemon you can name,
  * but there's no central place to find them ALL — which `list` and `stop --all`
- * need. So each daemon also drops a tiny record under `~/.codegraph/daemons/` on
+ * need. So each daemon also drops a tiny record under `~/.projectmap/daemons/` on
  * start and removes it on graceful shutdown.
  *
  * The registry is a DISCOVERY index, never a source of truth: the live pid is.
@@ -54,11 +54,11 @@ export interface DaemonRecord {
 }
 
 /**
- * `~/.codegraph/daemons` — GLOBAL, keyed off the home install dir. (The
- * `CODEGRAPH_DIR` env var only renames the per-project index dir, not this.)
+ * `~/.projectmap/daemons` — GLOBAL, keyed off the home install dir. (The
+ * `PROJECTMAP_DIR` env var only renames the per-project index dir, not this.)
  */
 export function getRegistryDir(): string {
-  return path.join(os.homedir(), '.codegraph', 'daemons');
+  return path.join(os.homedir(), '.projectmap', 'daemons');
 }
 
 /**
@@ -237,7 +237,7 @@ export async function clearStaleDaemonArtifacts(root: string): Promise<boolean> 
     } else if (!await holderIsForeign(info.pid)) {
       // A live legacy holder has no socket path to probe. That is inconclusive,
       // not proof of PID reuse, so preserve its lock rather than risk two
-      // writers, unless the OS shows the process isn't a CodeGraph server.
+      // writers, unless the OS shows the process isn't a ProjectMap server.
       return false;
     }
   }
@@ -245,8 +245,8 @@ export async function clearStaleDaemonArtifacts(root: string): Promise<boolean> 
 }
 
 /**
- * Whether the OS shows that the live process `pid` can't be a CodeGraph daemon
- * (#2770): its command line is not a CodeGraph MCP server's. A lock naming it
+ * Whether the OS shows that the live process `pid` can't be a ProjectMap daemon
+ * (#2770): its command line is not a ProjectMap MCP server's. A lock naming it
  * is stale, as one naming a dead process is. A process the OS won't describe
  * is never counted, and neither is this one.
  */
@@ -340,7 +340,7 @@ export async function stopDaemonAt(
   }
   // Never signal a process merely because it reused a stale daemon PID. The
   // daemon's immediate hello is the process-identity proof (#1553). A holder
-  // the OS shows is no CodeGraph server is no daemon either: its lock is
+  // the OS shows is no ProjectMap server is no daemon either: its lock is
   // stale, and is cleared without signalling it (#2770).
   if (!identity || !canProbeDaemonIdentity(identity)) {
     return await clearForeignHolder(root, pid, lockContents) ?? { root, pid, outcome: 'unverified' };
@@ -362,14 +362,14 @@ function stopCommand(pid: number, force = false): string {
 }
 
 /**
- * What `codegraph index` reports when {@link stopDaemonAt} left the project's
+ * What `projectmap index` reports when {@link stopDaemonAt} left the project's
  * daemon lock in place (outcome `unverified` or `still-running`): the process
  * that holds it, what that process is, and a command that clears it (#2770).
  */
 export async function daemonStopFailureMessage(root: string, result: StopResult): Promise<string> {
-  const retry = 'then retry `codegraph index`';
+  const retry = 'then retry `projectmap index`';
   if (result.outcome === 'still-running' && result.pid !== null) {
-    return `The CodeGraph daemon serving this project (process ${result.pid}) did not exit when asked to stop. ` +
+    return `The ProjectMap daemon serving this project (process ${result.pid}) did not exit when asked to stop. ` +
       `Stop it with \`${stopCommand(result.pid, true)}\`, ${retry}.`;
   }
   const lockPath = getDaemonPidPath(root);
@@ -379,38 +379,38 @@ export async function daemonStopFailureMessage(root: string, result: StopResult)
     if (current && isProcessAlive(current.pid)) holder = current.pid;
   } catch { /* no lock now */ }
   if (holder !== null && result.pid !== null && holder !== result.pid) {
-    return `A new CodeGraph daemon (process ${holder}) started for this project while \`codegraph index\` was stopping the old one; ` +
-      'retry `codegraph index`.';
+    return `A new ProjectMap daemon (process ${holder}) started for this project while \`projectmap index\` was stopping the old one; ` +
+      'retry `projectmap index`.';
   }
   const kind = holder === null ? null : classifyLockHolder(await describeProcess(holder));
-  if (holder !== null && kind === 'codegraph-server') {
-    return `Process ${holder} runs a CodeGraph server (\`codegraph serve --mcp\`) and holds this project's daemon lock, ` +
-      'but did not answer as its daemon, so it was left running. It is probably an older or stuck CodeGraph daemon: ' +
+  if (holder !== null && kind === 'projectmap-server') {
+    return `Process ${holder} runs a ProjectMap server (\`projectmap serve --mcp\`) and holds this project's daemon lock, ` +
+      'but did not answer as its daemon, so it was left running. It is probably an older or stuck ProjectMap daemon: ' +
       `stop it with \`${stopCommand(holder)}\`, ${retry}.`;
   }
   if (holder !== null && kind === 'unknown') {
-    return `Process ${holder} holds this project's daemon lock (${lockPath}) but did not answer as a CodeGraph daemon, ` +
-      'and CodeGraph could not tell what it is, so it was left running. ' +
-      `If it is a CodeGraph server, stop it with \`${stopCommand(holder)}\`; if it is not, delete ${lockPath}. ` +
-      'Then retry `codegraph index`.';
+    return `Process ${holder} holds this project's daemon lock (${lockPath}) but did not answer as a ProjectMap daemon, ` +
+      'and ProjectMap could not tell what it is, so it was left running. ' +
+      `If it is a ProjectMap server, stop it with \`${stopCommand(holder)}\`; if it is not, delete ${lockPath}. ` +
+      'Then retry `projectmap index`.';
   }
   // The daemon lock names no daemon: no live process, or one that is not
-  // CodeGraph. Such a lock is only cleared while holding the project's writer
+  // ProjectMap. Such a lock is only cleared while holding the project's writer
   // lock, so that is what kept it.
   const writer = readWriterLock(root);
   const writerPath = getWriterPidPath(root);
   if (writer && writer.pid > 0 && writer.pid !== process.pid && isProcessAlive(writer.pid)) {
     if (writer.pid === holder) {
-      return `The project's writer lock (${writerPath}) names process ${holder}, which is not a CodeGraph process, ` +
+      return `The project's writer lock (${writerPath}) names process ${holder}, which is not a ProjectMap process, ` +
         `so it is stale: delete ${writerPath}, ${retry}.`;
     }
     return writerLockHeldMessage(writer, writerPath);
   }
   if (holder !== null) {
-    return `Process ${holder} is not a CodeGraph process, so this project's daemon lock is stale, but it could not be removed: ` +
+    return `Process ${holder} is not a ProjectMap process, so this project's daemon lock is stale, but it could not be removed: ` +
       `delete ${lockPath}, ${retry}.`;
   }
-  return 'The project\'s CodeGraph daemon changed while `codegraph index` was stopping it; retry `codegraph index`.';
+  return 'The project\'s ProjectMap daemon changed while `projectmap index` was stopping it; retry `projectmap index`.';
 }
 
 /**
@@ -464,7 +464,7 @@ async function stopVerifiedDaemon(
 }
 
 /**
- * Stop the daemon serving `root` when it runs an older CodeGraph release than
+ * Stop the daemon serving `root` when it runs an older ProjectMap release than
  * `version`, so the caller can start one from its own install (#2335). A
  * daemon keeps running the code it started with: one that outlived an upgrade
  * goes on loading grammars from files the upgrade removed, while it holds the

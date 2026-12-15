@@ -1,5 +1,5 @@
 /**
- * The half of CodeGraph that builds and updates an index: extraction,
+ * The half of ProjectMap that builds and updates an index: extraction,
  * resolution and the file watcher. `src/index.ts` reaches all of it through
  * `engine()` in `./lazy-engine`, never with an import of its own, so a command
  * that only reads an index doesn't load it. See that file for why.

@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { ReferenceResolver } from '../src/resolution';
 import { cMacroRename } from '../src/resolution/c-macro-renames';
 import type { UnresolvedRef } from '../src/resolution/types';
@@ -20,7 +20,7 @@ type Queries = ConstructorParameters<typeof ReferenceResolver>[1];
 type Files = Record<string, string>;
 
 let roots: string[] = [];
-let graphs: CodeGraph[] = [];
+let graphs: ProjectMap[] = [];
 
 afterEach(() => {
   for (const graph of graphs) graph.destroy();
@@ -31,7 +31,7 @@ afterEach(() => {
 
 interface Project {
   root: string;
-  cg: CodeGraph;
+  cg: ProjectMap;
   /** A resolver with nothing in its memos. */
   fresh(): ReferenceResolver;
   /** The reference to `name` written in `file`, in the function `from`. */
@@ -48,7 +48,7 @@ async function project(files: Files, language: UnresolvedRef['language']): Promi
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
   }
-  const cg = await CodeGraph.init(root, { index: true });
+  const cg = await ProjectMap.init(root, { index: true });
   graphs.push(cg);
   const queries = (cg as unknown as { queries: Queries }).queries;
   const fresh = (): ReferenceResolver => {

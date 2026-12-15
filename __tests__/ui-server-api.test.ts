@@ -1,5 +1,5 @@
 /**
- * The `codegraph ui` read-only JSON API (CG-42).
+ * The `projectmap ui` read-only JSON API (CG-42).
  *
  * Everything runs against a real indexed fixture project over a real loopback
  * server — no mocks — because the properties worth pinning are the ones that
@@ -18,7 +18,7 @@ import * as http from 'http';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { createGraphApi, startUiServer, type GraphApi, type UiServerHandle } from '../src/ui-server';
 import { buildRoutes } from '../src/ui-server/api/routes';
 
@@ -100,7 +100,7 @@ async function idOf(name: string, kind?: string): Promise<string> {
 }
 
 beforeAll(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-ui-api-'));
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-ui-api-'));
   projectRoot = path.join(tempDir, 'project');
   const srcDir = path.join(projectRoot, 'src');
   const testsDir = path.join(projectRoot, '__tests__');
@@ -233,7 +233,7 @@ testLoadsThroughCache();
 `
   );
 
-  const cg = CodeGraph.initSync(projectRoot, {
+  const cg = ProjectMap.initSync(projectRoot, {
     config: { include: ['src/**/*.ts', '__tests__/**/*.ts'], exclude: [] },
   });
   await cg.indexAll();
@@ -927,7 +927,7 @@ describe('GET /api/routes', () => {
       path.join(root, 'src', 'app.ts'),
       `import express from 'express';\n${imports.join('\n')}\nconst app = express();\n${mounts.join('\n')}\nexport default app;\n`
     );
-    const cg = CodeGraph.initSync(root, { config: { include: ['src/**/*.ts'], exclude: [] } });
+    const cg = ProjectMap.initSync(root, { config: { include: ['src/**/*.ts'], exclude: [] } });
     try {
       await cg.indexAll();
       cg.resolveReferences();
@@ -966,7 +966,7 @@ app.delete('/users/:id', deleteUser);
 export default app;
 `
       );
-      const routedCg = CodeGraph.initSync(routedRoot, {
+      const routedCg = ProjectMap.initSync(routedRoot, {
         config: { include: ['src/**/*.ts'], exclude: [] },
       });
       await routedCg.indexAll();
@@ -1047,7 +1047,7 @@ export default app;
 
 /**
  * The acceptance bar from the issue, against the engine's OWN index rather than
- * a fixture: `CodeGraph.getNodesInFile` in `src/index.ts`, a hub with hundreds
+ * a fixture: `ProjectMap.getNodesInFile` in `src/index.ts`, a hub with hundreds
  * of callers — past the 300-row cap, which is what this checks. (The bar was set
  * on `LRUCache.get`, which had 500+ callers; sharper resolution has since taken
  * away the `get` calls on maps and caches that were never LRUCache's, and it
@@ -1055,14 +1055,14 @@ export default app;
  * lookups use, so a stricter resolver keeps its callers: 466 calls from 387
  * distinct callers in 306 files when this was chosen. Pick the next hub the
  * same way, from a name that is not a common method name, and just past the
- * cap: the endpoint's time grows with the callers, and `CodeGraph.init`, at 755,
+ * cap: the endpoint's time grows with the callers, and `ProjectMap.init`, at 755,
  * took 76 ms alone and more than the 100 ms limit in the full run.)
  *
- * `.codegraph/` is gitignored, so this only runs on a machine that has indexed
+ * `.projectmap/` is gitignored, so this only runs on a machine that has indexed
  * this repository. The fixture test above covers the same properties in CI; this
  * one is the check against the real, messy graph the number came from.
  */
-describe.runIf(CodeGraph.isInitialized(path.resolve(__dirname, '..')))(
+describe.runIf(ProjectMap.isInitialized(path.resolve(__dirname, '..')))(
   "the engine's own busiest symbol",
   () => {
     const repoRoot = path.resolve(__dirname, '..');
@@ -1089,12 +1089,12 @@ describe.runIf(CodeGraph.isInitialized(path.resolve(__dirname, '..')))(
 
     it('answers in under 100 ms with grouped, capped lists and correct counts', async () => {
       const search = JSON.parse(
-        (await repoGet('/api/search?q=' + encodeURIComponent('CodeGraph.getNodesInFile'))).body
+        (await repoGet('/api/search?q=' + encodeURIComponent('ProjectMap.getNodesInFile'))).body
       );
       const hit = search.results.items.find(
         (r: any) => r.name === 'getNodesInFile' && r.file.endsWith('src/index.ts')
       );
-      expect(hit, 'CodeGraph.getNodesInFile should be in the engine\'s own index').toBeTruthy();
+      expect(hit, 'ProjectMap.getNodesInFile should be in the engine\'s own index').toBeTruthy();
 
       await repoGet(`/api/node/${hit.id}`); // warm
 
@@ -1242,7 +1242,7 @@ describe('GET /api/nodes', () => {
 // `a b.ts` and so shown as changed on disk with no lines.
 describe('GET /api/source and /api/file/<path> — file names with % in them', () => {
   it('serves each file as itself', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-ui-percent-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-ui-percent-'));
     const files: Record<string, string> = {
       'src/a%20b.ts': 'export function percentNamed() { return "A"; }',
       'src/a b.ts': 'export function spaceNamed() { return "B"; }',
@@ -1250,7 +1250,7 @@ describe('GET /api/source and /api/file/<path> — file names with % in them', (
     };
     fs.mkdirSync(path.join(root, 'src'));
     for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(root, name), `${text}\n`);
-    const indexed = await CodeGraph.init(root, { index: true });
+    const indexed = await ProjectMap.init(root, { index: true });
     indexed.close();
 
     const percentApi = createGraphApi({ projectRoot: root });
@@ -1288,7 +1288,7 @@ describe('GET /api/source and /api/file/<path> — file names with % in them', (
 
 describe('an index that is not there', () => {
   it('answers with the same guidance the CLI prints, not a stack trace', async () => {
-    const emptyRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-ui-noindex-'));
+    const emptyRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-ui-noindex-'));
     const detached = createGraphApi({ projectRoot: emptyRoot });
     const detachedServer = await startUiServer({
       projectRoot: emptyRoot,
@@ -1302,8 +1302,8 @@ describe('an index that is not there', () => {
       expect(res.status).toBe(503);
       const body = JSON.parse(res.body);
       expect(body.code).toBe('no-index');
-      expect(body.error).toContain('No CodeGraph index found');
-      expect(body.hint).toContain('codegraph init');
+      expect(body.error).toContain('No ProjectMap index found');
+      expect(body.hint).toContain('projectmap init');
       expect(body.error).not.toContain('    at ');
     } finally {
       detached.close();

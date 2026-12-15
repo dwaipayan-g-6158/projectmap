@@ -1,5 +1,5 @@
 /**
- * The lookup leaves of resolution in the native kernel (codegraph-kernel/src/resolve/:
+ * The lookup leaves of resolution in the native kernel (projectmap-kernel/src/resolve/:
  * nodes_around.rs, synth_utils.rs, import_lookup.rs, object_members.rs, js_builtins.rs)
  * against their TypeScript references, which are the definition of correct:
  * the same answers, in the same order, the very list where the reference
@@ -29,8 +29,8 @@ import type { Node } from '../src/types';
 import { renderJsBuiltins, OUT as BUILTINS_RS } from '../scripts/gen-js-builtins.mjs';
 
 const REPO = path.resolve(__dirname, '..');
-const KERNEL_PATH = path.join(REPO, 'codegraph-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'codegraph-kernel.node');
-const kernelBuilt = fs.existsSync(KERNEL_PATH) || process.env.CODEGRAPH_KERNEL_EXPECT === '1';
+const KERNEL_PATH = path.join(REPO, 'projectmap-kernel', 'prebuilds', `${process.platform}-${process.arch}`, 'projectmap-kernel.node');
+const kernelBuilt = fs.existsSync(KERNEL_PATH) || process.env.PROJECTMAP_KERNEL_EXPECT === '1';
 const DIST = path.join(REPO, 'dist');
 
 const k = () => getKernel()!;

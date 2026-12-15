@@ -9,7 +9,7 @@
 // the project's routes and edges. Read the counts as well as the time: a case with no symbols,
 // routes or edges gave the engine nothing to link, so it measured nothing. A case with a file
 // over the engine's size limit is marked NOT MEASURED, because the engine leaves that file out.
-// Set CODEGRAPH_KERNEL=0 to time the wasm extractor. BENCH_WRITE=<folder> writes the projects
+// Set PROJECTMAP_KERNEL=0 to time the wasm extractor. BENCH_WRITE=<folder> writes the projects
 // out instead of timing them (for compare-graphs.mjs). BENCH_CASES=<name,name…> runs exactly those
 // cases, and BENCH_LIST=1 prints the names of the cases and stops.
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -25,9 +25,9 @@ if (!distArg) {
 }
 const dist = resolve(distArg);
 // The benchmark times the index, not telemetry or a shared daemon.
-Object.assign(process.env, { CODEGRAPH_TELEMETRY: '0', DO_NOT_TRACK: '1', CODEGRAPH_NO_DAEMON: '1' });
+Object.assign(process.env, { PROJECTMAP_TELEMETRY: '0', DO_NOT_TRACK: '1', PROJECTMAP_NO_DAEMON: '1' });
 const require = createRequire(import.meta.url);
-const { CodeGraph } = require(join(dist, 'index.js'));
+const { ProjectMap } = require(join(dist, 'index.js'));
 const { MAX_SOURCE_FILE_SIZE_BYTES } = require(join(dist, 'file-limits.js'));
 const bytes = +megabytes * 1024 * 1024;
 const p = (i) => (i ? i - 1 : 0);
@@ -534,7 +534,7 @@ if (process.env.BENCH_LIST) {
   const dir = mkdtempSync(join(tmpdir(), 'cg-bench-warm-'));
   mkdirSync(join(dir, 'src'));
   writeFileSync(join(dir, 'src', 'warm.ts'), 'export function warm() { return 1; }\n');
-  (await CodeGraph.init(dir, { index: true })).close();
+  (await ProjectMap.init(dir, { index: true })).close();
   rmSync(dir, { recursive: true, force: true });
 }
 
@@ -562,10 +562,10 @@ for (const name of names) {
   let routes = 0;
   let edges = 0;
   try {
-    const cg = await CodeGraph.init(dir, { index: true });
+    const cg = await ProjectMap.init(dir, { index: true });
     symbols = cg.getNodesInFile(main).filter((n) => n.kind !== 'file').length;
     cg.close();
-    const db = new DatabaseSync(join(dir, '.codegraph', 'codegraph.db'));
+    const db = new DatabaseSync(join(dir, '.projectmap', 'projectmap.db'));
     routes = db.prepare("SELECT count(*) AS n FROM nodes WHERE kind = 'route'").get().n;
     edges = db.prepare('SELECT count(*) AS n FROM edges').get().n;
     db.close();

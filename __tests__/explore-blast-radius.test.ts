@@ -1,5 +1,5 @@
 /**
- * codegraph_explore blast-radius section.
+ * projectmap_explore blast-radius section.
  *
  * explore now appends a compact, always-on "Blast radius" for the entry
  * symbols: who depends on each (locations only — no source) and which test
@@ -17,23 +17,23 @@ import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import { ToolHandler } from '../src/mcp/tools';
 
-const oneSymbolSetting = process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL;
-beforeAll(() => { process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL = '0'; });
+const oneSymbolSetting = process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL;
+beforeAll(() => { process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL = '0'; });
 afterAll(() => {
-  if (oneSymbolSetting === undefined) delete process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL;
-  else process.env.CODEGRAPH_EXPLORE_ONE_SYMBOL = oneSymbolSetting;
+  if (oneSymbolSetting === undefined) delete process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL;
+  else process.env.PROJECTMAP_EXPLORE_ONE_SYMBOL = oneSymbolSetting;
 });
 
-describe('codegraph_explore — blast radius', () => {
+describe('projectmap_explore — blast radius', () => {
   let testDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   let handler: ToolHandler;
 
   beforeEach(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-blast-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-blast-'));
     const src = path.join(testDir, 'src');
     fs.mkdirSync(src, { recursive: true });
 
@@ -76,7 +76,7 @@ describe('codegraph_explore — blast radius', () => {
       `export function untestedCaller() { return untestedHelper(); }\n`,
     );
 
-    cg = CodeGraph.initSync(testDir, { config: { include: ['**/*.ts'], exclude: [] } });
+    cg = ProjectMap.initSync(testDir, { config: { include: ['**/*.ts'], exclude: [] } });
     await cg.indexAll();
     handler = new ToolHandler(cg);
   });
@@ -87,7 +87,7 @@ describe('codegraph_explore — blast radius', () => {
   });
 
   it('lists dependents (locations only) and covering tests for an entry symbol', async () => {
-    const res = await handler.execute('codegraph_explore', { query: 'target' });
+    const res = await handler.execute('projectmap_explore', { query: 'target' });
     const text = res.content[0].text;
 
     expect(text).toContain('**Blast radius');
@@ -100,7 +100,7 @@ describe('codegraph_explore — blast radius', () => {
   });
 
   it('surfaces tests that cover a symbol transitively through its callers (#1475)', async () => {
-    const res = await handler.execute('codegraph_explore', { query: 'deepHelper' });
+    const res = await handler.execute('projectmap_explore', { query: 'deepHelper' });
     const text = res.content[0].text;
 
     // deepHelper's only direct caller is production code, but mid.test.ts sits
@@ -111,7 +111,7 @@ describe('codegraph_explore — blast radius', () => {
   });
 
   it('states only what was measured when no test exists up the caller chain', async () => {
-    const res = await handler.execute('codegraph_explore', { query: 'untestedHelper' });
+    const res = await handler.execute('projectmap_explore', { query: 'untestedHelper' });
     const text = res.content[0].text;
 
     // Bounded claim, no warning glyph — the tool verified nothing beyond 3 hops.
@@ -120,19 +120,19 @@ describe('codegraph_explore — blast radius', () => {
   });
 
   it('omits symbols that have no dependents from the blast radius', async () => {
-    const res = await handler.execute('codegraph_explore', { query: 'lonelyLeaf' });
+    const res = await handler.execute('projectmap_explore', { query: 'lonelyLeaf' });
     const text = res.content[0].text;
     // lonelyLeaf has zero callers — it must never appear under a blast-radius bullet.
     expect(text).not.toMatch(/Blast radius[\s\S]*`lonelyLeaf`/);
   });
 });
 
-describe('codegraph_explore — views in the blast radius', () => {
+describe('projectmap_explore — views in the blast radius', () => {
   let testDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeEach(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-blast-views-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-blast-views-'));
     const src = path.join(testDir, 'src');
     const views = path.join(testDir, 'Views');
     fs.mkdirSync(src, { recursive: true });
@@ -145,7 +145,7 @@ describe('codegraph_explore — views in the blast radius', () => {
     for (const n of ['Index', 'Edit']) {
       fs.writeFileSync(path.join(views, `${n}.cshtml`), `<script>\nimport { fmt } from '../src/helper';\nfmt(2);\n</script>\n`);
     }
-    cg = CodeGraph.initSync(testDir);
+    cg = ProjectMap.initSync(testDir);
     await cg.indexAll();
   });
 
@@ -155,7 +155,7 @@ describe('codegraph_explore — views in the blast radius', () => {
   });
 
   it('lists views in their own slot, past the cap on code callers', async () => {
-    const res = await new ToolHandler(cg).execute('codegraph_explore', { query: 'fmt' });
+    const res = await new ToolHandler(cg).execute('projectmap_explore', { query: 'fmt' });
     const text = res.content[0]!.text;
     expect(text).toMatch(/\+1 more; 2 views: `Views\/(?:Edit|Index)\.cshtml`, `Views\/(?:Edit|Index)\.cshtml`/);
   });
@@ -164,17 +164,17 @@ describe('codegraph_explore — views in the blast radius', () => {
     fs.writeFileSync(path.join(testDir, 'src', 'only.js'), 'export function onlyViews() { return 1; }\n');
     fs.writeFileSync(path.join(testDir, 'Views', 'Solo.cshtml'), "<script>\nimport { onlyViews } from '../src/only';\nonlyViews();\n</script>\n");
     await cg.sync();
-    const res = await new ToolHandler(cg).execute('codegraph_explore', { query: 'onlyViews' });
+    const res = await new ToolHandler(cg).execute('projectmap_explore', { query: 'onlyViews' });
     expect(res.content[0]!.text).toMatch(/1 caller in 1 view: `Views\/Solo\.cshtml`/);
   });
 });
 
-describe('codegraph_explore — Rust unit tests in the blast radius (#3265)', () => {
+describe('projectmap_explore — Rust unit tests in the blast radius (#3265)', () => {
   let testDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   beforeEach(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codegraph-blast-rust-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-blast-rust-'));
     const src = path.join(testDir, 'src');
     fs.mkdirSync(path.join(src, 'store'), { recursive: true });
     fs.writeFileSync(path.join(testDir, 'Cargo.toml'), '[package]\nname = "demo"\nversion = "0.1.0"\nedition = "2021"\n');
@@ -214,7 +214,7 @@ describe('codegraph_explore — Rust unit tests in the blast radius (#3265)', ()
       'use crate::store::{create_note, prod_only_target};\n' +
       'pub fn handler() -> u32 { create_note() + prod_only_target() }\n',
     );
-    cg = CodeGraph.initSync(testDir);
+    cg = ProjectMap.initSync(testDir);
     await cg.indexAll();
   });
 
@@ -224,7 +224,7 @@ describe('codegraph_explore — Rust unit tests in the blast radius (#3265)', ()
   });
 
   const lineFor = async (name: string): Promise<string> => {
-    const res = await new ToolHandler(cg).execute('codegraph_explore', { query: name });
+    const res = await new ToolHandler(cg).execute('projectmap_explore', { query: name });
     const text = res.content[0]!.text as string;
     return text.split('\n').find((l) => l.startsWith(`- \`${name}\``)) ?? '';
   };

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { matchCollapsedObjectCall } from '../src/resolution/name-matcher';
 import { stripCommentsForRegex } from '../src/resolution/strip-comments';
 import type { ResolutionContext, UnresolvedRef } from '../src/resolution/types';
@@ -23,7 +23,7 @@ vi.mock('../src/resolution/strip-comments', async (importOriginal) => {
  */
 describe('JS resolution work (#2334)', () => {
   let tmpDir: string | undefined;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     vi.mocked(stripCommentsForRegex).mockClear();
@@ -33,13 +33,13 @@ describe('JS resolution work (#2334)', () => {
     tmpDir = undefined;
   });
 
-  async function index(files: Record<string, string>): Promise<CodeGraph> {
+  async function index(files: Record<string, string>): Promise<ProjectMap> {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-js-work-'));
     for (const [file, content] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(tmpDir, file)), { recursive: true });
       fs.writeFileSync(path.join(tmpDir, file), content);
     }
-    cg = CodeGraph.initSync(tmpDir);
+    cg = ProjectMap.initSync(tmpDir);
     await cg.indexAll();
     return cg;
   }
@@ -48,7 +48,7 @@ describe('JS resolution work (#2334)', () => {
   const strips = (lang: string, text: string) => vi.mocked(stripCommentsForRegex).mock.calls
     .filter(([stripped, as]) => as === lang && stripped.length > 0 && text.startsWith(stripped)).length;
 
-  const callers = (graph: CodeGraph, file: string, name: string) => {
+  const callers = (graph: ProjectMap, file: string, name: string) => {
     const target = graph.getNodesByName(name).find((n) => n.filePath === file && n.kind === 'function')!;
     return [...new Set(graph.getIncomingEdges(target.id).filter((e) => e.kind === 'calls')
       .map((e) => graph.getNode(e.source)?.name))];

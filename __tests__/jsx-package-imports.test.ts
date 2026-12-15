@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 
 /**
  * A tag the file imports from a package — antd's `<Button>`, react-router's
@@ -39,7 +39,7 @@ describe('JSX and Vue template tags imported from a package', { timeout: 60_000 
   };
 
   async function index(): Promise<void> {
-    cg = await CodeGraph.init(dir, { silent: true });
+    cg = await ProjectMap.init(dir, { silent: true });
     await cg.indexAll();
   }
 

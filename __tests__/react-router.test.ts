@@ -14,7 +14,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CodeGraph } from '../src';
+import { ProjectMap } from '../src';
 import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
 import { buildScreens } from '../src/ui-server/api/screens';
 import { buildSteps } from '../src/ui-server/api/steps';
@@ -62,7 +62,7 @@ describe('react-router: reactRouterNavVerb', () => {
 
 describe('react-router: a routed app end to end', () => {
   let tmpDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   function write(rel: string, content: string): void {
     const full = path.join(tmpDir, rel);
@@ -210,7 +210,7 @@ describe('react-router: a routed app end to end', () => {
         '  return paths\n' +
         '}\n'
     );
-    cg = CodeGraph.initSync(tmpDir);
+    cg = ProjectMap.initSync(tmpDir);
     await cg.indexAll();
   });
 
@@ -336,7 +336,7 @@ describe('react-router: a routed app end to end', () => {
 
 describe('react-router: the shapes proshop is written in', () => {
   let tmpDir: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
 
   function write(rel: string, content: string): void {
     const full = path.join(tmpDir, rel);
@@ -425,7 +425,7 @@ describe('react-router: the shapes proshop is written in', () => {
       'src/screens/ProductScreen.js',
       "import React from 'react'\nconst ProductScreen = () => <div>Product</div>\nexport default ProductScreen\n"
     );
-    cg = CodeGraph.initSync(tmpDir);
+    cg = ProjectMap.initSync(tmpDir);
     await cg.indexAll();
   });
 
@@ -499,7 +499,7 @@ describe('react-router: the shapes proshop is written in', () => {
 
 describe('react-router: route declaration boundaries (#1348)', () => {
   let tmpDir: string;
-  let cg: CodeGraph | undefined;
+  let cg: ProjectMap | undefined;
 
   afterEach(() => {
     cg?.close();
@@ -511,7 +511,7 @@ describe('react-router: route declaration boundaries (#1348)', () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rr-boundaries-'));
     fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ dependencies: { react: '18' } }));
     fs.writeFileSync(path.join(tmpDir, `App.${extension}`), source);
-    cg = CodeGraph.initSync(tmpDir);
+    cg = ProjectMap.initSync(tmpDir);
     await cg.indexAll();
     const routes = cg.getNodesByKind('route');
     return {
@@ -728,7 +728,7 @@ describe('react-router: route declaration boundaries (#1348)', () => {
 
 describe('react-router: v5 redirects and styled link wrappers', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rr-wrappers-'));
     const files: Record<string, string> = {
@@ -798,7 +798,7 @@ export default function FeaturePage() { return <h1>Features</h1>; }
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), content);
     }
-    cg = await CodeGraph.init(root, { index: true });
+    cg = await ProjectMap.init(root, { index: true });
   });
   afterAll(() => {
     cg?.close();
@@ -835,14 +835,14 @@ function writeFiles(root: string, files: Record<string, string>): void {
   }
 }
 
-async function indexProject(files: Record<string, string>): Promise<{ root: string; cg: CodeGraph }> {
+async function indexProject(files: Record<string, string>): Promise<{ root: string; cg: ProjectMap }> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-rr-tables-'));
   writeFiles(root, files);
-  return { root, cg: await CodeGraph.init(root, { index: true }) };
+  return { root, cg: await ProjectMap.init(root, { index: true }) };
 }
 
 /** `path -> Component` for what each route renders, `path ~> Layout` for each layout around it. */
-function routeBindings(cg: CodeGraph): string[] {
+function routeBindings(cg: ProjectMap): string[] {
   return cg.getNodesByKind('route').flatMap((r) => cg.getOutgoingEdges(r.id)
     .filter((e) => e.kind === 'references')
     .map((e) => `${r.name} ${(e.metadata as Record<string, unknown> | undefined)?.layout ? '~>' : '->'} ${cg.getNode(e.target)?.name}`))
@@ -850,14 +850,14 @@ function routeBindings(cg: CodeGraph): string[] {
 }
 
 /** `Source -> /path` for every navigation into a route. */
-function navigations(cg: CodeGraph): string[] {
+function navigations(cg: ProjectMap): string[] {
   return cg.getNodesByKind('route').flatMap((r) => cg.getIncomingEdges(r.id)
     .filter((e) => e.kind === 'navigates')
     .map((e) => `${cg.getNode(e.source)?.name} -> ${r.name}`))
     .sort();
 }
 
-const routeNames = (cg: CodeGraph): string[] => cg.getNodesByKind('route').map((r) => r.name).sort();
+const routeNames = (cg: ProjectMap): string[] => cg.getNodesByKind('route').map((r) => r.name).sort();
 
 const component = (name: string): string => `export function ${name}() {\n  return <div>${name}</div>;\n}\n`;
 
@@ -999,7 +999,7 @@ export function Dashboard() {
 
 describe('react-router: a route table another file maps into <Route> (the ASP.NET Core React template)', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     ({ root, cg } = await indexProject(ASPNET_TEMPLATE));
   });
@@ -1051,7 +1051,7 @@ describe('react-router: a route table another file maps into <Route> (the ASP.NE
 
 describe('react-router: a table handed to useRoutes from another file, an index route under a layout', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     ({ root, cg } = await indexProject({
       'package.json': JSON.stringify({ name: 'kit', dependencies: { react: '^18', 'react-router-dom': '^6' } }),
@@ -1148,7 +1148,7 @@ export function Login() {
 
 describe("react-router: route objects in their own files, handed to createBrowserRouter (codedthemes' admin templates)", () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     ({ root, cg } = await indexProject({
       'package.json': JSON.stringify({ name: 'berry', dependencies: { react: '^18', 'react-router-dom': '^7' } }),
@@ -1259,7 +1259,7 @@ export default AuthenticationRoutes;
 
 describe('react-router: a table mapped inside <Route path> in the same file', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     ({ root, cg } = await indexProject({
       'ClientApp/package.json': JSON.stringify({ name: 'client', dependencies: { react: '^18', 'react-router-dom': '^6' } }),
@@ -1336,7 +1336,7 @@ export const adminRoutes = [{ path: 'reports', element: <Reports/> }];
 
 describe('react-router: a route table as the files around it change', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   const app = (body: string) => `import { Route, Routes } from 'react-router-dom';
 import AppRoutes from './AppRoutes';
 import { Counter } from './Counter';
@@ -1501,7 +1501,7 @@ export function Users() { return <h1>Users</h1>; }
 
 describe('react-router: a JSX index route is the page at its parent’s address, and the <Route element> around it the layout', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     ({ root, cg } = await indexProject(JSX_LAYOUTS));
   });
@@ -1579,7 +1579,7 @@ describe('react-router: a JSX index route is the page at its parent’s address,
 
 describe('react-router: createRoutesFromElements with an index route and guards at path="" (proshop-v2)', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     ({ root, cg } = await indexProject({
       'package.json': JSON.stringify({ name: 'proshop', private: true }),
@@ -1686,7 +1686,7 @@ export default function AdminRoute({ userInfo }) {
 
 describe('react-router: JSX index routes as the route file changes', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   const app = (index: boolean) => `import { Routes, Route } from 'react-router-dom';
 import Layout from './Layout';
 import { Home, About } from './pages';
@@ -1758,7 +1758,7 @@ export function About() {
 
 describe('react-router: a layout the route file loads lazily', () => {
   let root: string;
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     ({ root, cg } = await indexProject({
       'package.json': JSON.stringify({ name: 'mantis', private: true }),

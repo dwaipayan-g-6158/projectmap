@@ -18,7 +18,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import CodeGraph from '../src/index';
+import ProjectMap from '../src/index';
 import type { Edge, Node } from '../src/types';
 
 const NUXT_APP: Record<string, string> = {
@@ -56,14 +56,14 @@ const NUXT_APP: Record<string, string> = {
 };
 
 const roots: string[] = [];
-function indexProject(files: Record<string, string>): Promise<CodeGraph> {
+function indexProject(files: Record<string, string>): Promise<ProjectMap> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-nuxt-nav-'));
   roots.push(root);
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
   }
-  return CodeGraph.init(root, { index: true });
+  return ProjectMap.init(root, { index: true });
 }
 
 afterAll(() => {
@@ -71,7 +71,7 @@ afterAll(() => {
 });
 
 describe('Nuxt navigateTo', () => {
-  let cg: CodeGraph;
+  let cg: ProjectMap;
   beforeAll(async () => {
     cg = await indexProject(NUXT_APP);
   });

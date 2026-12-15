@@ -1,5 +1,5 @@
 /**
- * Native-kernel buffer layout — TS mirror of codegraph-kernel/src/buffers.rs.
+ * Native-kernel buffer layout — TS mirror of projectmap-kernel/src/buffers.rs.
  *
  * The kernel returns five Buffers per file: meta, nodes, edges, refs, arena.
  * Rows are fixed-width little-endian; strings are (offset, len) pairs into
@@ -116,7 +116,7 @@ export const REF_LANGUAGE_FILE = 1;
 export const REF_LANGUAGE_IDS_FROM = 2;
 /**
  * The language ids a reference row can carry, by code. Mirror of
- * `REF_LANGUAGE_IDS` in codegraph-kernel/src/buffers.rs: order is the wire
+ * `REF_LANGUAGE_IDS` in projectmap-kernel/src/buffers.rs: order is the wire
  * contract, checked against `contractInfo().refLanguages`. Append only: it is
  * every id of `LANGUAGES` (src/types.ts) as of ABI 3, and a language added
  * there later is added here at the end (and in the kernel) before a reference
@@ -144,7 +144,7 @@ export const VISIBILITIES = [undefined, 'public', 'private', 'protected', 'inter
 export const PROVENANCES = [undefined, 'tree-sitter', 'scip', 'heuristic'] as const;
 
 /**
- * Resolution (codegraph-kernel/src/resolve, src/resolution/kernel-route.ts):
+ * Resolution (projectmap-kernel/src/resolve, src/resolution/kernel-route.ts):
  * the members of `ResolutionContext` in the order the kernel's callbacks
  * number them. Mirror of `resolve::context::MEMBERS`; the loader routes no
  * resolution to a binary whose table differs.
