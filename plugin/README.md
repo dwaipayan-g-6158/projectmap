@@ -9,4 +9,18 @@ It does not contain the engine. Install the `projectmap` command first (see the 
 /plugin install projectmap@projectmap
 ```
 
+## Slash commands
+
+They run the `projectmap` CLI in the folder Claude Code was started in, and only you can run them (Claude keeps using `projectmap_explore` for questions).
+
+| Command | Runs |
+| --- | --- |
+| `/projectmap:init` | `projectmap init`: build the index for a new project |
+| `/projectmap:status` | `projectmap status`: files, nodes and edges in the index |
+| `/projectmap:sync` | `projectmap sync`: update the index with what changed |
+| `/projectmap:index` | `projectmap index`: rebuild the index from scratch |
+| `/projectmap:explore <question>` | `projectmap explore`: source, call paths and dependents |
+| `/projectmap:callers <symbol>` | `projectmap callers` |
+| `/projectmap:impact <symbol>` | `projectmap impact` |
+
 Use this plugin or `projectmap install`, not both: each registers the same MCP server, and you would run two.
