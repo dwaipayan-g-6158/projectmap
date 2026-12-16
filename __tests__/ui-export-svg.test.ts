@@ -1,5 +1,5 @@
 /**
- * The SVG exporter (CG-55) — `ui/src/lib/export-svg.ts`.
+ * The SVG exporter (PM-55) — `ui/src/lib/export-svg.ts`.
  *
  * The export exists to leave the app, so the properties worth pinning are the
  * ones a reader on the other side depends on:

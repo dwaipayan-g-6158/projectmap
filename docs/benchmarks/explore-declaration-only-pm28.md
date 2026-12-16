@@ -1,6 +1,6 @@
-# Deterministic measurement — declaration-only files in the explore envelope (task CG-28)
+# Deterministic measurement — declaration-only files in the explore envelope (task PM-28)
 
-**Date:** 2026-08-06 · **Baseline:** `feature/CG-24` @ `463f6e7` ·
+**Date:** 2026-08-06 · **Baseline:** `feature/PM-24` @ `463f6e7` ·
 **Harness:** `scripts/agent-eval/probe-decl-only.mjs` against a hermetic fixture
 (`__tests__/fixtures/ambient-decls-ts/`, copied to a temp dir and indexed per run, so two runs on
 one build give identical numbers), plus `probe-suite-envelope.mjs` and a corpus-wide flag-rate
@@ -9,7 +9,7 @@ in what order, and the agent runs are far too noisy to see that.
 
 **Verdict, both halves:**
 
-- **The motivating file is already handled — CG-25 credited.** The Wrangler `worker-configuration.d.ts`
+- **The motivating file is already handled — PM-25 credited.** The Wrangler `worker-configuration.d.ts`
   that opened this issue is demoted by the generated penalty alone, worth 15–46 points of envelope
   share on the four flow queries measured. No new mechanism needed for it.
 - **The narrower gap is real and was fixed.** A declaration file with NO banner carried `pen 1.00`,
@@ -35,7 +35,7 @@ four declaration-shaped files competing against it for one envelope. All four de
 The declaration files carry the same generic identifiers the prose queries use — `Body`, `Message`,
 `ImageMetadata`, `ReadableStream`, `Upload*` — which is the whole mechanism of the original report.
 
-## Result 1 — what CG-25 is worth (the obsolescence leg)
+## Result 1 — what PM-25 is worth (the obsolescence leg)
 
 Same fixture, same queries, one variable: `--variant strip-banner` deletes the two banner COMMENT
 lines from `worker-configuration.d.ts` and changes nothing else, so the two declaration files become
@@ -53,7 +53,7 @@ The generated penalty alone is the difference between "rank #1 and nearly half t
 
 ## Result 2 — the gap that survived
 
-`platform-shims.d.ts` — hand-written, no banner — on the `feature/CG-24` tip:
+`platform-shims.d.ts` — hand-written, no banner — on the `feature/PM-24` tip:
 
 | query | rank | score | pen | delivered |
 |---|---|---|---|---|
@@ -61,7 +61,7 @@ The generated penalty alone is the difference between "rank #1 and nearly half t
 | flow-queue | **#1** | 21.0 | 1.00 | 6,044 chars (44.9%) |
 
 On `flow-upload` the response carried three files and `src/routes/upload.ts` — the handler the
-question is *about* — was not one of them. That is the CG-24 epic symptom, reproduced with no
+question is *about* — was not one of them. That is the PM-24 epic symptom, reproduced with no
 generated banner anywhere in it.
 
 Note also: `.pyi` is **not an indexed extension**, so Python stubs never enter the graph and cannot
@@ -90,7 +90,7 @@ okhttp's `SocketPolicy.kt` (19 declarations, a Kotlin sealed hierarchy), `Brotli
 
 **Why "nothing depends on it" (condition 4).** Without it the rule also flags
 `__tests__/fixtures/displacement-ts/src/pipeline/types.ts` — pure interfaces, no bodies, structurally
-identical to an ambient shim — and demoting it **broke the CG-31 displacement gate**, which is a
+identical to an ambient shim — and demoting it **broke the PM-31 displacement gate**, which is a
 different invariant entirely. That file carries 13 inbound imports and 21 references: the pipeline
 stages that answer a query about the pipeline are typed *by* it, so it is part of that answer's
 structure. The ambient shims carry **zero** inbound edges — reachable by name, attached to nothing.
@@ -125,7 +125,7 @@ damped file is still a candidate, still named in the response, and one follow-up
 
 ## Regression evidence
 
-- **`probe-suite-envelope.mjs`, 6 repos, new build vs a clean `feature/CG-24` baseline build:
+- **`probe-suite-envelope.mjs`, 6 repos, new build vs a clean `feature/PM-24` baseline build:
   byte-identical.** django 20,878 · excalidraw 19,652 · okhttp 18,870 · tokio 21,607 · gin 10,776 ·
   alamofire 11,662 source chars, same file counts, on both builds.
 - **VS Code** — the repo the issue names for `.d.ts` surface — across five flow and type queries:
@@ -144,6 +144,6 @@ the defect is real but rare, and the mechanism costs nothing where it does not a
 ```bash
 npm run build
 node scripts/agent-eval/probe-decl-only.mjs                        # as committed
-node scripts/agent-eval/probe-decl-only.mjs --variant strip-banner # what CG-25 is worth
+node scripts/agent-eval/probe-decl-only.mjs --variant strip-banner # what PM-25 is worth
 npx vitest run __tests__/explore-declaration-only.test.ts          # the standing gate
 ```

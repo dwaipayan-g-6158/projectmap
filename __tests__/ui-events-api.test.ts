@@ -1,5 +1,5 @@
 /**
- * The viewer's live channel and its drift parity (CG-53).
+ * The viewer's live channel and its drift parity (PM-53).
  *
  * Two things are proved here that a unit test could not:
  *

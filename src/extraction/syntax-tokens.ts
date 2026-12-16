@@ -1,5 +1,5 @@
 /**
- * Syntax classification from the engine's own tree-sitter parse (CG-57).
+ * Syntax classification from the engine's own tree-sitter parse (PM-57).
  *
  * The viewer used to run a second highlighter (Shiki + 56 pruned TextMate
  * grammars) over source the engine had already parsed with a real grammar. This

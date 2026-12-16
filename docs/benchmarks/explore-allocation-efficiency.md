@@ -38,7 +38,7 @@ write.
 Every run prints it — `run-all.sh` and anything else that calls `parse-run.mjs`:
 
 ```bash
-node scripts/agent-eval/parse-run.mjs /private/tmp/cg22/ab-express/run-baseline-1.jsonl
+node scripts/agent-eval/parse-run.mjs /private/tmp/pm22/ab-express/run-baseline-1.jsonl
 ```
 
 ```
@@ -106,7 +106,7 @@ at App.tsx" would count as a citation.
 
 ## Baseline
 
-Swept over every A/B log on this machine, the same corpus CG-8 used: **103
+Swept over every A/B log on this machine, the same corpus PM-8 used: **103
 sessions** with at least one answered explore (74 single-question, 29 multi-turn
 3-question sessions), **297 explore calls**, 815 file sections, 0 crashes.
 
@@ -127,28 +127,28 @@ discrimination lives in the p25 and below, not around the median. **Never quote
 the median as "projectmap wastes 10% of what it returns."**
 
 **The tail is where the signal is.** The lowest run in the corpus is 20.1%:
-`cg8-val` — excalidraw's `canvasNonce` question, the documented data-flow
+`pm8-val` — excalidraw's `canvasNonce` question, the documented data-flow
 frontier. Three explores returned 11 files / 60,694 chars; the answer drew on
 two of them (`Scene.ts`, `StaticCanvas.tsx`) and reconstructed the rest by
 reading `Renderer.ts` and `App.tsx`, which the envelope never shipped. That
-reproduces the 16–30% range CG-1 measured by hand on the self-query, and it
+reproduces the 16–30% range PM-1 measured by hand on the self-query, and it
 reproduces it without anyone marking an answer set.
 
 ### New-build vs baseline-build — the intended use
 
-Medians over the existing CG-15/CG-21/CG-22 A/B arms, both arms projectmap-on:
+Medians over the existing PM-15/PM-21/PM-22 A/B arms, both arms projectmap-on:
 
 | Pass / repo | baseline | new |
 |---|---|---|
-| cg15 / express | 82.0% | **100.0%** |
-| cg15 / excalidraw | 90.1% | 92.8% |
-| cg15 / client-go | 84.1% | 80.8% |
-| cg21 / express | 84.1% | **100.0%** |
-| cg21 / excalidraw | 91.3% | 97.5% |
-| cg21 / client-go | 67.1% | **95.0%** |
-| cg22 / express | 81.9% | **100.0%** |
-| cg22 / excalidraw | 89.3% | 79.2% |
-| cg22 / client-go | 86.6% | 93.3% |
+| pm15 / express | 82.0% | **100.0%** |
+| pm15 / excalidraw | 90.1% | 92.8% |
+| pm15 / client-go | 84.1% | 80.8% |
+| pm21 / express | 84.1% | **100.0%** |
+| pm21 / excalidraw | 91.3% | 97.5% |
+| pm21 / client-go | 67.1% | **95.0%** |
+| pm22 / express | 81.9% | **100.0%** |
+| pm22 / excalidraw | 89.3% | 79.2% |
+| pm22 / client-go | 86.6% | 93.3% |
 
 Express is the #1500 case and it moves the most: the baseline arm reliably spent
 18% of its envelope on `lib/express.js`, a file no answer ever cited, and the
@@ -156,8 +156,8 @@ allocation fix cut it — 81.9 / 82.0 / 81.9% across three baseline runs, 100.0 
 92.5 / 100.0% across three new ones. That is the change stated as a number
 rather than as "the express arm looks tighter now."
 
-Two pairs go the other way (cg15/client-go −3pt, cg22/excalidraw −10pt). The
-cg22/excalidraw spread is 89.3 / 85.6 / 90.8% baseline against 87.4 / 79.2 /
+Two pairs go the other way (pm15/client-go −3pt, pm22/excalidraw −10pt). The
+pm22/excalidraw spread is 89.3 / 85.6 / 90.8% baseline against 87.4 / 79.2 /
 78.2% new — real, but n=3 on a question with known run-to-run variance. Report
 the range, not the median of three.
 
@@ -174,12 +174,12 @@ the range, not the median of three.
   A file cited by the answer scores 100% of its section even if the agent then
   had to Read it for the part we clipped out. The sufficiency bucket
   `Read a file we returned` is what catches that; the two metrics are
-  complementary, and CG-13 reports both.
+  complementary, and PM-13 reports both.
 - **A basename match can land on the wrong file.** `src/index.ts` in the
   envelope matches an answer citing `packages/element/src/index.ts`. Rare in
   practice, but it is a real false-positive channel.
 - **Small-n.** Runs make 1–5 explore calls, so one run's percentage is coarse.
-  Compare over a pass (`RUNS>=2`, and the CG-13 7-repo campaign), never n=1.
+  Compare over a pass (`RUNS>=2`, and the PM-13 7-repo campaign), never n=1.
 - **Efficiency is not value.** A response can be 100% efficient and useless — a
   single small file the answer names in passing. Read it alongside sufficiency
   ([`explore-sufficiency.md`](explore-sufficiency.md)) and occupancy

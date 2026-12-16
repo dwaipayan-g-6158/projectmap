@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * Deterministic per-file budget-share probe for `projectmap_explore` (CG-6).
+ * Deterministic per-file budget-share probe for `projectmap_explore` (PM-6).
  *
  * `probe-explore.mjs` prints what explore returned. This prints how the response
  * was DIVIDED — which files won the byte envelope and in what proportion — and
  * checks that division against a declared expectation. It is the regression gate
- * for GitHub issue #1500 / epic CG-1: an architecture question that doesn't name
+ * for GitHub issue #1500 / epic PM-1: an architecture question that doesn't name
  * the exact use-case must concentrate the budget on the code that answers it, not
  * on a generated CRUD layer (or an eval script) that merely name-collides.
  *
- * The numbers come from the CG-4 diagnostic (`PROJECTMAP_EXPLORE_DEBUG`), read back
+ * The numbers come from the PM-4 diagnostic (`PROJECTMAP_EXPLORE_DEBUG`), read back
  * from a JSONL sidecar, so the probe measures the shipping allocator rather than
  * re-deriving shares from the markdown.
  *
@@ -26,7 +26,7 @@
  *   node scripts/agent-eval/probe-allocation.mjs --keep          # keep the temp index
  *
  * Exit code: 0 if every assertion holds, 1 if any fails, 2 on a setup error.
- * BOTH FIXTURES ARE EXPECTED TO FAIL until CG-10/CG-12 land — that failure is the
+ * BOTH FIXTURES ARE EXPECTED TO FAIL until PM-10/PM-12 land — that failure is the
  * documented bug. Use --expect-fail to invert the exit code while it is the state
  * of the world (0 = still broken, 1 = fixed, go flip the gate).
  */
@@ -151,7 +151,7 @@ function evaluate(fixture, report, text) {
     );
   }
   // Same question against the SOURCE the response delivered rather than the
-  // whole envelope (CG-26). The envelope-denominated gate above moves whenever
+  // whole envelope (PM-26). The envelope-denominated gate above moves whenever
   // the response's prose does — the epilogue surviving instead of being
   // discarded costs it a point, and every additional admitted file that gets
   // paid dilutes it further — so it cannot tell "the answer was starved" from
@@ -199,7 +199,7 @@ function evaluate(fixture, report, text) {
         : 'not among the ranked candidates',
     );
   }
-  // Reservation-vs-delivered, per file (CG-36). The share gates above ask which
+  // Reservation-vs-delivered, per file (PM-36). The share gates above ask which
   // files won the envelope; this asks whether a file that WON its share then
   // actually spent it. A file can rank #1, be reserved the largest slice, and
   // still deliver a quarter of it because the cluster carrying the answer was
@@ -323,7 +323,7 @@ async function main() {
     if (!allPassed) {
       say('');
       say('Failures here are the DOCUMENTED #1500 bug — the budget goes to files that merely');
-      say('name-collide with the query. They become the pass gate once CG-10/CG-12 land.');
+      say('name-collide with the query. They become the pass gate once PM-10/PM-12 land.');
     }
   }
   process.exit(expectFail ? (allPassed ? 1 : 0) : (allPassed ? 0 : 1));

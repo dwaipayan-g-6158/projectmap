@@ -3,7 +3,7 @@
 `projectmap_explore` has a fixed byte envelope (`getExploreOutputBudget().maxOutputChars`,
 hard-capped at 25K so the host never externalizes the result). **How that envelope gets
 divided among files** is decided by a long chain of gates, tiers and caps spread across
-`handleExplore` — and until CG-4 that chain was unobservable. You could read an explore
+`handleExplore` — and until PM-4 that chain was unobservable. You could read an explore
 response and guess; you could not say "this file took 16% and that one took 20%."
 
 This document covers the diagnostic that makes it measurable, and the baseline it recorded.
@@ -89,12 +89,12 @@ ceiling silently dropping whole trailing sections. Under a slightly different in
 being the truncation notice at the end.
 
 This is the gap the rest of the epic closes: relevance-proportional allocation with a
-relative cliff (CG-12), on top of scoring that stops rewarding incidental name collisions
-(CG-10 — landed; see below).
+relative cliff (PM-12), on top of scoring that stops rewarding incidental name collisions
+(PM-10 — landed; see below).
 
-## CG-10 — relevance scoring
+## PM-10 — relevance scoring
 
-CG-10 changes **what gets into the response**, ahead of how bytes are split among what's
+PM-10 changes **what gets into the response**, ahead of how bytes are split among what's
 in. Four levers, all multiplicative so they compose without ordering surprises.
 
 ### 1. Kind weighting
@@ -190,9 +190,9 @@ was tried and rejected: node-count ties handed the slot to `examples/route-middl
 instead, at 48% of the envelope. Thin-and-precise beats padded-with-noise — a wrong file
 does not save the agent the follow-up call it would pad against.
 
-## CG-12 — score-proportional allocation
+## PM-12 — score-proportional allocation
 
-CG-10 fixed *what* gets into the response. This fixes *how the bytes are split among what
+PM-10 fixed *what* gets into the response. This fixes *how the bytes are split among what
 got in* — which, until now, was not really decided at all. Every admitted file was capped at
 the same flat `maxCharsPerFile`, and the whole-file rule handed anything under
 `maxCharsPerFile × 3` its entire contents. So the envelope followed **file size**:
@@ -246,9 +246,9 @@ Two supporting changes were needed to make the reservation actually bite:
   ranked first spent the envelope, and everything after them was cut on a cap it had no say
   in. Only an absolute hard-ceiling stop remains.
 
-### Measured effect (CG-12)
+### Measured effect (PM-12)
 
-| repo · query | before (post-CG-10) | after |
+| repo · query | before (post-PM-10) | after |
 |---|---|---|
 | this repo · self-query fixture | `tools.ts` 32.9%, `memory-budget.ts` 51.2% | **`tools.ts` 60.6%**, memory-budget 17.2% |
 | payroll-go fixture | answer 61.5%, generated 23.5%, `BuildPayslip` absent | answer **78.7%**, generated **0%**, `BuildPayslip` **delivered** |
@@ -272,15 +272,15 @@ was taking the larger slice purely for being small enough to ship whole. The gua
 where it was meant to — no file loses bytes to a *tighter cap*; the only files that lose are
 ones the proportional split says were over-served.
 
-## The regression fixtures (CG-6)
+## The regression fixtures (PM-6)
 
 Two fixtures pin the failure mode so it can never silently return. They were written to
-**fail** — that is what they were for. CG-10 closed the ranking half of both and CG-12 the
+**fail** — that is what they were for. PM-10 closed the ranking half of both and PM-12 the
 byte-split half; **both now pass** and are live regressions. The numbers quoted below are
-the **pre-CG-10 baseline**; see the two "Measured effect" tables above for where they stand.
+the **pre-PM-10 baseline**; see the two "Measured effect" tables above for where they stand.
 
 They are declared in `scripts/agent-eval/allocation-fixtures.json` and run by
-`scripts/agent-eval/probe-allocation.mjs`, which drives the CG-4 diagnostic through a JSONL
+`scripts/agent-eval/probe-allocation.mjs`, which drives the PM-4 diagnostic through a JSONL
 sidecar (so it measures the shipping allocator, not a re-derivation), groups the rendered
 files into `answer` vs `incidental`, and checks declared share thresholds. Needs a current
 `npm run build`; exits 1 while any assertion fails.
@@ -322,17 +322,17 @@ This fixture is hermetic: the probe copies the tree to a temp dir and re-indexes
 so two runs on one build are byte-identical (verified). `__tests__/explore-allocation-1500.test.ts`
 runs the same assertions in vitest.
 
-**After CG-10** the generated files rank #3/#4 instead of #1/#2, `cycle.go` delivers 38.9%
+**After PM-10** the generated files rank #3/#4 instead of #1/#2, `cycle.go` delivers 38.9%
 (it delivered nothing), and `runPayrollCycleAll` + the real `s.store.Upsert(ctx, slip)`
 reach the agent. Those assertions are now live regressions. What remains `it.fails` is
 `payslip_builder.go`: it ranks #6, the tier's `maxFiles` is 4, and the render loop still
-spends by file size — CG-12's job.
+spends by file size — PM-12's job.
 
 **Finding, deliberately left unfixed:** `runPayrollCycleAll` calls `s.store.Upsert` on a
 `*payslipstore.Store`, but the graph resolves that edge to the **generated**
 `internal/gen/fkit/payroll/store.go` `Store.Upsert`. Same-name method resolution across two
 packages that both define `Store.Upsert` picks the wrong receiver. It is upstream of
-allocation — a wrong edge pulls the generated store into the subgraph. CG-10 mitigates the
+allocation — a wrong edge pulls the generated store into the subgraph. PM-10 mitigates the
 *symptom* (the generated store is penalized on both score and graph mass, so it no longer
 displaces the real one) without fixing the resolution bug itself, which belongs with the
 same-name method resolution work (see `samename-method-resolution-1079`).
@@ -362,7 +362,7 @@ incidental group, largest delivered file), never fixed percentages. Two things t
 ### Reproducing
 
 The query explores this repo, so **uncommitted edits to `src/mcp/tools.ts` change the
-result** — the index picks them up and scores shift (the same query on the CG-4 working
+result** — the index picks them up and scores shift (the same query on the PM-4 working
 tree reported tools.ts at 13–19% depending on the sync state). Measure against a clean
 tree: restore `src/mcp/tools.ts` from `main`, remove `src/mcp/explore-diagnostics.ts`,
 `projectmap sync`, then run the built `dist/` binary (which still carries the instrument).
@@ -370,7 +370,7 @@ Restore afterwards.
 
 ---
 
-## CG-14 — locking the allocation down
+## PM-14 — locking the allocation down
 
 The allocation change is one function plus three render-loop bounds, and every way it can
 regress is silent: nothing throws, the response just gets less useful and the agent falls
@@ -383,8 +383,8 @@ lever were removed?" rather than around line coverage.
 |---|---|
 | `__tests__/explore-proportional-allocation.test.ts` | `allocateExploreBudget` in isolation — the split, the cliff, the tier invariant, envelope safety, spine weighting, degenerate inputs |
 | `__tests__/explore-allocation-e2e.test.ts` | The same behaviours through the real render loop on real indexed projects — the self-query fixture's shape, degenerate result sets, the diffuse-query control |
-| `__tests__/explore-allocation-1500.test.ts` | The reporter's Go shape (CG-6 fixture 1), plus the hard-ceiling stress case |
-| `scripts/agent-eval/probe-allocation.mjs` | Both CG-6 fixtures against the built `dist/`, including the **live** self-query arm that reads this repo's own index |
+| `__tests__/explore-allocation-1500.test.ts` | The reporter's Go shape (PM-6 fixture 1), plus the hard-ceiling stress case |
+| `scripts/agent-eval/probe-allocation.mjs` | Both PM-6 fixtures against the built `dist/`, including the **live** self-query arm that reads this repo's own index |
 
 The split between the last two is deliberate. The self-query fixture reads a moving target
 (this repo), so its exact numbers drift with the tree and it belongs out of band, where a
@@ -414,7 +414,7 @@ deleted by accident:
 
 | Mutation | Tests that go red |
 |---|---|
-| Render loop reverted to pre-CG-12 (`fileBudget = maxCharsPerFile`, whole-file bound `maxCharsPerFile * 3`) | 5 e2e + 2 payroll |
+| Render loop reverted to pre-PM-12 (`fileBudget = maxCharsPerFile`, whole-file bound `maxCharsPerFile * 3`) | 5 e2e + 2 payroll |
 | Proportional split replaced with an equal one | 4 unit |
 | Cliff disabled (`cliffAt = 0`) | 7 unit + 3 payroll |
 | Spine boost and cliff exemption removed | 3 unit |
@@ -424,7 +424,7 @@ deleted by accident:
 The first row is the one that matters most: it reproduces #1500 on the synthetic fixture
 verbatim, with the half-as-relevant file taking the larger share purely on size.
 
-| file | score | pre-CG-12 | CG-12 |
+| file | score | pre-PM-12 | PM-12 |
 |---|---|---|---|
 | `src/mcp/allocator.ts` | 77.5 | 4,843 (39.7%) | 9,335 (80.1%) |
 | `src/util/budget-math.ts` | 36.0 | 6,079 (49.8%) | 1,037 (8.9%) |
@@ -447,7 +447,7 @@ tier monotonicity, the floor) reference the constants and hold at any value; one
 the literals, so re-tuning a constant is a visible decision that says *re-run the probe*
 rather than a silent re-calibration of the fixtures.
 
-## CG-15 — what the agent A/B found: a reservation can go unspent
+## PM-15 — what the agent A/B found: a reservation can go unspent
 
 The agent A/B (full record: [`../benchmarks/explore-allocation-ab-1500.md`](../benchmarks/explore-allocation-ab-1500.md))
 passed on both medium repos — client-go and excalidraw at Read 0 in every run, excalidraw
@@ -457,7 +457,7 @@ run of 3: 4 Reads of `lib/utils.js` where the baseline made 1 Read of a differen
 
 It is not agent variance. Replaying that run's own query deterministically:
 
-| `lib/utils.js` (5,293 B, 272 lines) | baseline | CG-12 |
+| `lib/utils.js` (5,293 B, 272 lines) | baseline | PM-12 |
 |---|---|---|
 | delivered | **6,380 (46.1%) whole** | **583 (7.7%) cluster stub** |
 | source envelope (budget 13,000) | 13,849 | 9,241 |
@@ -478,8 +478,8 @@ matched symbols to work with and emits 583 chars. The remaining 3,287 chars of t
 are **not redistributed — they are lost**, which is why the response shrank by a third against
 an unchanged budget.
 
-This is CG-12's own acceptance criterion (*"no file that was previously unclipped becomes
-clipped"*) failing. CG-14 recorded one instance as a documented exception (`memory-budget.ts`);
+This is PM-12's own acceptance criterion (*"no file that was previously unclipped becomes
+clipped"*) failing. PM-14 recorded one instance as a documented exception (`memory-budget.ts`);
 this is the same defect in the wild, where it costs an agent round-trip. It is **not** systemic:
 on both medium repos the render loop saturates (`[over budget] [TRUNCATED]`, 23,599 of a 23,600
 pool reserved) so there is nothing left to lose. It needs a file whose reservation lands below
@@ -503,7 +503,7 @@ They compose; (1) alone would have carried this case. Whichever lands needs the 
 a hermetic fixture — a mid-sized top-ranked file with few matched symbols, sized just above its
 reservation — because nothing in the current suite has that shape, which is how it shipped.
 
-## CG-21 — spending the reservation
+## PM-21 — spending the reservation
 
 Both fixes landed, because they cover different halves of the same failure and neither is
 sufficient alone. The unifying rule: **a reservation is a promise the render loop has to keep,
@@ -555,27 +555,27 @@ both directions and no file is ever cut *below* what it was promised. Slack flow
 order (the only file a single-pass loop can still pay), clamped by `MAX_SHARE` so an
 under-spending leader cannot hand a weak tail file the whole response.
 
-### Measured effect (CG-21)
+### Measured effect (PM-21)
 
 Express, the reproducer, same index and same 13,000 budget:
 
-| `lib/utils.js` (5,293 B, 272 lines) | baseline | CG-12 | **CG-21** |
+| `lib/utils.js` (5,293 B, 272 lines) | baseline | PM-12 | **PM-21** |
 |---|---|---|---|
 | delivered | 6,380 (46.1%) whole | 583 (7.7%) stub | **6,268 (39.3%) whole** |
 | source envelope | 13,849 | 9,241 | **14,505** |
 
 And the self-query, where the epic's own acceptance criterion was outstanding:
 
-| file | pre-CG-12 | CG-12 | **CG-21** |
+| file | pre-PM-12 | PM-12 | **PM-21** |
 |---|---|---|---|
 | `src/mcp/tools.ts` (score 58) | 32.9% | 60.6% | **52.6%** (10,945, clusters) |
 | `src/resolution/memory-budget.ts` (score 18) | 51.2% **whole** | 17.2% clustered | **27.3% whole** (5,672) |
 
-**The `memory-budget.ts` exception is resolved, not re-justified.** CG-14 recorded it as a
+**The `memory-budget.ts` exception is resolved, not re-justified.** PM-14 recorded it as a
 documented exception to *"no file that was previously unclipped becomes clipped"*; its
 reserved/size ratio is 0.73 — the same window as express's `utils.js` — so the buy rule covers
 it. The answer file still wins the envelope **and** nothing that used to ship whole is clipped,
-which is the first time both halves of CG-12's acceptance criterion hold at once.
+which is the first time both halves of PM-12's acceptance criterion hold at once.
 
 The synthetic mirror in `explore-allocation-e2e.test.ts` deliberately does **not** move: its
 helper sits at ratio ~0.17, far below the buy fraction, so it still clusters — correctly. That
@@ -590,15 +590,15 @@ payroll and self-query fixtures both **saturate** (`[over budget] [TRUNCATED]`, 
 
 | Fixture | Shape | Guards |
 |---|---|---|
-| `CG-21 — a reservation under the file size still buys the file` | mid-sized rank-1 file, thin matched set, sized just above its reservation and *outside* the grace bound | the buy rule |
-| `CG-21 — an unspendable reservation flows to the next file down` | rank-1 file far too big to buy (ratio 0.24) under-spends; a dense rank-2 file absorbs it | the carry-forward |
+| `PM-21 — a reservation under the file size still buys the file` | mid-sized rank-1 file, thin matched set, sized just above its reservation and *outside* the grace bound | the buy rule |
+| `PM-21 — an unspendable reservation flows to the next file down` | rank-1 file far too big to buy (ratio 0.24) under-spends; a dense rank-2 file absorbs it | the carry-forward |
 
 Each carries a `fixture shape` block that asserts the window it depends on
 (`0.6 × size <= reserved < size`, outside the grace bound, inside the 220-line whole-file cap).
 Those are load-bearing, not scaffolding: every gate passes **vacuously** if a target ever drifts
 small enough for grace to cover it, which is precisely the way this defect hid.
 
-Mutation-tested, same method as CG-14:
+Mutation-tested, same method as PM-14:
 
 | Mutation | Tests that go red |
 |---|---|
@@ -638,20 +638,20 @@ does not fit is genuinely at the end of a full response, and that behaviour pred
 Verified inert on all three A/B repos (excalidraw and client-go byte-identical across 3 queries
 each, express reproducer unchanged), so it did not invalidate the measurement below.
 
-### The agent A/B (CG-15's gate, re-run)
+### The agent A/B (PM-15's gate, re-run)
 
-> **The epic's gate is CG-22, not this section.** This run was measured by the task that wrote
-> the fix; CG-22 re-ran it at CG-15's exact setup (`RUNS=3`, fresh clones, baseline pinned to
+> **The epic's gate is PM-22, not this section.** This run was measured by the task that wrote
+> the fix; PM-22 re-ran it at PM-15's exact setup (`RUNS=3`, fresh clones, baseline pinned to
 > `49c11fc` by SHA) and it **passes all four bars there too** — Read = 0 in all 12 new-arm runs
 > while the baseline reads in 3 of 3 express runs, and the deterministic reproducer holds with
 > both builds re-measured in one session (`lib/utils.js` 6,380 B whole on both, envelope
 > 13,849 → 14,913). See
 > [`../benchmarks/explore-allocation-ab-1500.md`](../benchmarks/explore-allocation-ab-1500.md)
-> § CG-22. The two counter-points that section records — excalidraw's answer share running
+> § PM-22. The two counter-points that section records — excalidraw's answer share running
 > below its baseline, and client-go's +1.5s median — are unresolved-but-attributed, not hidden.
 
 Full record: [`../benchmarks/explore-allocation-ab-1500.md`](../benchmarks/explore-allocation-ab-1500.md)
-§ "Re-run after CG-21". **All four bars pass**, at n=6 per arm on express and excalidraw:
+§ "Re-run after PM-21". **All four bars pass**, at n=6 per arm on express and excalidraw:
 
 - **Read = 0 in all 15 new-arm runs.** The express regression that routed the defect here (4
   Reads of `lib/utils.js`) does not reproduce in 6 attempts — and the *baseline* reads in 4 of
@@ -661,7 +661,7 @@ Full record: [`../benchmarks/explore-allocation-ab-1500.md`](../benchmarks/explo
 - **Excalidraw's ~8s median gap is not attributable to the change.** Explore's own latency is
   374 ms vs 372 ms (n=5, same query and index); deterministic responses differ by +2% with one
   byte-identical; and the *unchanged* `main` build's own median moved 34s → 26.5s between the
-  CG-15 session and this one — the same magnitude as the gap. Agent wall-clock on this repo is
+  PM-15 session and this one — the same magnitude as the gap. Agent wall-clock on this repo is
   noise-dominated at this sample size, which is the known shape (host-model thinking dominates,
   not tool latency).
 
@@ -908,7 +908,7 @@ Each part of the guard was the fix for a measured failure:
 | Variant | What happened |
 |---|---|
 | Guarantee the whole uncapped reservation | django (saturated 24K): two admitted files **dropped** so the named `query.py` could ship 3K more |
-| Bound the extension by `fundedHeadroom` | It holds back only the *payable* prefix of what is owed below (CG-31), so on vscode the room it released still belonged to a partially-payable rank-4 file, which was **dropped** |
+| Bound the extension by `fundedHeadroom` | It holds back only the *payable* prefix of what is owed below (PM-31), so on vscode the room it released still belonged to a partially-payable rank-4 file, which was **dropped** |
 | Measure spare against the render ceiling, not the budget | The ceiling exists to absorb the render's own overshoot (named gaps, never-empty windows). django's named file overran its bound by 561 and a lower file was cut to **53%** of its reservation |
 | Book the soft share in the ledger up front | What the file couldn't spend flowed down as slack that existed only in the ledger |
 
@@ -943,7 +943,7 @@ excalidraw-pin 6 → 5 (that one was over the 25K cap on baseline). In each, the
 used to spend a fraction of its own reservation because of the windowing bug, and the
 under-spend was passing down to incidental files. Of the five files that drop out, four are
 still named in the pointer list. The fifth (okhttp's `ExchangeCodec.kt`) is counted in its
-"… and 24 more files" line, which is CG-26's elastic list running out of room.
+"… and 24 more files" line, which is PM-26's elastic list running out of room.
 
 ### Coverage
 
@@ -953,7 +953,7 @@ still named in the pointer list. The fifth (okhttp's `ExchangeCodec.kt`) is coun
 | `__tests__/explore-named-file-valve.test.ts` | the valve for a named file far from its budget, and the spare-budget guard on a saturated 24K response |
 | `__tests__/explore-proportional-allocation.test.ts` | the allocator exemption: peers unchanged, pool fit at every tier, tier monotonicity |
 
-Mutation-tested, same method as CG-14:
+Mutation-tested, same method as PM-14:
 
 | Mutation | Red |
 |---|---|
@@ -991,7 +991,7 @@ bytes, the baseline's Read was the reported symptom itself (`rpcProtocol.ts line
 after an explore). The new arm's answers covered the named serializers in both runs (11 of 13
 key symbols vs 9 and 11).
 
-The new arm was slower in every repo. Attribution, per the CG-22 rule (never quote a wall-clock
+The new arm was slower in every repo. Attribution, per the PM-22 rule (never quote a wall-clock
 gap without the explore-latency and response-size probes):
 
 - **vscode:** model time was equal or lower in the new arm (30.7s / 23.4s vs 31.6s / 30.2s). The

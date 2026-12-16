@@ -1,8 +1,8 @@
 /**
- * Regression fixture for CG-31 — a clustered render may not spend a reservation
+ * Regression fixture for PM-31 — a clustered render may not spend a reservation
  * still owed to a file the loop has not reached.
  *
- * The allocator hands every admitted file a reservation (CG-12), and the render
+ * The allocator hands every admitted file a reservation (PM-12), and the render
  * loop then walks the files in rank order. Carry-forward slack lets a file spend
  * what the files ABOVE it left on the table, which is right; what was missing is
  * the other half — nothing was held back for the files BELOW it. The whole-file
@@ -14,11 +14,11 @@
  * `__tests__/fixtures/displacement-ts/` reproduces it. Four pipeline stages
  * compete for one envelope; the first, `ingest.ts`, is a single ~20K function —
  * one cluster member far bigger than any reservation it can earn — so it takes
- * the bounded overshoot CG-30 left it. The fixture is padded to >500 indexed
+ * the bounded overshoot PM-30 left it. The fixture is padded to >500 indexed
  * files on purpose: the displacement only exists on the 24K tier, where the
  * reservations plus the response preamble genuinely saturate the hard ceiling.
  *
- * Measured against the pre-fix build (CG-30 landed, CG-31 not):
+ * Measured against the pre-fix build (PM-30 landed, PM-31 not):
  *
  *   ingest.ts     9,301 chars emitted on a 6,289 spendable — then dropped whole
  *                 by the final ceiling, so it cost the response and delivered 0
@@ -65,7 +65,7 @@ interface Probe {
   bytes: Map<string, number>;
 }
 
-describe('CG-31 — the cluster path holds back what is still owed below it', () => {
+describe('PM-31 — the cluster path holds back what is still owed below it', () => {
   let testDir: string;
   let cg: ProjectMap;
   let spread: Probe;
@@ -81,7 +81,7 @@ describe('CG-31 — the cluster path holds back what is still owed below it', ()
     probe.report.files.filter((f) => (f.allowance ?? 0) > 0);
 
   beforeAll(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cg31-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pm31-'));
     fs.cpSync(FIXTURE_SRC, testDir, { recursive: true });
     fs.rmSync(path.join(testDir, '.projectmap'), { recursive: true, force: true });
 
@@ -168,7 +168,7 @@ describe('CG-31 — the cluster path holds back what is still owed below it', ()
       expect(source.length).toBeGreaterThan((rec.spendable ?? 0) * 2);
       // And the guard actually bit — a vacuous pass here would hide a
       // regression. Measured against the bounded overshoot a cluster's top
-      // member may otherwise take (1.5x, CG-30), which is what it refused.
+      // member may otherwise take (1.5x, PM-30), which is what it refused.
       expect(rec.funded).not.toBeNull();
       expect(rec.funded!).toBeLessThan(Math.round(rec.spendable! * 1.5));
     });
@@ -177,7 +177,7 @@ describe('CG-31 — the cluster path holds back what is still owed below it', ()
   // ── The gate ──────────────────────────────────────────────────────────────
 
   describe('displacement refusal', () => {
-    it('CG-31 GATE: no clustered file emits past what was still free to spend', () => {
+    it('PM-31 GATE: no clustered file emits past what was still free to spend', () => {
       for (const probe of [spread, precise]) {
         const over = probe.report.files
           .filter((f) => f.render === 'clusters' && f.funded !== null)
@@ -188,7 +188,7 @@ describe('CG-31 — the cluster path holds back what is still owed below it', ()
       }
     });
 
-    it('CG-31 GATE: every admitted file below the top one is delivered', () => {
+    it('PM-31 GATE: every admitted file below the top one is delivered', () => {
       // Pre-fix: 3 of 6 — `ingest.ts` overshot, was itself cut by the final
       // ceiling, and took `types.ts` + `sink.ts` down with it.
       for (const rec of admitted(spread)) {

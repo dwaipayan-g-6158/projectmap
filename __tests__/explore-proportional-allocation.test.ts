@@ -1,5 +1,5 @@
 /**
- * Score-proportional byte allocation for projectmap_explore (CG-12 / #1500).
+ * Score-proportional byte allocation for projectmap_explore (PM-12 / #1500).
  *
  * `allocateExploreBudget` decides, before anything renders, how many chars of
  * source each ranked file may spend. Its contract is what stops the explore
@@ -237,8 +237,8 @@ describe('allocateExploreBudget — tier invariant', () => {
   });
 });
 
-// ── CG-14 ───────────────────────────────────────────────────────────────────
-// Everything above pins the behaviours CG-12 was written to produce. What
+// ── PM-14 ───────────────────────────────────────────────────────────────────
+// Everything above pins the behaviours PM-12 was written to produce. What
 // follows pins the ones it must never produce: an over-spent envelope, a
 // starved diffuse query, a NaN slice — the failures that would ship silently
 // because they only surface as an agent falling back to Read.

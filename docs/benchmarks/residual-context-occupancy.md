@@ -379,7 +379,7 @@ general result.)
   was still right. This metric says nothing about whether the response was
   *enough* — that is [explore sufficiency](explore-sufficiency.md), which every
   run now prints alongside this block — nor about how much of the returned bytes
-  the answer actually used (CG-9).
+  the answer actually used (PM-9).
 
 ---
 

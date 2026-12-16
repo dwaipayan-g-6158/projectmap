@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
- * Deterministic 6-repo envelope sweep for `projectmap_explore` (CG-26).
+ * Deterministic 6-repo envelope sweep for `projectmap_explore` (PM-26).
  *
- * The allocation issues (CG-30 / CG-31 / CG-26) are all decided by how the
+ * The allocation issues (PM-30 / PM-31 / PM-26) are all decided by how the
  * render loop divides a fixed byte ceiling, and the agent A/B is far too noisy
- * to see a 2K byte shift. This runs the SAME six queries the CG-30 and CG-31
+ * to see a 2K byte shift. This runs the SAME six queries the PM-30 and PM-31
  * benchmark tables use, against the same clean-rebuilt corpus indexes, and
  * prints the numbers those tables are made of: source chars delivered, files in
  * the final output, whether the hard ceiling cut anything, and whether the
  * epilogue survived.
  *
- * Numbers come from the CG-4 diagnostic (`PROJECTMAP_EXPLORE_DEBUG`), so this
+ * Numbers come from the PM-4 diagnostic (`PROJECTMAP_EXPLORE_DEBUG`), so this
  * measures the shipping allocator rather than re-deriving shares from markdown.
  *
- * Usage (needs a current `npm run build`, and full-REBUILT indexes — CG-33):
+ * Usage (needs a current `npm run build`, and full-REBUILT indexes — PM-33):
  *   node scripts/agent-eval/probe-suite-envelope.mjs
  *   node scripts/agent-eval/probe-suite-envelope.mjs --json > /tmp/new.json
  *   node scripts/agent-eval/probe-suite-envelope.mjs --baseline /tmp/base.json
@@ -26,7 +26,7 @@ import { pathToFileURL } from 'node:url';
 
 const CORPUS = process.env.CORPUS ?? '/tmp/projectmap-corpus';
 
-/** The six suite repos + the exact queries the CG-30/CG-31 tables were measured on. */
+/** The six suite repos + the exact queries the PM-30/PM-31 tables were measured on. */
 const SUITE = [
   { id: 'django', q: 'How does a QuerySet turn into SQL and fetch rows from the database?' },
   { id: 'excalidraw', q: 'How does updating an element re-render the canvas on screen?' },
@@ -81,7 +81,7 @@ try {
       truncated: report.envelope.truncated,
       files: report.selection.filesInFinalOutput,
       // Did the response keep its trailing pointer list / notes, or did the
-      // hard ceiling spend them? This is CG-26's residual 1.
+      // hard ceiling spend them? This is PM-26's residual 1.
       epilogueCut: text.includes('omitted for size'),
       sectionCut: text.includes('output truncated to budget'),
       notShown: text.includes('Not shown above'),

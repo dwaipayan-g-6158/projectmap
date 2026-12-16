@@ -1,5 +1,5 @@
 /**
- * `projectmap ui` server — the loopback boundary (CG-41).
+ * `projectmap ui` server — the loopback boundary (PM-41).
  *
  * This process serves the user's source code from a port on their machine, so
  * the tests that matter are the refusals: a foreign `Host` (DNS rebinding is
@@ -348,7 +348,7 @@ describe('projectmap ui server', () => {
 
     /**
      * The static side stayed a pure reader when `/api/trails` gained a write
-     * (CG-60). A POST at an asset path is 405 with `Allow: GET, HEAD` — the
+     * (PM-60). A POST at an asset path is 405 with `Allow: GET, HEAD` — the
      * narrower answer, since nothing under the viewer bundle will ever take
      * one.
      */

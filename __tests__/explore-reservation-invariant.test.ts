@@ -1,16 +1,16 @@
 /**
- * Regression fixture for CG-26 — the end-to-end reservation invariant.
+ * Regression fixture for PM-26 — the end-to-end reservation invariant.
  *
  *   Every admitted file receives at least its reservation before any file draws
  *   on carry-forward slack.
  *
- * CG-30 bounded how far an oversize cluster member may overshoot and CG-31 gave
+ * PM-30 bounded how far an oversize cluster member may overshoot and PM-31 gave
  * the cluster path a displacement guard. This pins the invariant they jointly
  * satisfy across EVERY render path — cluster, whole-file grace, whole-file BUY —
  * and in BOTH directions: the top-ranked file when the files below it overspend,
  * and an admitted lower-ranked file when the top one does.
  *
- * Two things CG-26 fixed are pinned here because nothing else can see them:
+ * Two things PM-26 fixed are pinned here because nothing else can see them:
  *
  *   - The whole-file arms were fit-tested against raw room before the ceiling,
  *     never against what was still owed below. A grace-sized file could take a
@@ -47,7 +47,7 @@ const GIANT = 'src/pipeline/ingest.ts';
  * Three shapes, so the invariant is tested from both sides:
  *   spread   — every stage named; the giant ranks #1 and overspends downwards.
  *   tail     — the stages BELOW the giant named; something small ranks #1 while
- *              the giant competes from underneath. This is the direction CG-31's
+ *              the giant competes from underneath. This is the direction PM-31's
  *              fixture could not reach.
  *   precise  — one symbol. The concentration case the guard must not flatten.
  */
@@ -64,7 +64,7 @@ interface Probe {
   bytes: Map<string, number>;
 }
 
-describe('CG-26 — no admitted file is starved, on any render path', () => {
+describe('PM-26 — no admitted file is starved, on any render path', () => {
   let testDir: string;
   let cg: ProjectMap;
   const probes = {} as Record<Shape, Probe>;
@@ -75,7 +75,7 @@ describe('CG-26 — no admitted file is starved, on any render path', () => {
   const all = (): Probe[] => Object.values(probes);
 
   beforeAll(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cg26-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pm26-'));
     fs.cpSync(FIXTURE_SRC, testDir, { recursive: true });
     fs.rmSync(path.join(testDir, '.projectmap'), { recursive: true, force: true });
 
@@ -153,8 +153,8 @@ describe('CG-26 — no admitted file is starved, on any render path', () => {
   // ── The invariant ─────────────────────────────────────────────────────────
 
   describe('the reservation invariant', () => {
-    it('CG-26 GATE: no file on ANY render path emits past what was still free', () => {
-      // CG-31 pinned this for `clusters` only. The whole-file arms were fit-
+    it('PM-26 GATE: no file on ANY render path emits past what was still free', () => {
+      // PM-31 pinned this for `clusters` only. The whole-file arms were fit-
       // tested against `renderCeiling - totalChars`, which is everyone's room,
       // not this file's — so a whole render could spend a reservation the loop
       // had already promised further down.
@@ -168,7 +168,7 @@ describe('CG-26 — no admitted file is starved, on any render path', () => {
       }
     });
 
-    it('CG-26 GATE: every admitted file is delivered, whatever its rank', () => {
+    it('PM-26 GATE: every admitted file is delivered, whatever its rank', () => {
       for (const [shape, probe] of Object.entries(probes) as [Shape, Probe][]) {
         for (const rec of admitted(probe)) {
           expect(rec.skipped, `${shape}/${rec.path} skipped`).toBeNull();
@@ -177,8 +177,8 @@ describe('CG-26 — no admitted file is starved, on any render path', () => {
       }
     });
 
-    it('CG-26 GATE: the rank-#1 file gets its reservation even when a file below overspends', () => {
-      // The direction CG-31's fixture could not reach: under `tail` the giant
+    it('PM-26 GATE: the rank-#1 file gets its reservation even when a file below overspends', () => {
+      // The direction PM-31's fixture could not reach: under `tail` the giant
       // ranks below a small file and draws far past its own reservation from
       // carry-forward slack. Rank #1 must still receive what it was promised
       // (or its whole file, if that is less).

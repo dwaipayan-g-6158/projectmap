@@ -1,5 +1,5 @@
 /**
- * The Flow strip's geometry (CG-50) — `ui/src/lib/flow-model.ts`.
+ * The Flow strip's geometry (PM-50) — `ui/src/lib/flow-model.ts`.
  *
  * Pure functions, no browser: this is where the strip's two load-bearing claims
  * are checked. That a card's height is ARITHMETIC (the CSS pins the same

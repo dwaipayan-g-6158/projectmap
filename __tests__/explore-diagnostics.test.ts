@@ -1,5 +1,5 @@
 /**
- * Per-file allocation diagnostic for projectmap_explore (CG-4).
+ * Per-file allocation diagnostic for projectmap_explore (PM-4).
  *
  * The instrument ships in the product binary, so the load-bearing property is
  * NOT what it reports — it's that it reports NOTHING unless asked. An explore
@@ -197,13 +197,13 @@ describe('projectmap_explore allocation diagnostic', () => {
     expect(out).toMatch(/envelope [\d,]+ chars delivered · [\d,]+ allocated of [\d,]+ budget/);
     expect(out).toMatch(/hard ceiling [\d,]+/);
     // The funnel runs low-value filter → score floor; the floor is fractional
-    // now that scoring is kind-weighted (CG-10).
+    // now that scoring is kind-weighted (PM-10).
     expect(out).toMatch(
       /files [\d,]+ grouped .*past low-value filter .*past score floor \(>=[\d.]+\).*in output \(maxFiles \d+\)/,
     );
     // Per-file columns.
     expect(out).toMatch(/#\s+alloc%\s+deliv%\s+bytes\s+reserved\s+score\s+graph\s+hits\s+pen\s+flags\s+render\s+file/);
-    // The proportional split (CG-12): what was reserved, and where the cliff fell.
+    // The proportional split (PM-12): what was reserved, and where the cliff fell.
     expect(out).toMatch(/allocation [\d,]+ reserved of [\d,]+ pool · cliff at weight [\d.]+/);
     expect(out).toContain('src/session.ts');
     expect(out).toMatch(/\d+\.\d%/);

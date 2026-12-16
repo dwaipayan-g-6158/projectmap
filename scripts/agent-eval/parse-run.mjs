@@ -22,8 +22,8 @@
 //   DIVIDED across files — the per-file share of the source envelope (#1500).
 //   `--answer <glob>` (repeatable, implies --envelope) marks the files that
 //   actually answer the question and reports their combined share: bar 2 of the
-//   CG-1/CG-22 allocation gate. See formatEnvelope for why it parses the
-//   rendered markdown rather than the CG-4 diagnostic sidecar.
+//   PM-1/PM-22 allocation gate. See formatEnvelope for why it parses the
+//   rendered markdown rather than the PM-4 diagnostic sidecar.
 //
 // ---------------------------------------------------------------------------
 // Why occupancy, and how it's measured
@@ -330,9 +330,9 @@ export function parseSession(files) {
   return {
     files, toolCalls, counts, initTools, result, results, raced, cliCalls, cliContaminated,
     exploreTexts,
-    // What the agent did after each explore — the free sufficiency signal (CG-8).
+    // What the agent did after each explore — the free sufficiency signal (PM-8).
     sufficiency: classifySufficiency(events),
-    // How much of what explore returned the answer actually drew on (CG-9).
+    // How much of what explore returned the answer actually drew on (PM-9).
     allocation: computeAllocation(exploreTexts, finalAnswerText(events)),
     ok: results.length > 0 && results.every((r) => r.subtype === 'success'),
     turns: reqIdx.length,
@@ -396,8 +396,8 @@ export function formatOccupancy(s, indent = '  ') {
  * One projectmap_explore response, split into the per-file source sections the
  * allocator divided its budget across.
  *
- * Parsed out of the RENDERED MARKDOWN, not the CG-4 diagnostic sidecar: the
- * sidecar only exists on a post-CG-4 build, so it cannot measure a baseline arm.
+ * Parsed out of the RENDERED MARKDOWN, not the PM-4 diagnostic sidecar: the
+ * sidecar only exists on a post-PM-4 build, so it cannot measure a baseline arm.
  * The markdown parse is the only instrument that measures both arms of a
  * new-vs-baseline A/B the same way. Both the envelope view and the allocation
  * metric key off this one parse.
@@ -439,10 +439,10 @@ export function parseExploreCall(text) {
 
 /**
  * How the projectmap_explore responses the agent received were DIVIDED across
- * files — the per-file share of the source envelope (#1500 / epic CG-1).
+ * files — the per-file share of the source envelope (#1500 / epic PM-1).
  *
  * `answerGlobs` marks the files that actually answer the question; the summary
- * reports their combined share, which is bar 2 of the CG-1/CG-22 gate. That is
+ * reports their combined share, which is bar 2 of the PM-1/PM-22 gate. That is
  * HAND-SPECIFIED ground truth; the allocation metric below infers the same
  * intersection from the agent's own answer instead.
  */
@@ -488,7 +488,7 @@ export function formatEnvelope(exploreTexts, answerGlobs = [], indent = '  ') {
 }
 
 // ---------------------------------------------------------------------------
-// Explore allocation efficiency (CG-9)
+// Explore allocation efficiency (PM-9)
 // ---------------------------------------------------------------------------
 // The envelope view above needs a human to say which files answer the question
 // (`--answer <glob>`). This one reads that off the AGENT'S OWN FINAL ANSWER and
@@ -498,7 +498,7 @@ export function formatEnvelope(exploreTexts, answerGlobs = [], indent = '  ') {
 //                           ─────────────────────────────────────────────────
 //                           all bytes explore returned
 //
-// That is the #1500 defect as a number. On the CG-1 baseline self-query it sat
+// That is the #1500 defect as a number. On the PM-1 baseline self-query it sat
 // around 16–30%: one correct file, one marginal, three pure noise.
 //
 // ATTRIBUTION IS IMPERFECT AND THE ERROR IS ONE-SIDED. An agent can use a file's
@@ -716,7 +716,7 @@ export function formatAllocation(s, indent = '  ') {
 }
 
 // ---------------------------------------------------------------------------
-// Explore sufficiency (CG-8)
+// Explore sufficiency (PM-8)
 // ---------------------------------------------------------------------------
 // The agent's NEXT action after a projectmap_explore is free ground truth about
 // whether that response was enough. The buckets are chosen so each one maps to
@@ -1075,7 +1075,7 @@ function selftest() {
   const suff = (lines) => classifySufficiency(lines.map((l) => JSON.parse(l)));
 
   // explore → explore is insufficient; the second explore → a Read of a file it
-  // RETURNED is the allocation bucket (this is the CG-22 express baseline).
+  // RETURNED is the allocation bucket (this is the PM-22 express baseline).
   let sf = suff([
     ...req(10000, 'm1', [use('e1', EXPLORE, { query: 'res.send Content-Type ETag generation' })]),
     exploreRes('e1', ['lib/response.js', 'lib/utils.js']),

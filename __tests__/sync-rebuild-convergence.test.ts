@@ -1,5 +1,5 @@
 /**
- * Incremental sync must converge to a full rebuild (CG-33).
+ * Incremental sync must converge to a full rebuild (PM-33).
  *
  * A long-lived, auto-synced index silently diverged from a clean rebuild of the
  * identical tree: 4.3% of distinct edges wrong, in BOTH directions, on
@@ -21,7 +21,7 @@
  *
  * ---
  *
- * THIS SUITE MUST FAIL WITH `PROJECTMAP_NO_REBIND=1` (CG-35).
+ * THIS SUITE MUST FAIL WITH `PROJECTMAP_NO_REBIND=1` (PM-35).
  *
  * That environment variable is the kill switch on the rebind half of the fix
  * (`src/index.ts`, guarding `resurrectStaleResolutionEdges`). The convergence
@@ -53,7 +53,7 @@ import { ToolHandler } from '../src/mcp/tools';
  */
 const INDEXING_TIMEOUT = { timeout: 60_000 };
 
-describe('Incremental sync converges to a full rebuild (CG-33)', INDEXING_TIMEOUT, () => {
+describe('Incremental sync converges to a full rebuild (PM-33)', INDEXING_TIMEOUT, () => {
   let testDir: string;
   let cg: ProjectMap;
 
@@ -115,7 +115,7 @@ describe('Incremental sync converges to a full rebuild (CG-33)', INDEXING_TIMEOU
    * hashes identical, so the store writes nothing (`nodesCreated: 0`), no
    * reference is re-created, and every existing edge survives untouched. The
    * comparison then reads the synced index against ITSELF and can never fail,
-   * which is exactly how this suite passed with `PROJECTMAP_NO_REBIND=1` (CG-35).
+   * which is exactly how this suite passed with `PROJECTMAP_NO_REBIND=1` (PM-35).
    */
   const rebuildEdgeSet = async (): Promise<Set<string>> => {
     // Close the live handle first: `recreate` unlinks the database file, and a
@@ -127,7 +127,7 @@ describe('Incremental sync converges to a full rebuild (CG-33)', INDEXING_TIMEOU
   };
 
   beforeEach(() => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cg33-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pm33-'));
   });
 
   afterEach(() => {
@@ -377,7 +377,7 @@ describe('Incremental sync converges to a full rebuild (CG-33)', INDEXING_TIMEOU
       db.prepare(
         `INSERT INTO edges (source, target, kind, metadata, line, col, provenance)
          VALUES (?, ?, 'calls', ?, 1, 0, 'heuristic')`
-      ).run(other.id, pct.id, JSON.stringify({ refName: 'pct', synthesizedBy: 'cg35-test' }));
+      ).run(other.id, pct.id, JSON.stringify({ refName: 'pct', synthesizedBy: 'pm35-test' }));
 
       return {
         unstamped: `${(db.prepare("SELECT source FROM edges WHERE target = ? AND provenance IS NULL AND kind = 'calls'").get(pct.id) as { source: string }).source}|${pct.id}|calls`,
@@ -457,7 +457,7 @@ describe('Incremental sync converges to a full rebuild (CG-33)', INDEXING_TIMEOU
 
     // `push` is untouched — every edge still there, still on the old target.
     // This is knowingly divergent from a rebuild; see "Don't chase the
-    // residual" in docs/benchmarks/index-drift-cg33.md.
+    // residual" in docs/benchmarks/index-drift-pm33.md.
     const pushTargets = targetsOf('push');
     expect(pushTargets).toHaveLength(OVER_CEILING);
     expect(new Set(pushTargets)).toEqual(new Set(['src/zzz_defs.ts']));
@@ -496,11 +496,11 @@ describe('Incremental sync converges to a full rebuild (CG-33)', INDEXING_TIMEOU
 
 /**
  * Resolution's candidate order must be a property of the CODE, not of the order
- * rows were written. This is the half of CG-33 that a re-resolution pass alone
+ * rows were written. This is the half of PM-33 that a re-resolution pass alone
  * cannot fix: without it, re-resolving a reference against the very same graph
  * can still pick a different winner than a rebuild does.
  */
-describe('Same-name candidate order is content-derived, not insertion-derived (CG-33)', INDEXING_TIMEOUT, () => {
+describe('Same-name candidate order is content-derived, not insertion-derived (PM-33)', INDEXING_TIMEOUT, () => {
   let testDir: string;
   let cg: ProjectMap;
 
@@ -510,7 +510,7 @@ describe('Same-name candidate order is content-derived, not insertion-derived (C
   });
 
   it('getNodesByName orders by (file_path, start_line) even when rows were written in another order', async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cg33-order-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pm33-order-'));
     fs.mkdirSync(path.join(testDir, 'src'), { recursive: true });
     fs.writeFileSync(path.join(testDir, 'src', 'mid.ts'), `export function pad(): void {}\nexport function dup(): number {\n  return 2;\n}\n`);
     fs.writeFileSync(path.join(testDir, 'src', 'zeta.ts'), `export function dup(): number {\n  return 1;\n}\n`);

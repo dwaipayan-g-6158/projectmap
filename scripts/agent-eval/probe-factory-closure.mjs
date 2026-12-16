@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * CG-27 measurement probe — what a factory-closure file actually delivers.
+ * PM-27 measurement probe — what a factory-closure file actually delivers.
  *
  * `probe-allocation.mjs` measures how the envelope is split BETWEEN files. This
  * one measures what comes back from WITHIN one file whose top-level symbol spans
  * almost all of it: a `createFoo()` factory returning an object of closures
  * (Svelte 5 rune stores, React hook modules, Zustand `create((set,get)=>({…}))`,
  * IIFE module-pattern JS). The claim under test is a ranking one, not a byte one
- * — CG-30 already bounds the bytes — so the number that matters is WHICH inner
+ * — PM-30 already bounds the bytes — so the number that matters is WHICH inner
  * symbols reach the agent, not how many chars did.
  *
  * Prints, for the factory file: every line range the response delivered, and for

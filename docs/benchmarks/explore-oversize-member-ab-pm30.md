@@ -1,11 +1,11 @@
-# Agent A/B — bounded oversize cluster member (task CG-30)
+# Agent A/B — bounded oversize cluster member (task PM-30)
 
-**Date:** 2026-08-06 · **New:** `bugfix/CG-30` · **Baseline:** `main` @ `d6d1728` ·
+**Date:** 2026-08-06 · **New:** `bugfix/PM-30` · **Baseline:** `main` @ `d6d1728` ·
 **Harness:** `scripts/agent-eval/ab-new-vs-baseline.sh`, `--model sonnet --effort high`,
 **both arms projectmap-on**, CLI blocked (0 contamination in every run),
 `PROJECTMAP_NO_PROMPT_HOOK=1`.
 
-CG-30 bounds how far a cluster's top member may overshoot what its file may spend: past 1.5x it
+PM-30 bounds how far a cluster's top member may overshoot what its file may spend: past 1.5x it
 is windowed on whole lines instead of emitted whole. The risk the A/B exists to price is the one
 CLAUDE.md names — a section that is no longer sufficient sends the agent to Read, and one or two
 of those teach it to stop calling projectmap at all.
@@ -38,7 +38,7 @@ database?"`
 | `django/contrib/admin/filters.py` | 3,633 (inherited 2,271 spendable) | **8,057** (inherited 9,160) |
 | source delivered | 17,929 chars, 5 files | **20,033** chars, 5 files |
 
-The reported CG-30 signature, reproduced on a public repo and then closed: the rank-#1 file took
+The reported PM-30 signature, reproduced on a public repo and then closed: the rank-#1 file took
 2.12x its budget, and the files below it inherited the shortfall. Bounding it hands those bytes
 straight down the rank order — the response carries the same five files and 2,104 more chars of
 actual source.
@@ -104,5 +104,5 @@ The `self-query` probe fixture in `scripts/agent-eval/allocation-fixtures.json` 
 under this change. Allocation is unchanged between arms and `tools.ts` delivers the identical
 8,282 chars in both — what changed is that an over-reserved incidental file now *delivers*
 instead of being cut by the hard-ceiling truncation, which is what its previous PASS depended
-on. Recorded as that fixture's `afterCG30` block. The over-reservation itself is epic CG-24's
+on. Recorded as that fixture's `afterPM30` block. The over-reservation itself is epic PM-24's
 subject; it should not be answered by loosening this bound.

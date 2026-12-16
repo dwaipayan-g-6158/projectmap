@@ -173,7 +173,7 @@ export interface SyncResult {
    * Resolution picks among all same-named definitions project-wide,
    * so these are exactly the names whose already-resolved edges — in files this
    * sync never touched — may now bind elsewhere and must be re-resolved for the
-   * index to stay convergent with a full rebuild (CG-33).
+   * index to stay convergent with a full rebuild (PM-33).
    *
    * A body-only edit leaves this empty, which is the common case and costs
    * nothing downstream.
@@ -3830,7 +3830,7 @@ export class ExtractionOrchestrator {
 
   /**
    * Re-open, for re-resolution, every resolution edge whose answer this sync
-   * may have changed — the fix for index drift (CG-33).
+   * may have changed — the fix for index drift (PM-33).
    *
    * Incremental sync re-resolves only the references IN the changed files, but
    * resolution's answer is a function of the WHOLE graph: a reference binds to
@@ -3841,7 +3841,7 @@ export class ExtractionOrchestrator {
    * nothing existed to revisit them with — the index kept an answer that was
    * correct against an older graph. Measured on projectmap's own long-lived
    * index: 4.3% of distinct edges differed from a clean rebuild, in BOTH
-   * directions, overwhelmingly `calls`. See docs/benchmarks/index-drift-cg33.md.
+   * directions, overwhelmingly `calls`. See docs/benchmarks/index-drift-pm33.md.
    *
    * This deletes each affected edge and re-inserts it as the reference that
    * created it (the refName/refKind stamp), status='pending', for the sync's
@@ -3927,7 +3927,7 @@ export class ExtractionOrchestrator {
    * resolution changed project-wide rather than per definition. Python
    * package roots are that kind of input: an added `__init__.py` or an edited
    * `pyproject.toml` moves where modules start for importers in files the
-   * sync never touched, and CG-33's per-name rebind can't see it. Parked
+   * sync never touched, and PM-33's per-name rebind can't see it. Parked
    * failures are re-queued too, since some of them now resolve. Same
    * conservatism as {@link resurrectStaleResolutionEdges}: an edge without a
    * refName stamp is never deleted.
@@ -4057,7 +4057,7 @@ export class ExtractionOrchestrator {
     const removedFilePaths: string[] = [];
     // `file\0name` definition pairs for the files this sync touches, sampled
     // BEFORE their nodes are replaced/deleted. Compared against the post-store
-    // pairs below to derive `definitionDelta` (CG-33).
+    // pairs below to derive `definitionDelta` (PM-33).
     const pairsBefore = new Set<string>();
     // Importers' import statements, read once per sync for the files it removes.
     const importReader = createImportReader(this.rootDir);
@@ -4152,7 +4152,7 @@ export class ExtractionOrchestrator {
       // CALLERS are also being deleted is fine: their nodes cascade later
       // in this loop and take the resurrected rows with them.)
       // Every name this file defined is about to stop existing here, which
-      // narrows the candidate set for that name repo-wide (CG-33).
+      // narrows the candidate set for that name repo-wide (PM-33).
       for (const pair of this.queries.getNodeNamePairsByFiles([tracked.path])) pairsBefore.add(pair);
       const incoming = this.queries.getCrossFileIncomingEdgesWithTarget(tracked.path);
       if (incoming.length > 0) {
@@ -4267,7 +4267,7 @@ export class ExtractionOrchestrator {
     // Sampled here — after the add/modify classification, before any file is
     // re-extracted — because `storeExtractionResult` deletes a file's nodes
     // before inserting the new ones, so this is the last point the pre-edit
-    // definition set is readable (CG-33).
+    // definition set is readable (PM-33).
     if (filesToIndex.length > 0) {
       for (const pair of this.queries.getNodeNamePairsByFiles(filesToIndex)) pairsBefore.add(pair);
     }
@@ -4318,7 +4318,7 @@ export class ExtractionOrchestrator {
     // (added). A pair on both sides is untouched as far as resolution's
     // candidate set is concerned — only its node id moved, which
     // reattachCrossFileEdges already follows — so an edit that only changes
-    // bodies yields an empty delta and no downstream rebind work (CG-33).
+    // bodies yields an empty delta and no downstream rebind work (PM-33).
     //
     // Compared per FILE, not as one name set over the whole batch: a commit
     // that adds `collect` to a new file while an unrelated changed file already

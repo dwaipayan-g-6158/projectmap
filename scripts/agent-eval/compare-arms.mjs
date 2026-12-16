@@ -131,7 +131,7 @@ export function formatComparison(arms) {
   row('  projectmap calls', arms.map((a) => span(a.runs, (r) => r.cg)));
   out.push('');
 
-  rule('residual context occupancy (CG-7) — tokens still resident at end of run');
+  rule('residual context occupancy (PM-7) — tokens still resident at end of run');
   row('  final context (tok)', arms.map((a) => span(a.runs, (r) => r.ctx, int)));
   row('  projectmap residual (tok)', arms.map((a) => span(a.runs, (r) => r.occCg, int)));
   row('  file-access residual (tok)', arms.map((a) => span(a.runs, (r) => r.occFile, int)));
@@ -139,7 +139,7 @@ export function formatComparison(arms) {
   row('  → share of final context', arms.map((a) => span(a.runs, (r) => r.occShare, pct1)));
   out.push('');
 
-  rule('explore sufficiency (CG-8) — pooled over every answered explore call');
+  rule('explore sufficiency (PM-8) — pooled over every answered explore call');
   row('  answered explore calls', arms.map((a) => a.runs.reduce((s, r) => s + r.suffAnswered, 0)));
   for (const [key, label] of SUFFICIENCY) {
     row(`  ${label}`, arms.map((a) => {
@@ -153,7 +153,7 @@ export function formatComparison(arms) {
   }
   out.push('');
 
-  rule('explore allocation efficiency (CG-9) — share of returned bytes the answer cited');
+  rule('explore allocation efficiency (PM-9) — share of returned bytes the answer cited');
   row('  explore calls with source', arms.map((a) => a.runs.reduce((s, r) => s + r.allocCalls, 0)));
   row('  pooled efficiency', arms.map((a) => {
     const env = a.runs.reduce((s, r) => s + (r.allocEnvelope || 0), 0);

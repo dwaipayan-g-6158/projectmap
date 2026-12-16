@@ -103,7 +103,7 @@ const wasmDir = join(root, 'dist', 'extraction', 'wasm');
 
 /**
  * The grammars the syntax classification is gated on — the eight languages
- * CG-57 measured parity against, plus the two the TS family needs. Every one is
+ * PM-57 measured parity against, plus the two the TS family needs. Every one is
  * vendored (see VENDORED_WASM_LANGS), so all of them must be in this directory
  * rather than resolved out of node_modules.
  */

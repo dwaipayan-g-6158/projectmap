@@ -1,40 +1,40 @@
-# Agent A/B — score-proportional explore allocation (#1500 / epic CG-1)
+# Agent A/B — score-proportional explore allocation (#1500 / epic PM-1)
 
-Three measurements, in order. **The epic's gate is the last one** ([§CG-22](#cg-22--the-gate-re-run-at-cg-15s-exact-setup)):
+Three measurements, in order. **The epic's gate is the last one** ([§PM-22](#pm-22--the-gate-re-run-at-pm-15s-exact-setup)):
 
 | § | Task | Build | Verdict |
 |---|---|---|---|
-| [CG-15](#method) | first run of the gate | `edce18f` | **FAILS** bars 1 + 4 on express — routed the defect to CG-21 |
-| [CG-21](#re-run-after-cg-21--the-gate-passes) | re-run while fixing | `fca7d87` | passes, n=6 on two repos, n=3 on client-go |
-| [CG-22](#cg-22--the-gate-re-run-at-cg-15s-exact-setup) | **the gate** | `abee46c` | **PASSES** all four bars, CG-15's exact setup |
+| [PM-15](#method) | first run of the gate | `edce18f` | **FAILS** bars 1 + 4 on express — routed the defect to PM-21 |
+| [PM-21](#re-run-after-pm-21--the-gate-passes) | re-run while fixing | `fca7d87` | passes, n=6 on two repos, n=3 on client-go |
+| [PM-22](#pm-22--the-gate-re-run-at-pm-15s-exact-setup) | **the gate** | `abee46c` | **PASSES** all four bars, PM-15's exact setup |
 
 ---
 
-## CG-15 — the run that failed
+## PM-15 — the run that failed
 
-**Date:** 2026-08-04 · **New:** `feature/CG-1` @ `edce18f` · **Baseline:** `main` @ `49c11fc`
+**Date:** 2026-08-04 · **New:** `feature/PM-1` @ `edce18f` · **Baseline:** `main` @ `49c11fc`
 · **Harness:** `scripts/agent-eval/ab-new-vs-baseline.sh`, `RUNS=3`, `--model sonnet --effort high`
 on every arm · **Both arms projectmap-on.**
 
-This is the epic's pass gate. The deterministic probes (CG-6/CG-14) prove the budget moved;
+This is the epic's pass gate. The deterministic probes (PM-6/PM-14) prove the budget moved;
 only an agent A/B proves the agent stopped reading.
 
 **Verdict: the gate does not pass.** Bars 2 and 3 hold; **bar 1 (Read stays at 0) and bar 4
 (no regression on the control) fail on express**, with a reproducible, non-agent cause. Per
-the CG-15 acceptance rule the allocation design goes back to CG-12 — the budget is *not* to be
+the PM-15 acceptance rule the allocation design goes back to PM-12 — the budget is *not* to be
 widened to compensate. Root cause and the smallest honest fix are in [§Root cause](#root-cause).
 
-> **Superseded.** This section is the CG-15 measurement, kept because it is what routed the
-> defect to CG-21 and because the root-cause analysis is the record of why. The defect was
-> fixed and the A/B re-run twice: [§CG-21](#re-run-after-cg-21--the-gate-passes) alongside the
-> fix, and [§CG-22](#cg-22--the-gate-re-run-at-cg-15s-exact-setup) — the epic's gate — at this
+> **Superseded.** This section is the PM-15 measurement, kept because it is what routed the
+> defect to PM-21 and because the root-cause analysis is the record of why. The defect was
+> fixed and the A/B re-run twice: [§PM-21](#re-run-after-pm-21--the-gate-passes) alongside the
+> fix, and [§PM-22](#pm-22--the-gate-re-run-at-pm-15s-exact-setup) — the epic's gate — at this
 > section's exact setup. Nothing below was re-baselined.
 
 ---
 
 ## Method
 
-`ab-new-vs-baseline.sh` builds and indexes each arm separately (CG-5's generated-file flag is
+`ab-new-vs-baseline.sh` builds and indexes each arm separately (PM-5's generated-file flag is
 an index-time decision, so each arm must index with its own build), pre-warms a persistent
 daemon per run, and runs the same flow question 3× per arm. Both arms run with
 `PROJECTMAP_NO_PROMPT_HOOK=1` — the machine's ambient front-load hook resolves to whatever is
@@ -47,7 +47,7 @@ pre-run without it, one express run made **0 projectmap calls and 3 Reads**, mea
 (an axis this change does not touch) rather than allocation.
 
 Envelope share is measured with `parse-run.mjs --envelope --answer <glob>`, which parses the
-rendered markdown of the responses the agent actually received. The CG-4 diagnostic sidecar
+rendered markdown of the responses the agent actually received. The PM-4 diagnostic sidecar
 only exists on the new build, so it cannot measure the baseline arm; the markdown parse is the
 only instrument that measures both arms the same way.
 
@@ -133,7 +133,7 @@ projectmap explore "res.send Content-Type ETag generateETag setETag" --path <exp
 | **source envelope** | **13,849** | **9,241** |
 
 `lib/utils.js` is where `compileETag`, `createETagGenerator`, `etag` and `wetag` live — half the
-answer. The CG-4 diagnostic on the new build:
+answer. The PM-4 diagnostic on the new build:
 
 ```
 envelope 10,295 delivered · 10,292 allocated of 13,000 budget
@@ -156,13 +156,13 @@ const WHOLE_FILE_MAX_CHARS = allowance + Math.min(WHOLE_FILE_GRACE_MAX,
 ```
 
 = `3,870 + min(800, 580)` = **4,450** < the file's 5,293 bytes, so the whole-file render is
-declined. Pre-CG-12 the bound was `maxCharsPerFile * 3` = 11,400, which the file cleared
+declined. Pre-PM-12 the bound was `maxCharsPerFile * 3` = 11,400, which the file cleared
 comfortably. The fallback cluster render only has 3 matched symbols to work with, so it emits
 583 chars and **3,287 chars of the reservation are simply lost** — which is also why the whole
 response shrank from 13.8K to 9.2K against an unchanged 13,000-char budget.
 
-This is CG-12's own acceptance criterion — *"no file that was previously unclipped becomes
-clipped"* — failing, and here it is the direct cause of an agent Read. CG-14 recorded one
+This is PM-12's own acceptance criterion — *"no file that was previously unclipped becomes
+clipped"* — failing, and here it is the direct cause of an agent Read. PM-14 recorded one
 instance of it (`memory-budget.ts`) as a documented exception; this is the same defect
 observed in the wild, where it costs a round-trip.
 
@@ -171,7 +171,7 @@ observed in the wild, where it costs a round-trip.
 file whose proportional reservation lands *below its own size* while its matched-symbol set is
 thin — likelier on small repos, where per-file reservations are smallest.
 
-### The fix belongs in CG-12, not here
+### The fix belongs in PM-12, not here
 
 Per this task's acceptance rule the budget must **not** be widened to compensate. The defect is
 that a reservation can go unspent, so the fix is one of:
@@ -216,9 +216,9 @@ PROJECTMAP_EXPLORE_DEBUG=1 node dist/bin/projectmap.js \
 
 ---
 
-# Re-run after CG-21 — the gate passes
+# Re-run after PM-21 — the gate passes
 
-**Date:** 2026-08-04 · **New:** `feature/CG-1` @ `fca7d87` (CG-21) · **Baseline:** `main`
+**Date:** 2026-08-04 · **New:** `feature/PM-1` @ `fca7d87` (PM-21) · **Baseline:** `main`
 (unchanged) · same harness, same three prompts, same repos, `--model sonnet --effort high`,
 both arms projectmap-on. **n=6 per arm** on express and excalidraw (two pooled batches of 3 —
 same build, same prompts, same baseline ref), n=3 on client-go.
@@ -239,8 +239,8 @@ same build, same prompts, same baseline ref), n=3 on client-go.
 | **client-go** | **new** | 3 | 2,4,4 | **0 ×3** | 45s (44–52) |
 | | baseline | 3 | 4,2,4 | 0 ×3 | 43s (40–49) |
 
-The express row is the fix, measured end to end: the CG-12 arm made **4 Reads of
-`lib/utils.js`** in 1 run of 3; the CG-21 arm makes **none in 6**, while the *baseline* reads
+The express row is the fix, measured end to end: the PM-12 arm made **4 Reads of
+`lib/utils.js`** in 1 run of 3; the PM-21 arm makes **none in 6**, while the *baseline* reads
 in 4 of 6 — so the control now beats the baseline it previously lost to, on both Read and
 median wall-clock.
 
@@ -269,8 +269,8 @@ attributed. Three measurements say it is session variance, not the change:
    both builds: 23,993 vs 20,388, 23,038 vs 25,277, and one **byte-identical** — +2% overall,
    in both directions. No truncation in any of the 12 runs, either arm.
 3. **The identical baseline build moved 34s → 26.5s between sessions.** `main` did not change
-   between the CG-15 measurement above and this one, yet its excalidraw median dropped ~8s —
-   the same magnitude, and in the opposite direction to the CG-15 result (where *new* was 24s
+   between the PM-15 measurement above and this one, yet its excalidraw median dropped ~8s —
+   the same magnitude, and in the opposite direction to the PM-15 result (where *new* was 24s
    and *baseline* 34s). Between-session variance on this repo is as large as the effect.
 
 So the honest statement is that excalidraw's wall-clock is **noise-dominated at n=6** and
@@ -282,18 +282,18 @@ host-model thinking, not by tool latency.
 
 | # | Bar | Verdict |
 |---|---|---|
-| 1 | **Read stays at 0** | **PASS** — 0 in all 15 new-arm runs across 3 repos. The CG-15 failure (4 Reads of `lib/utils.js`) does not reproduce in 6 attempts |
+| 1 | **Read stays at 0** | **PASS** — 0 in all 15 new-arm runs across 3 repos. The PM-15 failure (4 Reads of `lib/utils.js`) does not reproduce in 6 attempts |
 | 2 | Correct-file share > 50% | **PASS** — every new run ≥ 65.8%; client-go 92.7–96.2% vs a baseline run at 53.8% |
 | 3 | No wall-clock regression | **PASS** — express 24.5s → 21.5s, client-go 43s → 45s (overlapping). Excalidraw's +8s is not attributable to the build (see above) |
 | 4 | No regression on the control | **PASS** — express is the control and improves on both axes |
 
-Bars were **not** re-baselined: they are the same four from CG-15, applied to a larger sample.
+Bars were **not** re-baselined: they are the same four from PM-15, applied to a larger sample.
 
 ### Deterministic core
 
-The reproducer that routed the defect to CG-21, on the shipped build:
+The reproducer that routed the defect to PM-21, on the shipped build:
 
-| `lib/utils.js` (5,293 B, 272 lines) | baseline | CG-12 | **CG-21** |
+| `lib/utils.js` (5,293 B, 272 lines) | baseline | PM-12 | **PM-21** |
 |---|---|---|---|
 | delivered | 6,380 (46.1%) whole | **583 (7.7%) stub** | **6,268 (39.3%) whole** |
 | source envelope (13,000 budget) | 13,849 | **9,241** | **14,505** |
@@ -306,27 +306,27 @@ allocation 12,398 reserved of 12,400 pool · nothing cliffed
  3   14.8%   2,369    2,653   34.5   entry central        clusters lib/application.js
 ```
 
-Design and coverage: [`../design/explore-budget-allocation.md`](../design/explore-budget-allocation.md) § CG-21.
+Design and coverage: [`../design/explore-budget-allocation.md`](../design/explore-budget-allocation.md) § PM-21.
 
 ---
 
-# CG-22 — the gate, re-run at CG-15's exact setup
+# PM-22 — the gate, re-run at PM-15's exact setup
 
-**Date:** 2026-08-04 · **New:** `feature/CG-1` @ `abee46c` (`src/` identical to CG-21's
+**Date:** 2026-08-04 · **New:** `feature/PM-1` @ `abee46c` (`src/` identical to PM-21's
 `fca7d87`; the two commits since are docs) · **Baseline:** `main` @ `49c11fc`, passed to the
 harness as that SHA rather than as `main`, so the ref cannot drift · `RUNS=3`,
 `--model sonnet --effort high` on every arm, both arms projectmap-on,
 `PROJECTMAP_NO_PROMPT_HOOK=1` on both · same three repos, same three questions.
 
-**This is the epic's gate.** CG-21's re-run above was measured by the task that wrote the fix;
+**This is the epic's gate.** PM-21's re-run above was measured by the task that wrote the fix;
 this one re-measures it at the setup the failing run used, from a clean clone of each repo.
 
 **Verdict: all four bars pass.** **Read = 0 in all 12 new-arm runs**, including the express
-control where CG-15 failed — while the *baseline* reads in 3 of 3 express runs and in 1 of 6
+control where PM-15 failed — while the *baseline* reads in 3 of 3 express runs and in 1 of 6
 client-go runs.
 
 Repos re-cloned fresh at their current tips, so the file counts move slightly against the
-CG-15 table (express 147 — unchanged; excalidraw 677, was 672; client-go 2,454 — unchanged).
+PM-15 table (express 147 — unchanged; excalidraw 677, was 672; client-go 2,454 — unchanged).
 Every repo stays in the same budget tier, so the allocator sees the same envelope.
 
 ## Results
@@ -359,7 +359,7 @@ Answer set: `mutateElement.ts`, `App.tsx`, `renderer/**`, `scene/**`, `component
 
 Both arms clean, medians equal. Stated plainly because it is the one number that moves the
 wrong way: the new arm's answer share runs **below** its baseline here (66.6–81.9 vs
-75.5–92.7), the same direction CG-21 saw. Every run is far above the 50% bar, and this repo's
+75.5–92.7), the same direction PM-21 saw. Every run is far above the 50% bar, and this repo's
 "answer set" is five globs over a god-file codebase where the baseline's extra breadth lands
 inside them by luck of size, not by relevance — but it is not an improvement on this repo and
 is not reported as one.
@@ -378,9 +378,9 @@ apart at the median.
 The new arm never drops below 89.8% and never reads; the baseline has an 85.6% run and one run
 that reads twice. **The generated layers stay out of both arms this session** — no
 `kubernetes/**`, `listers/**`, `applyconfigurations/**` or `**/fake/**` file takes envelope in
-any of the 12 runs, where CG-15's baseline gave them 10.5% of one run. That is the #1500 signal,
+any of the 12 runs, where PM-15's baseline gave them 10.5% of one run. That is the #1500 signal,
 and it is *smaller here than in the earlier sessions* because this session's baseline sampled
-well (85.6–100% answer share, against 53.8–86.7% in CG-21's). Reported as measured.
+well (85.6–100% answer share, against 53.8–86.7% in PM-21's). Reported as measured.
 
 The new arm spends one extra explore call in 3 of 6 runs. Inspecting the sequences, the extra
 call is a **deeper drill-down** (`processDeltas sharedProcessor run distribute …`) after a
@@ -405,7 +405,7 @@ agent wall-clock is dominated by host-model thinking, not tool latency.
 
 ## Deterministic core — the reservation defect is gone
 
-The reproducer named in CG-22's acceptance, run on both builds in this session, same query,
+The reproducer named in PM-22's acceptance, run on both builds in this session, same query,
 each build indexing its own copy:
 
 ```
@@ -413,15 +413,15 @@ PROJECTMAP_EXPLORE_DEBUG=1 projectmap explore \
   "res.send Content-Type ETag generateETag setETag" --path <express>
 ```
 
-| `lib/utils.js` (5,293 B, 272 lines) | baseline `49c11fc` | CG-12 | **HEAD** |
+| `lib/utils.js` (5,293 B, 272 lines) | baseline `49c11fc` | PM-12 | **HEAD** |
 |---|---|---|---|
 | delivered | 6,380 (46.1%) whole | **583 (7.7%) stub** | **6,380 (42.8%) whole** |
 | source envelope (13,000 budget) | 13,849 | **9,241** | **14,913** |
 
 Both conditions hold: the reservation is **spent** (reserved 3,870, whole-file render), and the
 envelope does not shrink against an unchanged budget — 14,913 against the baseline's 13,849.
-The baseline column was re-measured here, not quoted from CG-15, so the comparison is
-within-session. The CG-4 diagnostic on HEAD:
+The baseline column was re-measured here, not quoted from PM-15, so the comparison is
+within-session. The PM-4 diagnostic on HEAD:
 
 ```
 envelope 15,967 chars delivered · 15,964 allocated of 13,000 budget (hard ceiling 19,500)
@@ -439,19 +439,19 @@ header, which is what the envelope parser and the baseline column measure. Same 
 
 | # | Bar | Verdict |
 |---|---|---|
-| 1 | **Read stays at 0** | **PASS** — 0 in all 12 new-arm runs (express 3, excalidraw 3, client-go 6). The express run that failed CG-15 with 4 Reads of `lib/utils.js` reads nothing, and the baseline reads in 3 of 3 express runs |
+| 1 | **Read stays at 0** | **PASS** — 0 in all 12 new-arm runs (express 3, excalidraw 3, client-go 6). The express run that failed PM-15 with 4 Reads of `lib/utils.js` reads nothing, and the baseline reads in 3 of 3 express runs |
 | 2 | Correct-file share > 50% | **PASS** — every new run ≥ 66.6%; express 100% ×3, client-go 89.8–97.8% |
 | 3 | No wall-clock regression at the median | **PASS** — express 26s → 24s, excalidraw 26s → 26s, client-go 35s → 36.5s at n=6 with fully overlapping ranges and identical explore latency (669 vs 668 ms) |
 | 4 | No regression on the control | **PASS** — express improves on both axes: Read 3 of 3 → 0 of 3, median 26s → 24s, envelope 100% answer-set in both arms |
 
-Bars were **not** re-baselined; they are CG-15's four, unchanged.
+Bars were **not** re-baselined; they are PM-15's four, unchanged.
 
 ## Honest notes on the setup
 
 - **The prompt wrapper is reconstructed.** The record preserved the three questions verbatim
   but not the sentence that names projectmap as the lookup tool. Every arm and every repo here
   used the identical wrapper `Use projectmap to answer: <question>`, so the comparison is
-  internally exact; it may differ by a few words from CG-15's.
+  internally exact; it may differ by a few words from PM-15's.
 - **Excalidraw is at a newer tip** (677 files, was 672) — same tier, same budget.
 - Full suite green on the measured build: 171 files, **2,868 passed**, 6 skipped, 0 failures.
 

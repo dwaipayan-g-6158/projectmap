@@ -200,7 +200,7 @@ function destroyProject(p?: Project): void {
   if (fs.existsSync(p.dir)) fs.rmSync(p.dir, { recursive: true, force: true });
 }
 
-/** One explore call plus the CG-4 diagnostic for it. */
+/** One explore call plus the PM-4 diagnostic for it. */
 async function explore(p: Project, query: string) {
   const sidecar = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-merged-spine-diag-')), 'r.jsonl');
   const previous = process.env.PROJECTMAP_EXPLORE_DEBUG;

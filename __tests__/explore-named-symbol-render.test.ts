@@ -1,12 +1,12 @@
 /**
- * Standing gate for THE GUARANTEE (task CG-38): if the agent names a symbol and
+ * Standing gate for THE GUARANTEE (task PM-38): if the agent names a symbol and
  * that symbol's file is admitted to the response, the symbol's DEFINITION renders.
  *
- * This is the measurement the CG-24 epic never had. Its probes all score the
+ * This is the measurement the PM-24 epic never had. Its probes all score the
  * response in aggregate — envelope share, per-file spend, source totals, file
  * counts — and every one of them is green on a response that returns 25K of
  * source from the right file and still omits the function the agent asked for by
- * name. That is what CG-38 was: on a 1,414-line Svelte store, `queueMessage`
+ * name. That is what PM-38 was: on a 1,414-line Svelte store, `queueMessage`
  * (L1087) and `flushQueuedMessages` (L1102) never rendered even though their file
  * won rank #1 with 67% of the envelope; the agent got the same-stem
  * `QueuedMessage` INTERFACE at L70 and had to Read the file to find the
@@ -61,7 +61,7 @@ function defLineOf(name: string): number {
 }
 
 beforeAll(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cg38-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pm38-'));
   fs.cpSync(path.join(__dirname, 'fixtures', FIXTURE), dir, { recursive: true });
   fs.rmSync(path.join(dir, '.projectmap'), { recursive: true, force: true });
   cg = ProjectMap.initSync(dir);
@@ -73,7 +73,7 @@ afterAll(() => {
   if (dir && fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-describe('CG-38 fixture shape — if this rots, the gate below means nothing', () => {
+describe('PM-38 fixture shape — if this rots, the gate below means nothing', () => {
   it('puts the target functions past L1000 of a ~1,400-line file', () => {
     const lines = fs.readFileSync(path.join(dir, TARGET), 'utf-8').split('\n');
     expect(lines.length).toBeGreaterThan(1300);
@@ -111,7 +111,7 @@ describe('CG-38 fixture shape — if this rots, the gate below means nothing', (
   });
 });
 
-describe('CG-38 — an agent-named symbol renders its definition', () => {
+describe('PM-38 — an agent-named symbol renders its definition', () => {
   /**
    * Both reported query shapes. They fail for different reasons — the symbol bag
    * never built a flow at all, the prose question built one and then lost the
@@ -156,7 +156,7 @@ describe('CG-38 — an agent-named symbol renders its definition', () => {
   }, 120_000);
 });
 
-describe('CG-38 — a penalty on one file cannot shrink an unrelated file\'s render', () => {
+describe('PM-38 — a penalty on one file cannot shrink an unrelated file\'s render', () => {
   /**
    * The issue's sharpest lead: on an index where the generated `.d.ts` was NOT
    * flagged, the target file rendered ~581 lines including both symbols; on an
@@ -166,7 +166,7 @@ describe('CG-38 — a penalty on one file cannot shrink an unrelated file\'s ren
    * top-ranked file its source.
    *
    * Flipping `files.generated` on that one row holds the INDEX constant and
-   * attributes any delta to the ranker alone (the CG-25 method).
+   * attributes any delta to the ranker alone (the PM-25 method).
    */
   const DTS = 'types/worker-configuration.d.ts';
   const QUERY = 'queueMessage flushQueuedMessages';

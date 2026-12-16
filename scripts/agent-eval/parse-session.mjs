@@ -96,7 +96,7 @@ if (existsSync(subDir)) {
 const k = (n) => (n / 1000).toFixed(1) + 'k';
 console.log(`TOKENS: gen ${k(tok.gen)} | fresh-in ${k(tok.fresh)} | cached-in ${k(tok.cached)} | billable≈ ${k(tok.gen + tok.fresh)}`);
 
-// What the agent did after each projectmap_explore (CG-8) — the same classifier
+// What the agent did after each projectmap_explore (PM-8) — the same classifier
 // the headless A/B uses, over the interactive transcript.
 //
 // A subagent's calls live in their OWN file here (headless stream-json
@@ -122,7 +122,7 @@ if (existsSync(subDir)) {
 console.log('');
 console.log(formatSufficiency({ sufficiency: classifySufficiency(events) }, ''));
 
-// How much of what explore returned the answer drew on (CG-9). An interactive
+// How much of what explore returned the answer drew on (PM-9). An interactive
 // transcript has no `result` event, so the answer is the last main-thread
 // assistant text — finalAnswerText already falls back to it.
 console.log('');

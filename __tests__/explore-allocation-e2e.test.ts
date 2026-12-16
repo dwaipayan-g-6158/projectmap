@@ -1,5 +1,5 @@
 /**
- * Score-proportional explore allocation, end to end (CG-14 / epic CG-1 / #1500).
+ * Score-proportional explore allocation, end to end (PM-14 / epic PM-1 / #1500).
  *
  * `explore-proportional-allocation.test.ts` pins `allocateExploreBudget` in
  * isolation; `explore-allocation-1500.test.ts` pins the reporter's Go shape.
@@ -12,7 +12,7 @@
  *
  * Two halves:
  *
- *  1. **The self-query fixture's shape.** CG-6 declared a second regression
+ *  1. **The self-query fixture's shape.** PM-6 declared a second regression
  *     fixture beside payroll-go: this repo, asked "how does explore allocate its
  *     output budget across files", spending 63% of its envelope on
  *     `scripts/agent-eval/*.mjs` files that merely mention `explore` and
@@ -77,7 +77,7 @@ function destroyProject(project?: Project): void {
 
 /**
  * One explore call, reduced to what the allocation assertions need — plus the
- * CG-4 per-file diagnostic, which is where the SCORE and the RESERVATION live.
+ * PM-4 per-file diagnostic, which is where the SCORE and the RESERVATION live.
  * The instrument is observational (byte-identical output either way), so reading
  * it here measures the same response the agent would have received.
  */
@@ -155,13 +155,13 @@ describe('#1500 fixture 2 — allocation followed FILE SIZE, not relevance', () 
    *    more than being right.
    *  - `scripts/eval-harness.mjs` — stands in for `scripts/agent-eval/*.mjs`. Its
    *    only claim on the query is a file-scope `explore` and `BUDGET` that nothing
-   *    reads: the incidental collision CG-10 demoted.
+   *    reads: the incidental collision PM-10 demoted.
    *
-   * Measured on this fixture, reverting the render loop to the pre-CG-12 rules
+   * Measured on this fixture, reverting the render loop to the pre-PM-12 rules
    * (`fileBudget = maxCharsPerFile`, whole-file bound `maxCharsPerFile * 3`)
    * reproduces the report exactly — and every gate below goes red:
    *
-   * | file                    | score | pre-CG-12      | CG-12          |
+   * | file                    | score | pre-PM-12      | PM-12          |
    * |-------------------------|-------|----------------|----------------|
    * | `src/mcp/allocator.ts`  |  77.5 |  4,843 (39.7%) |  9,335 (80.1%) |
    * | `src/util/budget-math.ts` | 36.0 |  6,079 (49.8%) |  1,037 ( 8.9%) |
@@ -347,7 +347,7 @@ export function log(message: string): void {
   describe('budget allocation', () => {
     it('gives the file that answers the question the majority of the envelope', () => {
       // The epic's acceptance bar for this fixture: >50%, from 18.5% at baseline.
-      // Pre-CG-12 this file took 39.7% — behind the helper it calls.
+      // Pre-PM-12 this file took 39.7% — behind the helper it calls.
       expect(run.share(ALLOCATOR)).toBeGreaterThan(0.5);
     });
 
@@ -375,7 +375,7 @@ export function log(message: string): void {
     it('orders per-file shares by relevance, not by file size', () => {
       // Both files deliver — this is not concentration by elimination — but the
       // one that answers the question gets several times the bytes of the helper
-      // it calls. Pre-CG-12 this ratio was 0.8, i.e. inverted.
+      // it calls. Pre-PM-12 this ratio was 0.8, i.e. inverted.
       const answer = run.share(ALLOCATOR);
       const helper = run.share(HELPER);
       expect(helper).toBeGreaterThan(0);
@@ -430,16 +430,16 @@ export function log(message: string): void {
   });
 });
 
-// ── 1b. CG-21: a reservation below the file's size must not lose its bytes ──
+// ── 1b. PM-21: a reservation below the file's size must not lose its bytes ──
 
 /**
- * The shape CG-15's agent A/B found in the wild, and the one thing the suite
+ * The shape PM-15's agent A/B found in the wild, and the one thing the suite
  * above could not catch: a file whose reservation lands BELOW its own size.
  *
  * Express, `lib/utils.js` (5,293 B), the top-ranked file for
  * "res.send Content-Type ETag generateETag setETag":
  *
- * | | baseline | CG-12 |
+ * | | baseline | PM-12 |
  * |---|---|---|
  * | delivered | 6,380 (46.1%) whole | **583 (7.7%) cluster stub** |
  * | source envelope (13,000 budget) | 13,849 | **9,241** |
@@ -463,7 +463,7 @@ export function log(message: string): void {
  * bound to cover it, so the window `0.6 × size <= reservation < size` is
  * asserted directly.
  */
-describe('CG-21 — a reservation under the file size still buys the file', () => {
+describe('PM-21 — a reservation under the file size still buys the file', () => {
   // Names two symbols that live in ONE mid-sized file (the named-seed tier is
   // what puts it at rank 0) while the rest of the terms pull in its peers, so
   // the proportional split hands the target well under its own size.
@@ -537,7 +537,7 @@ ${[
   let targetSize = 0;
 
   beforeAll(async () => {
-    project = await buildProject('projectmap-alloc-cg21-', {
+    project = await buildProject('projectmap-alloc-pm21-', {
       [TARGET]: TARGET_SOURCE,
       [RESPONSE]: RESPONSE_SOURCE,
       [APPLICATION]: `
@@ -599,7 +599,7 @@ export function log(message: string): void {
       expect(reserved).toBeGreaterThan(0);
       expect(reserved).toBeLessThan(targetSize);
       expect(reserved / targetSize).toBeGreaterThanOrEqual(EXPLORE_ALLOCATION.WHOLE_FILE_BUY_FRACTION);
-      // ...and specifically OUTSIDE the grace bound, which is the pre-CG-21
+      // ...and specifically OUTSIDE the grace bound, which is the pre-PM-21
       // rule. If grace alone could carry it, this fixture proves nothing.
       const graceBound = reserved + Math.min(
         EXPLORE_ALLOCATION.WHOLE_FILE_GRACE_MAX,
@@ -620,7 +620,7 @@ export function log(message: string): void {
 
   describe('the reservation is spent', () => {
     it('delivers the target WHOLE rather than as a cluster stub', () => {
-      // The headline. Pre-CG-21 this file rendered `clusters` and emitted a few
+      // The headline. Pre-PM-21 this file rendered `clusters` and emitted a few
       // hundred chars against a multi-thousand-char reservation.
       expect(run.render(TARGET)).toBe('whole');
     });
@@ -676,7 +676,7 @@ export function log(message: string): void {
 });
 
 /**
- * The other half of CG-21, and the half the whole-file buy rule cannot reach.
+ * The other half of PM-21, and the half the whole-file buy rule cannot reach.
  *
  * Buying the file whole only helps when the reservation has already covered
  * most of it. Below that the shortfall is real — the file is several times its
@@ -691,7 +691,7 @@ export function log(message: string): void {
  * file BELOW it. Without this, `allowance = reserved` — the whole carry-forward
  * deleted — passes every other test in this file.
  */
-describe('CG-21 — an unspendable reservation flows to the next file down', () => {
+describe('PM-21 — an unspendable reservation flows to the next file down', () => {
   // Names three tiny callables that all live in the SPRAWL file — the named-seed
   // tier is what puts a file with almost no matched content at rank 1 — plus one
   // term the absorber's methods carry, so it ranks second rather than cliffing.
@@ -733,7 +733,7 @@ export function reconcileLedgerEntry${n}(rows: string[], fallback: string, separ
   let run: Awaited<ReturnType<typeof explore>>;
 
   beforeAll(async () => {
-    project = await buildProject('projectmap-alloc-cg21-carry-', {
+    project = await buildProject('projectmap-alloc-pm21-carry-', {
       [SPRAWL]: `
 import { Absorber } from '../render/absorber';
 
@@ -821,7 +821,7 @@ export function log(message: string): void {
     // under-spending leader cannot hand the file below it the whole response.
     // The bound is stated WITH the spine allowance (`SPINE_CEILING`, 1.5x)
     // folded in: a flow-path cluster is deliberately allowed past the per-file
-    // share, and that predates CG-21 — writing the tighter bound here would
+    // share, and that predates PM-21 — writing the tighter bound here would
     // make this test fail on a build with no defect in it.
     const budget = getExploreOutputBudget(project.cg.getFiles().length);
     const clamp = Math.max(
@@ -953,7 +953,7 @@ export class ${name}Service {
   afterAll(() => destroyProject(project));
 
   it('still returns a spread for a survey-style question', async () => {
-    // The over-correction guard for CG-10's floor and CG-12's cliff together: a
+    // The over-correction guard for PM-10's floor and PM-12's cliff together: a
     // question with no single right answer must come back as several usable
     // sections, not one file plus a pointer list.
     const run = await explore(project, 'what services does this project expose and what does each one do');

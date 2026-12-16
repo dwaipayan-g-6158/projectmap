@@ -1,5 +1,5 @@
 /**
- * `GET /api/entrypoints` and the panel it draws (CG-54).
+ * `GET /api/entrypoints` and the panel it draws (PM-54).
  *
  * Two indexed projects over two real loopback servers, because the two answers
  * this endpoint has to get right are opposites:

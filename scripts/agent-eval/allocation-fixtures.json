@@ -1,22 +1,22 @@
 {
   "$comment": [
-    "Regression fixtures for GitHub issue #1500 / epic CG-1 — relevance-proportional",
+    "Regression fixtures for GitHub issue #1500 / epic PM-1 — relevance-proportional",
     "explore budget allocation. Run them with `node scripts/agent-eval/probe-allocation.mjs`",
     "against a built dist/.",
     "",
-    "STATUS: BOTH FIXTURES PASS again as of CG-31. self-query's delivered-share gates",
-    "failed on the CG-30-only build (`afterCG30`) and CG-31 restored them (`afterCG31`):",
+    "STATUS: BOTH FIXTURES PASS again as of PM-31. self-query's delivered-share gates",
+    "failed on the PM-30-only build (`afterPM30`) and PM-31 restored them (`afterPM31`):",
     "the incidental file was not over-RESERVED at all — it was over-SPENDING, drawing on",
     "the reservations of files the render loop had not reached yet. Bounding that put the",
     "response back inside the envelope, so nothing truncates and every admitted file",
-    "delivers. Read the two blocks together; the CG-30 verdict's diagnosis was wrong.",
+    "delivers. Read the two blocks together; the PM-30 verdict's diagnosis was wrong.",
     "",
-    "CG-10 (relevance scoring) closed the RANKING half —",
-    "nothing incidental reaches the envelope any more — and CG-12 (score-proportional",
+    "PM-10 (relevance scoring) closed the RANKING half —",
+    "nothing incidental reaches the envelope any more — and PM-12 (score-proportional",
     "allocation with a relative cliff) closed the BYTE SPLIT: each file's share is reserved",
     "before anything renders, and a file under 15% of the top weight gets no source at all,",
-    "freeing both its bytes and its maxFiles slot. Each fixture records the pre-CG-10",
-    "`baseline`, the interim `afterCG10`, and the current `afterCG12`.",
+    "freeing both its bytes and its maxFiles slot. Each fixture records the pre-PM-10",
+    "`baseline`, the interim `afterPM10`, and the current `afterPM12`.",
     "",
     "`groups` partitions the files explore rendered into `answer` (what the query is",
     "actually about) and `incidental` (what wins the envelope today on name collisions).",
@@ -24,7 +24,7 @@
     "what the agent got, allocated is what the render loop chose before the hard ceiling.",
     "Shares are fractions of the whole response, meta-text included, so they never sum to 1.",
     "",
-    "CG-36 adds two more fixtures and a per-file `spendShareAtLeast` gate. The share gates",
+    "PM-36 adds two more fixtures and a per-file `spendShareAtLeast` gate. The share gates",
     "above ask which files WON the envelope; that one asks whether a file that won its share",
     "then spent it. `starved-cluster` and `dense-header` are the two halves of the same",
     "tradeoff and must be read together — one fails if a trivial cluster starves the",
@@ -47,7 +47,7 @@
         "CalculatePayrollCycleTotals, a second BuildPayslip, a second Upsert), so a",
         "scorer that rewards incidental name matches surfaces the CRUD path.",
         "Half the generated files carry ORDINARY names and are only detectable by their",
-        "`// Code generated ... DO NOT EDIT.` header (CG-5), which is what makes this",
+        "`// Code generated ... DO NOT EDIT.` header (PM-5), which is what makes this",
         "the #1500 case rather than a .pb.go case."
       ],
       "groups": {
@@ -88,7 +88,7 @@
         },
         "verdict": "The workflow file is allocated the single largest slice (30.6%) and delivers ZERO — the hard ceiling drops its whole section. Generated CRUD takes 57.4% of what the agent actually receives; runPayrollCycleAll, BuildPayslip and the real Upsert never reach the response."
       },
-      "afterCG10": {
+      "afterPM10": {
         "measuredOn": "2026-08-04",
         "delivered": {
           "internal/usecase/payroll/cycle.go": 0.389,
@@ -96,9 +96,9 @@
           "internal/domain/payroll/payslip.go": 0.226,
           "internal/gen/fkit/payroll/payslip.go": 0.0
         },
-        "verdict": "PASSES answerShareAtLeast (61.5%), incidentalShareAtMost (23.5%), topFileGroup, and the cycle.go + runPayrollCycleAll + real-Upsert needles. The generated files now rank #3/#4 instead of #1/#2 — kind weighting plus a 0.3x generated penalty on BOTH the score and the graph mass, which is the key the comparator sorts on. STILL FAILING for CG-12: payslip_builder.go ranks #6 against the tier's maxFiles of 4, so `func (s *Service) BuildPayslip` never renders."
+        "verdict": "PASSES answerShareAtLeast (61.5%), incidentalShareAtMost (23.5%), topFileGroup, and the cycle.go + runPayrollCycleAll + real-Upsert needles. The generated files now rank #3/#4 instead of #1/#2 — kind weighting plus a 0.3x generated penalty on BOTH the score and the graph mass, which is the key the comparator sorts on. STILL FAILING for PM-12: payslip_builder.go ranks #6 against the tier's maxFiles of 4, so `func (s *Service) BuildPayslip` never renders."
       },
-      "afterCG12": {
+      "afterPM12": {
         "measuredOn": "2026-08-04",
         "note": "19,337 delivered, nothing truncated. Both generated files cliffed to pointers (weight 3.9 and 3.5 against a cliff of 5.4), which frees the two maxFiles slots the hand-written store and builder then take.",
         "delivered": {
@@ -114,7 +114,7 @@
     },
     {
       "id": "starved-cluster",
-      "title": "CG-36 — a trivial top-ranked cluster starving the answer-bearing one",
+      "title": "PM-36 — a trivial top-ranked cluster starving the answer-bearing one",
       "kind": "fixture",
       "path": "__tests__/fixtures/starved-cluster-ts",
       "query": "how does a request travel from sendRequest to the socket",
@@ -126,7 +126,7 @@
         "`RequestChain` class that actually answers the question. The helper's cluster wins",
         "the one guaranteed-and-shrinkable slot; the class then does not fit the remainder.",
         "",
-        "Before CG-36 the class was dropped WHOLE and the file delivered 1,985 of a 6,904",
+        "Before PM-36 the class was dropped WHOLE and the file delivered 1,985 of a 6,904",
         "reservation. That is not merely unspent budget: the slack carries forward to",
         "lower-ranked files, so the response stays full and every envelope-share gate",
         "passes while the answer is missing. Hence `spendShareAtLeast`."
@@ -158,7 +158,7 @@
       },
       "baseline": {
         "measuredOn": "2026-08-06",
-        "note": "The CG-24 epic tip (76ab1fe), before CG-36. 3,725 chars of source delivered in total.",
+        "note": "The PM-24 epic tip (76ab1fe), before PM-36. 3,725 chars of source delivered in total.",
         "delivered": {
           "src/pipeline/chain.ts": 1985,
           "src/app/client.ts": 997,
@@ -166,7 +166,7 @@
         },
         "verdict": "FAILS spendShareAtLeast and both needles. chain.ts spends 1,985 of its 6,904 reservation (28.8%) — it keeps the `describeChain` cluster and drops the `RequestChain` cluster whole, so neither `proceed` nor `writeAndRead` reaches the agent. Nothing else in the response is wrong: the file still ranks #1 by score and is still reserved the largest slice."
       },
-      "afterCG36": {
+      "afterPM36": {
         "measuredOn": "2026-08-06",
         "note": "10,802 chars of source delivered in total, nothing truncated.",
         "delivered": {
@@ -179,12 +179,12 @@
     },
     {
       "id": "dense-header",
-      "title": "CG-36 — the Session.swift shape density-first ranking exists for",
+      "title": "PM-36 — the Session.swift shape density-first ranking exists for",
       "kind": "fixture",
       "path": "__tests__/fixtures/dense-header-ts",
       "query": "how does perform create a URLRequest and start the task",
       "rationale": [
-        "The counterweight to `starved-cluster`, and the reason CG-36 did NOT touch cluster",
+        "The counterweight to `starved-cluster`, and the reason PM-36 did NOT touch cluster",
         "ranking. `session.ts` opens with a 60-line property list and a run of trivial",
         "accessors — many adjacent, individually worthless declarations, i.e. the densest",
         "block in the file — while `perform`, `didCreateURLRequest` and `task`, which the",
@@ -219,15 +219,15 @@
           "task(request: URLRequest, identifier: number)"
         ]
       },
-      "afterCG36": {
+      "afterPM36": {
         "measuredOn": "2026-08-06",
-        "note": "11,695 chars of source delivered, BYTE-IDENTICAL to the CG-24 epic tip (76ab1fe) — this fixture pins behaviour CG-36 deliberately left alone.",
+        "note": "11,695 chars of source delivered, BYTE-IDENTICAL to the PM-24 epic tip (76ab1fe) — this fixture pins behaviour PM-36 deliberately left alone.",
         "delivered": {
           "src/net/session.ts": 9007,
           "src/core/types.ts": 1957,
           "src/core/task-factory.ts": 731
         },
-        "verdict": "ALL GATES PASS, on the epic tip and on CG-36 alike. session.ts spends 9,007 of its 9,009 reservation and the response carries all three named methods from the bottom of the file. The dense header block is not what won the budget."
+        "verdict": "ALL GATES PASS, on the epic tip and on PM-36 alike. session.ts spends 9,007 of its 9,009 reservation and the response carries all three named methods from the bottom of the file. The dense header block is not what won the budget."
       }
     },
     {
@@ -258,7 +258,7 @@
       },
       "assert": {
         "$answerShareComment": [
-          "Denominated in DELIVERED SOURCE, not in the whole envelope (CG-26). The",
+          "Denominated in DELIVERED SOURCE, not in the whole envelope (PM-26). The",
           "envelope-denominated form of this gate moved for reasons that have nothing",
           "to do with allocation: it fell when the epilogue stopped being discarded,",
           "and it fell again when a fifth ADMITTED file finally got paid its",
@@ -287,15 +287,15 @@
         },
         "verdict": "The script corpus takes 71.8% of the delivered envelope (79.4% of what was allocated) against tools.ts's 18.5%, despite tools.ts scoring 46 vs 10, carrying 2.3x the graph mass and 3x the distinct term hits."
       },
-      "afterCG10": {
+      "afterPM10": {
         "measuredOn": "2026-08-04",
         "delivered": {
           "src/resolution/memory-budget.ts": 0.512,
           "src/mcp/tools.ts": 0.329
         },
-        "verdict": "PASSES incidentalShareAtMost: every scripts/agent-eval/*.mjs file is gone (0.0%), which is CG-10's acceptance bar — their sole match was an unused file-scope `explore`/`BUDGET` constant, worth 0.08x weight, and the relative floor (8.2) then cut them. tools.ts ranks #1. STILL FAILING for CG-12: memory-budget.ts scores 18 to tools.ts's 41 yet takes 51.2% of the envelope to tools.ts's 32.9%, purely because it is small enough to ship whole while tools.ts is clipped at maxCharsPerFile. Allocation still follows file size, not relevance."
+        "verdict": "PASSES incidentalShareAtMost: every scripts/agent-eval/*.mjs file is gone (0.0%), which is PM-10's acceptance bar — their sole match was an unused file-scope `explore`/`BUDGET` constant, worth 0.08x weight, and the relative floor (8.2) then cut them. tools.ts ranks #1. STILL FAILING for PM-12: memory-budget.ts scores 18 to tools.ts's 41 yet takes 51.2% of the envelope to tools.ts's 32.9%, purely because it is small enough to ship whole while tools.ts is clipped at maxCharsPerFile. Allocation still follows file size, not relevance."
       },
-      "afterCG12": {
+      "afterPM12": {
         "measuredOn": "2026-08-04",
         "note": "18,134 delivered, nothing truncated. tools.ts scores 58 here (it grew by the allocator this task added), memory-budget.ts 18.",
         "delivered": {
@@ -303,9 +303,9 @@
           "src/resolution/memory-budget.ts": 0.172,
           "src/resolution/lru-cache.ts": 0.111
         },
-        "verdict": "ALL GATES PASS. tools.ts takes 60.6% of the envelope, up from 18.5% at baseline and 32.9% after CG-10 — past the epic's >50% acceptance bar. The reversal is the whole point: memory-budget.ts no longer wins by being small enough to ship whole (it now clusters within its 3.1K reservation), and tools.ts is no longer clipped at maxCharsPerFile (11K reservation, ~3x the old flat cap). Exception to 'no previously-unclipped file becomes clipped': memory-budget.ts was unclipped-whole at 5,672 and is now clipped to its proportional share. That is the epic's own diagnosis of the bug, not a regression — it scored 18 against tools.ts's 58 and was taking the larger slice."
+        "verdict": "ALL GATES PASS. tools.ts takes 60.6% of the envelope, up from 18.5% at baseline and 32.9% after PM-10 — past the epic's >50% acceptance bar. The reversal is the whole point: memory-budget.ts no longer wins by being small enough to ship whole (it now clusters within its 3.1K reservation), and tools.ts is no longer clipped at maxCharsPerFile (11K reservation, ~3x the old flat cap). Exception to 'no previously-unclipped file becomes clipped': memory-budget.ts was unclipped-whole at 5,672 and is now clipped to its proportional share. That is the epic's own diagnosis of the bug, not a regression — it scored 18 against tools.ts's 58 and was taking the larger slice."
       },
-      "afterCG30": {
+      "afterPM30": {
         "measuredOn": "2026-08-06",
         "note": "23,688 delivered of 26,430 allocated, truncated at the 25,000 ceiling. Baseline (main) on the SAME index: 14,851 delivered of 25,221 allocated. tools.ts delivers 8,282 chars in BOTH arms — identical bytes; only the denominator moved.",
         "delivered": {
@@ -314,22 +314,22 @@
           "src/mcp/explore-session-state.ts": 0.147,
           "src/resolution/memory-budget.ts": 0.0
         },
-        "verdict": "THREE GATES FAIL — and the cause is not the CG-30 bound. Allocation is unchanged between arms (parse-run.mjs 32.3% here vs 33.9% on main); what changed is that it now DELIVERS. On main its whole 8,548-char section was cut by the hard-ceiling truncation, so the incidental group scored 0.0% by luck, not by design, and the fixture passed on that. Bounding the oversize-member overshoot freed enough headroom that the response no longer truncates the same section away. Every file obeys the new bound on this repo (max ratio 1.40x of spendable, against the 1.5x ceiling). What the failure exposes is real and pre-existing: parse-run.mjs scores 18 against tools.ts's 58 yet is reserved a comparable slice — a low-scoring file taking a top-file share, which is epic CG-24's subject. Fix it there; do not tune the CG-30 bound to restore a pass that depended on truncation. SUPERSEDED by afterCG31 — the diagnosis above is wrong on one load-bearing point, see there."
+        "verdict": "THREE GATES FAIL — and the cause is not the PM-30 bound. Allocation is unchanged between arms (parse-run.mjs 32.3% here vs 33.9% on main); what changed is that it now DELIVERS. On main its whole 8,548-char section was cut by the hard-ceiling truncation, so the incidental group scored 0.0% by luck, not by design, and the fixture passed on that. Bounding the oversize-member overshoot freed enough headroom that the response no longer truncates the same section away. Every file obeys the new bound on this repo (max ratio 1.40x of spendable, against the 1.5x ceiling). What the failure exposes is real and pre-existing: parse-run.mjs scores 18 against tools.ts's 58 yet is reserved a comparable slice — a low-scoring file taking a top-file share, which is epic PM-24's subject. Fix it there; do not tune the PM-30 bound to restore a pass that depended on truncation. SUPERSEDED by afterPM31 — the diagnosis above is wrong on one load-bearing point, see there."
       },
-      "afterCG31": {
+      "afterPM31": {
         "measuredOn": "2026-08-06",
-        "note": "23,083 delivered of 23,080 allocated — inside the envelope, nothing truncated. Both arms measured on the SAME clean FULL REBUILD of this repo's index (CG-33: an incrementally-synced index diverges and shifts ranking). CG-30-only arm on that index: 23,692 delivered of 26,410 allocated, TRUNCATED.",
+        "note": "23,083 delivered of 23,080 allocated — inside the envelope, nothing truncated. Both arms measured on the SAME clean FULL REBUILD of this repo's index (PM-33: an incrementally-synced index diverges and shifts ranking). PM-30-only arm on that index: 23,692 delivered of 26,410 allocated, TRUNCATED.",
         "delivered": {
           "src/mcp/tools.ts": 0.359,
           "scripts/agent-eval/parse-run.mjs": 0.187,
           "src/mcp/explore-session-state.ts": 0.151,
           "src/resolution/lru-cache.ts": 0.087
         },
-        "verdict": "ALL FOUR GATES PASS. The afterCG30 verdict called parse-run.mjs over-RESERVED; it was not — its reservation is 4,314 in both arms. It was over-SPENDING: 8,548 chars, drawing on reservations belonging to files the render loop had not reached yet, which is the CG-31 defect. With the displacement guard it renders 4,314, tools.ts's identical 8,282 chars go from 35.0% to 35.9% of a response that no longer overruns, and lru-cache.ts (dropped as memory-budget.ts was on the CG-30 arm) delivers. Note what did NOT change: allocation. This fixture moved because the render loop stopped spending other files' bytes, not because anything was re-ranked."
+        "verdict": "ALL FOUR GATES PASS. The afterPM30 verdict called parse-run.mjs over-RESERVED; it was not — its reservation is 4,314 in both arms. It was over-SPENDING: 8,548 chars, drawing on reservations belonging to files the render loop had not reached yet, which is the PM-31 defect. With the displacement guard it renders 4,314, tools.ts's identical 8,282 chars go from 35.0% to 35.9% of a response that no longer overruns, and lru-cache.ts (dropped as memory-budget.ts was on the PM-30 arm) delivers. Note what did NOT change: allocation. This fixture moved because the render loop stopped spending other files' bytes, not because anything was re-ranked."
       },
-      "afterCG26": {
+      "afterPM26": {
         "measuredOn": "2026-08-06",
-        "note": "24,952 delivered of 24,949 allocated, nothing truncated — against the CG-31 tip's 23,083 on the SAME clean full rebuild of this repo's index. tools.ts delivers 8,282 chars in BOTH arms: identical bytes, unchanged reservation, unchanged rank. Total delivered SOURCE 21,228 against 18,105.",
+        "note": "24,952 delivered of 24,949 allocated, nothing truncated — against the PM-31 tip's 23,083 on the SAME clean full rebuild of this repo's index. tools.ts delivers 8,282 chars in BOTH arms: identical bytes, unchanged reservation, unchanged rank. Total delivered SOURCE 21,228 against 18,105.",
         "delivered": {
           "src/mcp/tools.ts": 0.334,
           "scripts/agent-eval/parse-run.mjs": 0.174,
@@ -337,7 +337,7 @@
           "src/resolution/memory-budget.ts": 0.126,
           "src/resolution/lru-cache.ts": 0.081
         },
-        "verdict": "ALL GATES PASS. The one that changed shape is answerShareAtLeast → answerShareOfSourceAtLeast: on the envelope denominator the answer group reads 47.5% here against 51.0% at the CG-31 tip, and neither number is about allocation. tools.ts's bytes are byte-identical between the arms; what moved is that the response now delivers a FIFTH admitted file (memory-budget.ts, rank 4, paid its full 3,123-char reservation — the CG-31 tip rendered it and then let the hard ceiling drop the whole section) and keeps epilogue prose it used to discard. Answer/incidental separation is unchanged and strong: tools.ts 33.4% against parse-run.mjs's 17.4%, incidental 17.4% (down from 18.7%), top delivered file still tools.ts. Measured in delivered source the answer group is 55.5%."
+        "verdict": "ALL GATES PASS. The one that changed shape is answerShareAtLeast → answerShareOfSourceAtLeast: on the envelope denominator the answer group reads 47.5% here against 51.0% at the PM-31 tip, and neither number is about allocation. tools.ts's bytes are byte-identical between the arms; what moved is that the response now delivers a FIFTH admitted file (memory-budget.ts, rank 4, paid its full 3,123-char reservation — the PM-31 tip rendered it and then let the hard ceiling drop the whole section) and keeps epilogue prose it used to discard. Answer/incidental separation is unchanged and strong: tools.ts 33.4% against parse-run.mjs's 17.4%, incidental 17.4% (down from 18.7%), top delivered file still tools.ts. Measured in delivered source the answer group is 55.5%."
       }
     }
   ]

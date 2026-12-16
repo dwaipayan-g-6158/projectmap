@@ -8,9 +8,9 @@ derivations and the caveats — read the one that matters once a number moves.
 
 | Metric | The question it answers | Doc |
 |---|---|---|
-| **Residual context occupancy** (CG-7) | How much of the window does this arm's retrieval still hold when the run ends — i.e. what does every following turn have to work in? | [`residual-context-occupancy.md`](residual-context-occupancy.md) |
-| **Explore sufficiency** (CG-8) | Was a response *enough*? Read off what the agent did next: explored again, read a file, or answered. | [`explore-sufficiency.md`](explore-sufficiency.md) |
-| **Allocation efficiency** (CG-9) | Of the bytes a response spent, what share went to files the answer actually drew on? | [`explore-allocation-efficiency.md`](explore-allocation-efficiency.md) |
+| **Residual context occupancy** (PM-7) | How much of the window does this arm's retrieval still hold when the run ends — i.e. what does every following turn have to work in? | [`residual-context-occupancy.md`](residual-context-occupancy.md) |
+| **Explore sufficiency** (PM-8) | Was a response *enough*? Read off what the agent did next: explored again, read a file, or answered. | [`explore-sufficiency.md`](explore-sufficiency.md) |
+| **Allocation efficiency** (PM-9) | Of the bytes a response spent, what share went to files the answer actually drew on? | [`explore-allocation-efficiency.md`](explore-allocation-efficiency.md) |
 
 All three are **harness-only**: parsed out of transcripts we already write.
 Nothing is emitted from the product and nothing leaves the machine.
@@ -78,7 +78,7 @@ Each run prints its three blocks (see the per-metric docs for the shape of
 each), then one table puts the arms side by side:
 
 ```
-====== ARM COMPARISON — /private/tmp/cg22/ab-express ======
+====== ARM COMPARISON — /private/tmp/pm22/ab-express ======
                                                            new                baseline
   runs                                                       3                       3
 
@@ -87,13 +87,13 @@ each), then one table puts the arms side by side:
     Read                                                     0                       1
     projectmap calls                                    2 [1–2]                       2
 
-  residual context occupancy (CG-7) — tokens still resident at end of run
+  residual context occupancy (PM-7) — tokens still resident at end of run
     projectmap residual (tok)             11,549 [7,193–12,591]  10,388 [10,373–10,447]
     file-access residual (tok)                     231 [0–242]     1,661 [1,306–1,663]
     → retrieval residual (tok)           11,780 [7,193–12,833]  12,034 [11,753–12,051]
     → share of final context               23.3% [15.8%–24.9%]     23.8% [23.4%–23.9%]
 
-  explore sufficiency (CG-8) — pooled over every answered explore call
+  explore sufficiency (PM-8) — pooled over every answered explore call
     answered explore calls                                   5                       6
     explore again                                       2  40%                  3  50%
     Read a file we returned                              0  0%                  3  50%
@@ -101,7 +101,7 @@ each), then one table puts the arms side by side:
     Grep/Glob                                            0  0%                   0  0%
     moved on / answered                                 3  60%                  0  0%
 
-  explore allocation efficiency (CG-9) — share of returned bytes the answer cited
+  explore allocation efficiency (PM-9) — share of returned bytes the answer cited
     pooled efficiency                                    96.9%                   82.0%
     per-run efficiency                     100.0% [92.5%–100.0%]   81.9% [81.9%–82.0%]
 
@@ -110,7 +110,7 @@ each), then one table puts the arms side by side:
     CLI attempts blocked                                     0                       0
 ```
 
-That is the real CG-22 express pass, and it is a worked example of all three
+That is the real PM-22 express pass, and it is a worked example of all three
 reading together: the baseline spent 18% of its envelope on a file no answer
 ever cited, so the agent read a file we had already returned in **3 of 6** calls
 and the run ended at **82%** efficiency. The new build ships the right bytes —

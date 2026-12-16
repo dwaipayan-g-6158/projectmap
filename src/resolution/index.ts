@@ -756,7 +756,7 @@ export class ReferenceResolver {
    * import('./pages/Docs'))` binds to the declaration while the module is
    * missing, and nothing revisited it once the module was added: the
    * reference had resolved, so it was never parked for the failed-ref retry,
-   * and the rebind of the names a sync defines (CG-33) reaches it only when
+   * and the rebind of the names a sync defines (PM-33) reaches it only when
    * the module's component is named like the declaration. An edit that gives
    * the module its default export, or moves it to another component, changes
    * the answer the same way: a route's edge follows its old target through

@@ -8,7 +8,7 @@
  * as failed, and sync's retry — a failed ref's name tail against the names
  * the synced files define — never found it, because no file that adds
  * `/login` defines anything named `push`. The synced index kept a failure a
- * fresh index of the same files does not have (CG-33).
+ * fresh index of the same files does not have (PM-33).
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as fs from 'fs';

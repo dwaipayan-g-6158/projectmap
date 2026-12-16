@@ -5,7 +5,7 @@
  * barrel does not pass `Widget` on, the import fails there and a name match
  * links the binding, and every reference through it, to a `Widget` declared
  * somewhere else. An edit that gives the barrel `export { Widget } from
- * './widget'` declares nothing: no definition delta for the rebind (CG-33),
+ * './widget'` declares nothing: no definition delta for the rebind (PM-33),
  * no added file for the walks below a barrel (#2512, #2560, #2665), and the
  * binding never failed for the retries (#1240, #2744). The name match stayed,
  * where a full index links the binding through the barrel (#2744's

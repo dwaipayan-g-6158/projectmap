@@ -1833,7 +1833,7 @@ export class QueryBuilder {
    * Get nodes by exact name match (uses idx_nodes_name index).
    *
    * This is resolution's candidate list, and the ORDER BY is load-bearing for
-   * index correctness, not cosmetic (CG-33). When a reference names a symbol
+   * index correctness, not cosmetic (PM-33). When a reference names a symbol
    * that several files define and nothing disambiguates them, resolution binds
    * to the first candidate — so without an ORDER BY the winner was decided by
    * rowid, i.e. by the order files happened to be WRITTEN. A full index writes
@@ -4540,7 +4540,7 @@ export class QueryBuilder {
 
   /**
    * Which of `filePaths` are AMBIENT DECLARATION files — they declare nothing
-   * but types, and nothing in the index depends on them (CG-28). A hand-written
+   * but types, and nothing in the index depends on them (PM-28). A hand-written
    * ambient `.d.ts` of global shims, a vendored typings file, module
    * augmentation: reachable only by name, structurally attached to nothing.
    *
@@ -5668,7 +5668,7 @@ export class QueryBuilder {
 
   /**
    * Resolution edges whose TARGET symbol is named one of `names` — the edges a
-   * sync must re-resolve after `names` gained or lost a definition (CG-33).
+   * sync must re-resolve after `names` gained or lost a definition (PM-33).
    *
    * Resolution binds a reference to a node whose name matches the reference's
    * tail, and it picks among ALL same-named definitions project-wide. So adding
@@ -6179,7 +6179,7 @@ export class QueryBuilder {
 
   /**
    * Distinct `file\0name` pairs defined by the given files — the shape sync's
-   * definition delta needs (CG-33).
+   * definition delta needs (PM-33).
    *
    * Deliberately NOT `getNodeNamesByFiles`: a bare name set is taken over the
    * WHOLE changed batch, so a name that moves between two files in one commit

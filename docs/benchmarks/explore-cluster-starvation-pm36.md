@@ -1,8 +1,8 @@
-# Deterministic measurement — cluster starvation inside one file (task CG-36)
+# Deterministic measurement — cluster starvation inside one file (task PM-36)
 
-**Date:** 2026-08-06 · **Baseline:** `feature/CG-24` @ `76ab1fe` (the CG-24 epic tip) ·
+**Date:** 2026-08-06 · **Baseline:** `feature/PM-24` @ `76ab1fe` (the PM-24 epic tip) ·
 **Harness:** `scripts/agent-eval/probe-file-spend.mjs` and `probe-suite-envelope.mjs` over the
-deterministic 6-repo corpus at `/tmp/projectmap-corpus`, clean full-rebuilt indexes (CG-33), plus
+deterministic 6-repo corpus at `/tmp/projectmap-corpus`, clean full-rebuilt indexes (PM-33), plus
 two hermetic fixtures through `probe-allocation.mjs`. No agent A/B: the claim is which bytes go
 to which file, and the agent runs are far too noisy to see a 2K shift.
 
@@ -21,7 +21,7 @@ and every cluster below it was rendered **whole** and then either fit the remain
 dropped entirely. On a file whose top-ranked cluster is trivial, that discards the answer.
 
 What made it invisible: the response stays FULL. The unspent reservation carries forward exactly
-as CG-31 designed, so a lower-scoring file takes the bytes and every envelope-share measure still
+as PM-31 designed, so a lower-scoring file takes the bytes and every envelope-share measure still
 reads healthy. Measured on the epic tip:
 
 | repo | file | score | reserved | spent | share |
@@ -56,7 +56,7 @@ lever is the second fix point: stop dropping the loser whole.
 
 ## The change
 
-Two sites, one rule — *hold the remainder while it is still worth a section*, which is CG-26's
+Two sites, one rule — *hold the remainder while it is still worth a section*, which is PM-26's
 between-FILES lesson applied between CLUSTERS.
 
 1. **Selection.** A later cluster is now shrunk into what is left of the file's budget, by the
@@ -126,15 +126,15 @@ This is not a new defect and it is not the fix over-reaching. okhttp's reservati
 AndroidDns.kt is the file past that line. On the epic tip it survived only because the files above
 it under-spent — by luck, not by design. Closing the over-subscription means charging the
 allocator per-file header estimates rather than the flat 200; that is a wider change than this
-issue, and CG-26 deliberately kept `FILE_OVERHEAD` as the allocator's own constant.
+issue, and PM-26 deliberately kept `FILE_OVERHEAD` as the allocator's own constant.
 
 ## What did NOT change
 
 - **Cluster ranking.** `hasSpine` → `maxImportance` → density → score → span, untouched.
 - **Alamofire `Session.swift`.** The shape density-first exists for; it *gains* 599 chars.
-- **The factory-closure outcome (CG-27).** `probe-factory-closure.mjs`: 7 of 11 inner closure
+- **The factory-closure outcome (PM-27).** `probe-factory-closure.mjs`: 7 of 11 inner closure
   definitions delivered, identical to the epic tip.
-- **The reservation invariant (CG-31/CG-26).** `explore-reservation-invariant.test.ts` green;
+- **The reservation invariant (PM-31/PM-26).** `explore-reservation-invariant.test.ts` green;
   every repo stays at or under its hard ceiling.
 - **All four allocation fixtures pass** — `payroll-go`, `self-query`, and the two added here.
 

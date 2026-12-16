@@ -1,5 +1,5 @@
 /**
- * Regression fixture for GitHub issue #1500 / epic CG-1 — relevance-proportional
+ * Regression fixture for GitHub issue #1500 / epic PM-1 — relevance-proportional
  * explore budget allocation.
  *
  * The reporter's repo is a Go service whose GENERATED FKIT CRUD layer sits beside
@@ -19,16 +19,16 @@
  *     runPayrollCycleAll → BuildPayslip → Upsert chain resolving end-to-end. If
  *     the fixture rots, these fail first and say so.
  *
- *  2. **Budget allocation** — the gate. CG-10 (relevance scoring) closed most of
+ *  2. **Budget allocation** — the gate. PM-10 (relevance scoring) closed most of
  *     it: the generated CRUD now ranks and delivers BELOW the hand-written
  *     workflow, and those assertions are live regressions. What remains is
  *     `it.fails`, which DOCUMENTS THE PART STILL OPEN — vitest passes an
  *     `it.fails` test only while its body throws, so it goes RED the moment
- *     CG-12's proportional byte allocation lands.
+ *     PM-12's proportional byte allocation lands.
  *     **When it goes red, delete the `.fails` — do not delete the test.**
  *
  * The same assertions run outside vitest, against the built dist and with the
- * full CG-4 per-file diagnostic, via `node scripts/agent-eval/probe-allocation.mjs`
+ * full PM-4 per-file diagnostic, via `node scripts/agent-eval/probe-allocation.mjs`
  * (declared in `scripts/agent-eval/allocation-fixtures.json`).
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -106,7 +106,7 @@ describe('#1500 — generated Go CRUD beside a hand-written payroll workflow', (
 
     it('carries generated files that ONLY a content header betrays — the #1500 case', () => {
       // Half the generated tree has ordinary names (`payslip.go`, `store.go`).
-      // Path-only detection misses them; the CG-5 content check is what catches
+      // Path-only detection misses them; the PM-5 content check is what catches
       // them. Without these the fixture would be a .pb.go fixture, not a #1500 one.
       const contentOnly = [
         'internal/gen/fkit/payroll/payslip.go',
@@ -204,7 +204,7 @@ describe('#1500 — generated Go CRUD beside a hand-written payroll workflow', (
     const generatedShare = () => share((p) => p.startsWith(GENERATED_PREFIX));
 
     /**
-     * BASELINE 2026-08-03, BEFORE CG-10 (very-tiny tier, 13,000-char budget):
+     * BASELINE 2026-08-03, BEFORE PM-10 (very-tiny tier, 13,000-char budget):
      * 23,020 chars allocated, cut to 16,011 by the 19,500 hard ceiling. The
      * generated CRUD delivered 57.4%; the hand-written layer 25.6%, all of it
      * domain types. `cycle.go` was allocated the single largest slice (7,052
@@ -212,13 +212,13 @@ describe('#1500 — generated Go CRUD beside a hand-written payroll workflow', (
      * so runPayrollCycleAll, the hand-written BuildPayslip and the real Upsert
      * never reached the agent.
      *
-     * AFTER CG-10 (relevance scoring): the generated files rank #3/#4 instead of
+     * AFTER PM-10 (relevance scoring): the generated files rank #3/#4 instead of
      * #1/#2 — kind-weighted scoring plus a generated rank PENALTY on both the
      * score and the graph mass, rather than the old tiebreak-at-equal-score.
      * `cycle.go` now delivers 38.9% and the generated layer 23.5%. Four of the
      * five gates below are green and are now live regressions.
      *
-     * AFTER CG-12 (score-proportional allocation): every file's share of the
+     * AFTER PM-12 (score-proportional allocation): every file's share of the
      * envelope is reserved before anything renders, and a file under 15% of the
      * top weight gets no source at all — so the two generated files cliff to
      * pointers, hand their `maxFiles` slots to the hand-written store and
@@ -226,40 +226,40 @@ describe('#1500 — generated Go CRUD beside a hand-written payroll workflow', (
      * `func (s *Service) BuildPayslip` — the "calculate" half of the question —
      * finally reaches the agent. All gates below are live regressions now.
      */
-    it('CG-10 GATE: concentrates the envelope on the hand-written workflow', () => {
+    it('PM-10 GATE: concentrates the envelope on the hand-written workflow', () => {
       expect(answerShare()).toBeGreaterThanOrEqual(0.55);
     });
 
-    it('CG-10 GATE: does not spend the envelope on the generated CRUD', () => {
+    it('PM-10 GATE: does not spend the envelope on the generated CRUD', () => {
       expect(generatedShare()).toBeLessThanOrEqual(0.25);
     });
 
-    it('CG-10 GATE: ranks the generated CRUD below the hand-written workflow', () => {
-      // The #1500 report in one assertion: before CG-10 the generated layer both
+    it('PM-10 GATE: ranks the generated CRUD below the hand-written workflow', () => {
+      // The #1500 report in one assertion: before PM-10 the generated layer both
       // outscored AND out-delivered the use-case that implements the business rule.
       expect(answerShare()).toBeGreaterThan(generatedShare());
     });
 
-    it('CG-10 GATE: delivers the workflow file it allocated the most bytes to', () => {
+    it('PM-10 GATE: delivers the workflow file it allocated the most bytes to', () => {
       expect(bytes.get('internal/usecase/payroll/cycle.go') ?? 0).toBeGreaterThan(0);
     });
 
-    it('CG-10 GATE: puts the hand-written chain in the response, not its generated twin', () => {
+    it('PM-10 GATE: puts the hand-written chain in the response, not its generated twin', () => {
       // Bare `Upsert` also matches the generated collision — these needles are
       // unique to the hand-written chain.
       expect(response).toContain('runPayrollCycleAll');
       expect(response).toContain('s.store.Upsert(ctx, slip)');
     });
 
-    it('CG-12 GATE: delivers the calculation the question asks about', () => {
+    it('PM-12 GATE: delivers the calculation the question asks about', () => {
       // `payslip_builder.go` ranks #6 and the tier's maxFiles is 4 — it reaches
       // the response only because the two generated files cliff to pointers
-      // WITHOUT consuming a slot. That slot hand-off is the CG-12 mechanism.
+      // WITHOUT consuming a slot. That slot hand-off is the PM-12 mechanism.
       expect(bytes.get('internal/usecase/payroll/payslip_builder.go') ?? 0).toBeGreaterThan(0);
       expect(response).toContain('func (s *Service) BuildPayslip');
     });
 
-    it('CG-12 GATE: withholds the generated CRUD bytes but still names it', () => {
+    it('PM-12 GATE: withholds the generated CRUD bytes but still names it', () => {
       // A cliffed file costs ~100 chars instead of ~4,500, and stays one
       // follow-up explore away — withholding is only cheap if it stays nameable.
       expect(bytes.get('internal/gen/fkit/payroll/payslip.go') ?? 0).toBe(0);
@@ -267,7 +267,7 @@ describe('#1500 — generated Go CRUD beside a hand-written payroll workflow', (
       expect(response).toMatch(/internal\/gen\/fkit\/payroll\/payslip\.go: \w+:\d+/);
     });
 
-    it('CG-14 GATE: holds the response inside the hard ceiling under real pressure', () => {
+    it('PM-14 GATE: holds the response inside the hard ceiling under real pressure', () => {
       // This fixture is the stress case for the ceiling, not just for the split:
       // 19 files put it in the very-tiny tier (13,000-char envelope) while the
       // answer genuinely needs more, so the render loop spends its full allowed

@@ -418,7 +418,7 @@ Each of these cost real debugging time; they are not hypothetical.
    binds to the component that module exports, and to the declaration while
    the module is missing or exports none (`declaredComponent`). The reference
    resolved, so the failed-ref retry never sees it, and the rebind of the
-   names a sync defines (CG-33) reaches it only when the module's component
+   names a sync defines (PM-33) reaches it only when the module's component
    is named like the declaration: on minimal-ui-kit/material-kit-react,
    `/user` stayed on its `UserPage` declaration after `src/pages/user.tsx`
    (`Page`) came back. A router whose `resolve()` reads modules' content to

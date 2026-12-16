@@ -1,5 +1,5 @@
 /**
- * Session-scoped `projectmap_explore` call state (CG-17).
+ * Session-scoped `projectmap_explore` call state (PM-17).
  *
  * What it holds: for ONE MCP session, per project it queried, what explore has
  * already returned — the files, the line ranges of source inside them, the bytes
@@ -8,7 +8,7 @@
  * which is why a 4th call happily re-serves the same spine it already sent
  * (#1500) and why the tier's call budget can only be *asked* for rather than
  * enforced. This module is the record those two behaviours are built on
- * (CG-18 cross-call dedup, CG-19 budget decay). It changes no response itself.
+ * (PM-18 cross-call dedup, PM-19 budget decay). It changes no response itself.
  *
  * Four constraints shape the design, all of them from how the daemon actually
  * runs:
@@ -23,7 +23,7 @@
  *   3. **Bounded.** A long-lived session must not grow without limit, so
  *      everything is capped — see {@link EXPLORE_SESSION_LIMITS}. Eviction drops
  *      DETAIL only: `callCount` and `responseBytes` keep counting past it, since
- *      decay (CG-19) reads the count and must not be reset by its own bound.
+ *      decay (PM-19) reads the count and must not be reset by its own bound.
  *   4. **Daemon-safe.** The daemon shares ONE {@link ../mcp/tools.ToolHandler}
  *      (and a pool of worker threads) across every connected session, so this
  *      state can live neither on the handler nor in a worker. It lives on the
@@ -71,7 +71,7 @@ export interface ExploreFileEmission {
   /** Source chars emitted for this file (excludes headers / fences). */
   bytes: number;
   /**
-   * Identity of the bytes those ranges were sliced from (CG-18). Cross-call
+   * Identity of the bytes those ranges were sliced from (PM-18). Cross-call
    * dedup withholds a span only when the file still hashes to this, so an edit
    * between two calls re-serves instead of pointing at source the agent holds a
    * now-wrong copy of. Absent = unprovable, which dedup treats as "re-serve".
@@ -125,7 +125,7 @@ export interface ExploreSessionView {
 
 /**
  * Memory bounds. Every one of them caps DETAIL; none caps the counters that
- * CG-19's decay reads.
+ * PM-19's decay reads.
  *
  * Sized against how sessions actually behave: an agent explores one project
  * (occasionally a second in a monorepo) and the tier call budget is 1–5, so the

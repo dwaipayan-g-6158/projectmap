@@ -1,5 +1,5 @@
 /**
- * Dead code and islands (CG-59).
+ * Dead code and islands (PM-59).
  *
  * Two halves, both against a real indexed fixture: the derivation in
  * `src/graph/dead-code.ts`, and the `/api/deadcode` endpoint that renders it

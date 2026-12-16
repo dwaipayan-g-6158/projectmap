@@ -1,5 +1,5 @@
 /**
- * Regression gate for DECLARATION-ONLY files in explore ranking (task CG-28).
+ * Regression gate for DECLARATION-ONLY files in explore ranking (task PM-28).
  *
  * A file that holds nothing but type declarations — an ambient `.d.ts`, vendored
  * typings, a `types.ts` of pure interfaces — cannot answer a FLOW question: no
@@ -9,9 +9,9 @@
  * implementation and took the envelope. Measured on this fixture before the fix:
  * rank #1 and 51% of delivered source on a prose flow query.
  *
- * CG-25 already covers the file that STARTED this — a Wrangler
+ * PM-25 already covers the file that STARTED this — a Wrangler
  * `worker-configuration.d.ts`, which announces itself with a generated banner.
- * `docs/benchmarks/explore-declaration-only-cg28.md` has that measurement; the
+ * `docs/benchmarks/explore-declaration-only-pm28.md` has that measurement; the
  * banner alone is worth 15–46 points of envelope share. What it does not cover
  * is a declaration file with no banner at all, which is what this fixture's
  * `platform-shims.d.ts` is, and what the damping in `rankPenalty` addresses.
@@ -40,7 +40,7 @@ const FIXTURE_SRC = path.join(__dirname, 'fixtures', 'ambient-decls-ts');
 
 /** Declaration-only, hand-written, NO generated banner — the surviving gap. */
 const HANDWRITTEN_DECL = 'types/platform-shims.d.ts';
-/** Declaration-only WITH a Wrangler banner — the CG-25 control in the same run. */
+/** Declaration-only WITH a Wrangler banner — the PM-25 control in the same run. */
 const GENERATED_DECL = 'types/worker-configuration.d.ts';
 /** Declaration-only but IMPORTED by the storage layer — must never be damped. */
 const SHARED_TYPES = 'src/storage/types.ts';
@@ -51,7 +51,7 @@ const FLOW_QUERY =
 /** Prose that DOES name a declared type — the counter-case. */
 const TYPE_QUERY = 'what does the UploadStorage interface declare for putting an object';
 
-describe('CG-28 — a declaration-only file does not outrank implementation on a flow query', () => {
+describe('PM-28 — a declaration-only file does not outrank implementation on a flow query', () => {
   let testDir: string;
   let cg: ProjectMap;
   let sidecar: string;
@@ -79,7 +79,7 @@ describe('CG-28 — a declaration-only file does not outrank implementation on a
   let typed: { report: ExploreDiagnosticReport; text: string };
 
   beforeAll(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cg28-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pm28-'));
     fs.cpSync(FIXTURE_SRC, testDir, { recursive: true });
     fs.rmSync(path.join(testDir, '.projectmap'), { recursive: true, force: true });
     sidecar = path.join(testDir, 'explore-diag.jsonl');
@@ -127,7 +127,7 @@ describe('CG-28 — a declaration-only file does not outrank implementation on a
         // Nothing with a body — the structural test the penalty keys on.
         expect(nodes.every((n) => isTypeLevel(n, p)), `${p} has a non-type symbol`).toBe(true);
       }
-      // Only one of them announces itself, so the CG-25 penalty is the ONLY
+      // Only one of them announces itself, so the PM-25 penalty is the ONLY
       // difference between the two — that is what makes them comparable.
       expect(cg.getFile(GENERATED_DECL)?.generated).toBe(true);
       expect(cg.getFile(HANDWRITTEN_DECL)?.generated).toBeFalsy();
@@ -185,7 +185,7 @@ describe('CG-28 — a declaration-only file does not outrank implementation on a
     it('does not damp a pure-type module the codebase imports', () => {
       // The condition that keeps this narrow enough to be safe. Without it the
       // same rule demotes `displacement-ts`'s pipeline `types.ts` — pure
-      // interfaces, but 13 inbound imports — and breaks the CG-31 gate.
+      // interfaces, but 13 inbound imports — and breaks the PM-31 gate.
       const rec = flow.report.files.find((f) => f.path === SHARED_TYPES);
       if (rec) {
         expect(rec.ambientDeclaration, `${SHARED_TYPES} was flagged ambient`).toBe(false);

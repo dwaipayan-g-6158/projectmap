@@ -1,5 +1,5 @@
 /**
- * `GET /api/map` — the module aggregation behind the Map (CG-49).
+ * `GET /api/map` — the module aggregation behind the Map (PM-49).
  *
  * Against a real indexed fixture over a real loopback server, like the rest of
  * the viewer's API suite. The fixture is shaped to produce exactly the things

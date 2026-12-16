@@ -6,8 +6,8 @@ delivered (the #1500 report: 4 calls on a 2-call tier budget), and the tier's ca
 can only be *asked* for in prose the agent ignores.
 
 This document covers the state layer that fixes the "no idea" part — `src/mcp/explore-session-state.ts`
-(CG-17) — and the first thing built on it, cross-call source dedup
-(`src/mcp/explore-dedup.ts`, CG-18). Budget decay past the tier budget (CG-19) is the
+(PM-17) — and the first thing built on it, cross-call source dedup
+(`src/mcp/explore-dedup.ts`, PM-18). Budget decay past the tier budget (PM-19) is the
 other consumer.
 
 ## What is recorded
@@ -64,7 +64,7 @@ client spells itself is discarded, not trusted: it decides what a later call may
 call, 24 ranges per file, 4 calls in the view handed to a call.
 
 Every bound caps **detail**. `callCount` and `responseBytes` keep counting past eviction —
-decay (CG-19) reads the count, and a bound that reset it would make decay reset itself
+decay (PM-19) reads the count, and a bound that reset it would make decay reset itself
 every 8 calls.
 
 ## Which way to be wrong
@@ -82,7 +82,7 @@ sections are never recorded.
 
 ## Inspecting it
 
-The CG-4 diagnostic (`PROJECTMAP_EXPLORE_DEBUG`, see
+The PM-4 diagnostic (`PROJECTMAP_EXPLORE_DEBUG`, see
 [explore-budget-allocation.md](./explore-budget-allocation.md)) carries a `session` block
 on every report:
 
@@ -98,7 +98,7 @@ distinguishable.
 
 ---
 
-# Cross-call dedup (CG-18)
+# Cross-call dedup (PM-18)
 
 A call that would re-send source an earlier call already delivered sends a **pointer**
 instead. Never a bare omission: an insufficient-feeling response is precisely what sends an
@@ -149,7 +149,7 @@ fetches it whole.
 
 Two channels, both of which move bytes toward files the agent has NOT seen:
 
-- **`sourceSpent`** — a deduped file spends less, so CG-21's carry-forward pool hands the
+- **`sourceSpent`** — a deduped file spends less, so PM-21's carry-forward pool hands the
   difference down the rank order, and `headroom` grows for every file after it.
 - **the `maxFiles` slot** — a fully back-referenced file does not consume one (the same
   treatment a cliffed file gets), so a file that would not have fit now renders.
@@ -158,9 +158,9 @@ Within a file, the shrink decision reads the **deduped** length: shrinking a clu
 raw size would drop new symbols to make room for source that is not being sent.
 
 Spending rather than banking is what keeps the response the same *size* while raising the
-share of it the agent has never seen — and it is also why CG-20 found residual context
+share of it the agent has never seen — and it is also why PM-20 found residual context
 occupancy **flat**. A design that spends every reclaimed byte cannot lower the byte count;
-what it lowers is the duplicate fraction of those bytes (−87% across CG-20's agent runs).
+what it lowers is the duplicate fraction of those bytes (−87% across PM-20's agent runs).
 Measured on two matched 3-call replays: client-go 44,740 → 46,957 unique source chars for a
 3.2% larger response, excalidraw 39,575 → 43,973 unique for a 5.4% **smaller** one. If the
 goal is ever restated as "fewer bytes," this is the one rule to reverse — and it needs its own
@@ -182,14 +182,14 @@ would otherwise have saved everything. That is the safe direction, and it is why
 duplicate ranges across calls" holds for every call that had anything new to say, rather
 than universally.
 
-CG-20 ran that gate on a real agent — client-go and excalidraw, both arms projectmap-on,
+PM-20 ran that gate on a real agent — client-go and excalidraw, both arms projectmap-on,
 n=3 and n=6 per arm. **Read = 0 in all 24 runs**, no `isError`, projectmap last in every run,
 and the "Read a file we returned" / "Read a file we did not return" buckets empty on both
 arms, with back-references demonstrably reaching the agent in 8 of the 9 multi-call runs. The
 guard never fired on a real query — the thinnest of those 21 calls still carried 12,011 chars
 of new source, so `newSourceChars === 0` was never reached and that threshold remains untested
 in the field; the numbers and the one bar that did not pass are in
-[`../benchmarks/explore-dedup-ab-cg20.md`](../benchmarks/explore-dedup-ab-cg20.md).
+[`../benchmarks/explore-dedup-ab-pm20.md`](../benchmarks/explore-dedup-ab-pm20.md).
 
 ## Coverage
 
@@ -205,7 +205,7 @@ ignored), the pointer's wording (names the file/spans/symbols, never says "omitt
 steers to Read), and then the seam — a real second call re-sends **no** line the first one
 sent, comes back with >20 lines the first call never sent (reclaimed budget, not a shrunken
 response), always contains real source however much the session holds, and reports its
-savings through the CG-4 diagnostic (`dedup.savedChars`, per-file `dedupSavedChars` /
+savings through the PM-4 diagnostic (`dedup.savedChars`, per-file `dedupSavedChars` /
 `dedupCovered`, `render: 'backref'`).
 
 Two things vitest cannot cover, verified by hand against `dist/`:

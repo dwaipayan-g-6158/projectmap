@@ -1,6 +1,6 @@
-# Agent A/B — cross-call explore dedup (epic CG-2 / task CG-20)
+# Agent A/B — cross-call explore dedup (epic PM-2 / task PM-20)
 
-**Date:** 2026-08-05 · **New:** `feature/CG-2` @ `7a7ea30` (CG-17 session state + CG-18 dedup)
+**Date:** 2026-08-05 · **New:** `feature/PM-2` @ `7a7ea30` (PM-17 session state + PM-18 dedup)
 · **Baseline:** `c65d56c` **by SHA** (main's tip when the epic branched) · **Harness:**
 `scripts/agent-eval/ab-new-vs-baseline.sh`, `--model sonnet --effort high`, **both arms
 projectmap-on**, `PROJECTMAP_NO_PROMPT_HOOK=1` on both.
@@ -12,7 +12,7 @@ session, so the gate is about risk first and win second.
 **Verdict: bars 1–3 pass cleanly and bar 4 is not met.** Read is **0 in all 24 runs of both
 arms**, nothing abandons, and the two failure buckets never fire once. Residual context
 occupancy is **flat** — and the measurement below shows it could never have been anything else,
-because CG-18's own acceptance requires reclaimed bytes to be **re-spent on files the agent has
+because PM-18's own acceptance requires reclaimed bytes to be **re-spent on files the agent has
 not seen** rather than banked. What the change actually moves is the *duplicate fraction* of
 that residual: **−87% across the agent runs**, −86%/−94% deterministic.
 
@@ -24,7 +24,7 @@ Recommendation: **keep**, with bar 4 restated. Reasoning and the counter-case in
 ## Method
 
 Dedup only exists inside one MCP session, so a single-call task cannot exercise it at all. Both
-targets were driven with the drill-down question from the CG-1/CG-22 A/B, which reliably
+targets were driven with the drill-down question from the PM-1/PM-22 A/B, which reliably
 produces a second and third explore whose symbol bags overlap the first:
 
 | Repo | Lang | Files | Tier | Question |
@@ -32,7 +32,7 @@ produces a second and third explore whose symbol bags overlap the first:
 | `kubernetes/client-go` | Go | 2,454 | medium (2 calls / 28K) | "how does a shared informer keep its cache in sync and deliver events?" |
 | `excalidraw/excalidraw` | TS/React | 672 | medium (2 calls / 28K) | "how does updating an element re-render the canvas on screen?" |
 
-Each prompt is wrapped `Use projectmap to answer: <question>` — identical on every arm, the CG-22
+Each prompt is wrapped `Use projectmap to answer: <question>` — identical on every arm, the PM-22
 wrapper. That is **not** a forced-Read-0: fallback stays free, which is exactly what bar 1
 measures.
 
@@ -44,20 +44,20 @@ highest — its baseline sequence duplicates ~21% of the source it serves.
 
 Three, because no single one answers the gate:
 
-- **CG-7 residual occupancy** and **CG-8 sufficiency buckets**, from the `feature/CG-3` copy of
+- **PM-7 residual occupancy** and **PM-8 sufficiency buckets**, from the `feature/PM-3` copy of
   `parse-run.mjs` (that branch is where all three feedback metrics live; this branch's copy
   predates them). Bars 2–4.
-- **A duplicate-residual measure**, written for this gate. CG-7's occupancy counts the chars of
+- **A duplicate-residual measure**, written for this gate. PM-7's occupancy counts the chars of
   projectmap results resident in the window but **cannot tell a byte the agent already holds from
   one it has never seen** — which is the only distinction dedup makes. This one reads the
   *rendered markdown* of every explore response in a run (so it measures both arms the same way;
-  the CG-4 diagnostic sidecar exists only on the new build), reconstructs the `(file, source
+  the PM-4 diagnostic sidecar exists only on the new build), reconstructs the `(file, source
   line)` pairs each call put in the window from the `<n>\t<text>` fences, and charges a line
   already delivered by an earlier call as a duplicate byte.
 
   It is deliberately **not** committed as a new `scripts/agent-eval/*.mjs`: a new file there
-  scores into the self-query eval fixture's own corpus and moves its numbers (the CG-15 observer
-  effect), and the natural home is `parse-run.mjs` **on `feature/CG-3`** beside the other three
+  scores into the self-query eval fixture's own corpus and moves its numbers (the PM-15 observer
+  effect), and the natural home is `parse-run.mjs` **on `feature/PM-3`** beside the other three
   metrics. Fold it in there; the rule above is the whole specification.
 
 ---
@@ -97,7 +97,7 @@ could not have removed more than 3.9% / 20.9% of the source in these two sequenc
 
 ### Explore latency — the change is not a slowdown
 
-Median of 5 replays of the 3-call sequence, per build (CG-18 adds a truncated SHA256 per served
+Median of 5 replays of the 3-call sequence, per build (PM-18 adds a truncated SHA256 per served
 slice, so this needed checking):
 
 | repo | baseline | new |
@@ -113,7 +113,7 @@ slice, so this needed checking):
 ## Agent A/B — the four bars
 
 `explore` = `projectmap_explore` calls · `cgResidual` = projectmap chars still resident at end of
-run, CG-7 · `dup%` = share of served source the agent had already been given.
+run, PM-7 · `dup%` = share of served source the agent had already been given.
 
 | repo | arm | n | explore | **Read** | Grep | cgResidual (med) | per call | dur (med) | **dup%** |
 |---|---|---|---|---|---|---|---|---|---|
@@ -153,8 +153,8 @@ the wrong thing) and **"Read a file we did not return"**. Over 40 answered explo
 | moved on / answered | 9 | 9 |
 
 The failure buckets are empty on both arms. The `explore again` difference is **one call** at
-n=21/19 — noise, and CG-1 already established that these are voluntary drill-downs after a
-complete answer, not insufficiency retries (which is why CG-19 was cut).
+n=21/19 — noise, and PM-1 already established that these are voluntary drill-downs after a
+complete answer, not insufficiency retries (which is why PM-19 was cut).
 
 ### Bar 4 — residual occupancy must actually drop · **NOT MET**
 
@@ -162,11 +162,11 @@ Per-run `cgResidual` is dominated by how many calls the agent chose to make, and
 1–3 calls on excalidraw. Normalising that out, **residual per explore call is flat**: +2.8% on
 client-go (9,641 vs 9,379), +1.6% on excalidraw (10,316 vs 10,158).
 
-This is **by construction, not by accident**. CG-18's acceptance says in as many words:
+This is **by construction, not by accident**. PM-18's acceptance says in as many words:
 "*Freed budget — bytes reclaimed by dedup should flow to files not yet shown, not shrink the
 response*," and `emitFileSection` implements exactly that (a fully-held file frees both its
 `sourceSpent` into the carry-forward pool and its `maxFiles` slot). A design that spends every
-reclaimed byte cannot lower the byte count. **CG-18's acceptance and CG-20's bar 4 are
+reclaimed byte cannot lower the byte count. **PM-18's acceptance and PM-20's bar 4 are
 mutually unsatisfiable**; that contradiction, not a defect in the dedup, is what this bar found.
 
 What the epic *does* move, measured on the same runs:
@@ -191,7 +191,7 @@ Kept in the record rather than smoothed:
   measurement cannot attribute it to the build either way**. client-go shows the same-sized gap
   (31s vs 27s) at an *identical* median call count. Treat as unresolved; a bigger n is the only
   thing that settles it.
-- **`dedup.savedChars` in the CG-4 diagnostic is a pre-clip figure and must not be read as
+- **`dedup.savedChars` in the PM-4 diagnostic is a pre-clip figure and must not be read as
   bytes kept out of the window.** On client-go call 2 it reports **11,450 saved** while the
   baseline actually re-served only **1,042** duplicate chars of that file — the suppressed
   ranges are measured against the *unclipped candidate* render, most of which the budget
@@ -201,7 +201,7 @@ Kept in the record rather than smoothed:
   `savedChars` will over-estimate the win by roughly 7×.
 - **client-go's baseline duplicated less than expected** (3.9% deterministic, 0–20.6% across
   runs). On that query `tools/cache/**` already dominates graph relevance, so the pre-dedup
-  render concentrated well on its own — the same reason CG-22 found only a small #1500 signal
+  render concentrated well on its own — the same reason PM-22 found only a small #1500 signal
   there.
 
 ---
@@ -213,13 +213,13 @@ Kept in the record rather than smoothed:
 | 1. Read must not increase | **PASS** — 0 Reads in 24/24 runs, both arms |
 | 2. No abandonment | **PASS** — 0 `isError`, projectmap last in every run, no call collapse |
 | 3. Buckets must not shift to "Read a file we returned" / "another explore" | **PASS** — both failure buckets empty on both arms |
-| 4. Residual occupancy actually drops | **NOT MET** — flat per call, and unreachable given CG-18's reallocation rule |
+| 4. Residual occupancy actually drops | **NOT MET** — flat per call, and unreachable given PM-18's reallocation rule |
 
 The epic's acceptance says *revert if bar 4 is not met, because the regression risk isn't worth
 a marginal win*. **The regression half of that premise was measured and is zero** — 24 runs, no
 Read, no abandonment, no bucket shift, back-references demonstrably reaching the agent. And bar
 4 is unreachable by construction, not unmet by underperformance: the byte ceiling it was aiming
-at is the baseline's duplicate fraction, 4–21%, and CG-18 was already accepted on the rule that
+at is the baseline's duplicate fraction, 4–21%, and PM-18 was already accepted on the rule that
 those bytes get **spent, not banked**.
 
 So: **keep the change, and restate the epic's metric** as the duplicate fraction of residual
@@ -230,11 +230,11 @@ This is a judgement call against the letter of bar 4, and it is cheap to reverse
 direction:
 
 - runtime: `PROJECTMAP_EXPLORE_DEDUP=0` disables dedup without a rebuild;
-- source: `git revert 7a7ea30 ab38d1f 4e94860 fc31b1e` removes CG-17 + CG-18 entirely;
+- source: `git revert 7a7ea30 ab38d1f 4e94860 fc31b1e` removes PM-17 + PM-18 entirely;
 - the third option, if occupancy really is the goal: **bank the reclaimed bytes instead of
-  re-spending them**, which reverses CG-18's freed-budget rule and buys at most the duplicate
+  re-spending them**, which reverses PM-18's freed-budget rule and buys at most the duplicate
   fraction above. That needs its own gate — it is a strictly *smaller* answer per call, which is
   the shape this task exists to be afraid of.
 
-Logs: `/tmp/cg20/ab-client-go`, `/tmp/cg20/ab-excalidraw`, `/tmp/cg20/ab-excalidraw-b2`
+Logs: `/tmp/pm20/ab-client-go`, `/tmp/pm20/ab-excalidraw`, `/tmp/pm20/ab-excalidraw-b2`
 (ephemeral — archive them if a distribution needs to stay reproducible).

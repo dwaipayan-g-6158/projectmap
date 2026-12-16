@@ -2,11 +2,11 @@
 /**
  * Diff two ProjectMap indexes of the SAME tree — typically a live,
  * incrementally-synced `.projectmap/projectmap.db` against a clean full rebuild
- * of the identical working tree (CG-33).
+ * of the identical working tree (PM-33).
  *
  * Non-destructive: it only reads. Rebuilding is the caller's job, so the live
  * index is never clobbered by the tool measuring it — the mistake that cost the
- * original CG-33 artifact.
+ * original PM-33 artifact.
  *
  *   # snapshot the live index BEFORE touching it
  *   cp .projectmap/projectmap.db /tmp/live.db
@@ -82,7 +82,7 @@ console.log(`  stale in live:     ${stale.length}  — ${byKind(stale)}`);
 console.log(`  TOTAL divergent:   ${divergent}  (${pct(divergent, rebuiltSet.size)}% of ${rebuiltSet.size})`);
 
 // Integrity checks — these separate "resolution went stale" (edges wrong, nodes
-// identical) from "residue accumulated" (duplicate/orphan rows). CG-33 is the
+// identical) from "residue accumulated" (duplicate/orphan rows). PM-33 is the
 // former: on the projectmap repo every check below was 0 on BOTH indexes.
 console.log('');
 console.log('integrity                        live   rebuilt');

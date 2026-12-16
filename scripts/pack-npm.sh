@@ -134,7 +134,7 @@ echo "[pack-npm] output: $NPM"
 # there would be swept into that loop the moment it existed.
 #
 # OFF by default. The package is prepared, versioned with the engine and
-# tested (CG-61), but publishing it is a decision the maintainer has not
+# tested (PM-61), but publishing it is a decision the maintainer has not
 # made — and `ui/package.json` still carries `"private": true`, which is what
 # actually stops an accidental `npm publish`. Set PROJECTMAP_PACK_UI=1 to build
 # the tarball; publishing it additionally means removing that flag.

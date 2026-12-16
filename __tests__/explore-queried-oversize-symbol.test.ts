@@ -3,7 +3,7 @@
  * share of the answer, and the block says where it was cut (#2486).
  *
  * `shrinkCluster` keeps the first-ranked member of an oversize cluster however
- * big it is and lets the ceiling window it (CG-30). Among members of one
+ * big it is and lets the ceiling window it (PM-30). Among members of one
  * importance, the shorter span ranked first. So in a file that is one long
  * function plus the line that calls it,
  *

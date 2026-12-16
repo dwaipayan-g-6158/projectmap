@@ -1,5 +1,5 @@
 /**
- * `GET /api/flow` — the call path behind the Flow strip (CG-50).
+ * `GET /api/flow` — the call path behind the Flow strip (PM-50).
  *
  * Against a real indexed fixture over a real loopback server, like the rest of
  * the viewer's API suite. The fixture is shaped to produce the four things this
@@ -155,7 +155,7 @@ export function describeRow(id: string): string {
 `
   );
 
-  // A registry whose call target is a string key (CG-51): one site whose key is
+  // A registry whose call target is a string key (PM-51): one site whose key is
   // a literal — so a candidate shortlist is possible — and one whose key is a
   // runtime value, where claiming a candidate would be a guess.
   write(
@@ -357,7 +357,7 @@ describe('GET /api/flow — a directed question', () => {
       expect(hop.source.drift).toBe(false);
       expect(hop.source.lines.length).toBeGreaterThan(0);
       expect(hop.source.lines.length).toBe(hop.source.to - hop.source.from + 1);
-      // Highlight rides with the slice and is line-for-line with it (CG-43).
+      // Highlight rides with the slice and is line-for-line with it (PM-43).
       expect(hop.source.highlight.lines).toHaveLength(hop.source.lines.length);
     }
   });

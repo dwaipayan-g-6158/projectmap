@@ -1,5 +1,5 @@
 /**
- * `projectmap ui` — the CLI face of the viewer server (CG-41).
+ * `projectmap ui` — the CLI face of the viewer server (PM-41).
  *
  * Exercised end-to-end against the built binary, because the things worth
  * pinning here are the ones that only exist once commander, the project

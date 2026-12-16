@@ -3315,7 +3315,7 @@ describe('Installer targets — opencode XDG config path (#535)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Copilot family — copilot-vscode / copilot-cli / copilot-jetbrains (CG-5)
+// Copilot family — copilot-vscode / copilot-cli / copilot-jetbrains (PM-5)
 //
 // The registry-driven contract suite above covers the shared surface
 // (install/idempotency/sibling/uninstall/printConfig). These pin the

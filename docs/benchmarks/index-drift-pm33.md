@@ -1,4 +1,4 @@
-# Index drift: incremental sync vs. full rebuild (CG-33)
+# Index drift: incremental sync vs. full rebuild (PM-33)
 
 Measured 2026-08-06. A live, auto-sync-maintained index **does not converge** to
 a clean full rebuild of the identical working tree. On projectmap's own repo,
@@ -218,7 +218,7 @@ ambient-types file carried graph mass **0.24750** on the drifted index vs
 drifted index it took **60.7%** of an explore envelope and starved the file the
 agent had actually named by symbol, which rendered **251 chars of a 10,970
 reservation**. After a full re-index — no code change — the same query answers
-correctly. That incident is what prompted this measurement; see CG-24.
+correctly. That incident is what prompted this measurement; see PM-24.
 
 Severity scales with churn and index age. projectmap's own repo shows 4.3%;
 a repo under heavier active development plausibly drifts further.

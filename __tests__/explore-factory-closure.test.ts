@@ -1,5 +1,5 @@
 /**
- * Regression gate for the FACTORY-CLOSURE file shape (task CG-27).
+ * Regression gate for the FACTORY-CLOSURE file shape (task PM-27).
  *
  * A `createFoo()` that returns an object of closures spans almost all of its
  * file, so its indexed range is an ENVELOPE around every symbol the query
@@ -7,17 +7,17 @@
  * module-pattern JS and Zustand's `create((set, get) => ({ … }))` are all
  * written this way, so it is a shape rather than a one-repo quirk.
  *
- * CG-27 asked whether the >50%-of-file envelope drop — which fires for `class`,
+ * PM-27 asked whether the >50%-of-file envelope drop — which fires for `class`,
  * `struct`, `interface` and friends but not for `function`/`method` — should be
  * extended to cover it. **Measured, it should not**, and the issue was closed as
- * obsolete: `docs/benchmarks/explore-factory-closure-cg27.md` has the numbers.
+ * obsolete: `docs/benchmarks/explore-factory-closure-pm27.md` has the numbers.
  * Two independent mechanisms already absorb the shape:
  *
  *   - `shrinkCluster` orders members by (importance desc, SIZE ASC) and refuses
  *     any member that overruns the cap once something is kept, so a file-spanning
  *     member is only ever selected when it is the sole member of the top
  *     importance tier;
- *   - when it IS selected, CG-30 windows it on whole lines rather than emitting
+ *   - when it IS selected, PM-30 windows it on whole lines rather than emitting
  *     it whole, so the file still delivers bounded, readable source.
  *
  * Dropping the range instead SPLITS the file into several clusters, and only the
@@ -45,7 +45,7 @@ const FACTORY = 'createDashboardStore';
 /** Prose the way a newcomer asks it, naming two of the closures inside. */
 const QUERY = 'how does the dashboard store refresh its metrics and apply a filter';
 
-describe('CG-27 — a factory-closure file delivers the closures inside it', () => {
+describe('PM-27 — a factory-closure file delivers the closures inside it', () => {
   let testDir: string;
   let cg: ProjectMap;
   let response: string;
@@ -55,7 +55,7 @@ describe('CG-27 — a factory-closure file delivers the closures inside it', () 
   let sourceLines: string[];
 
   beforeAll(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cg27-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pm27-'));
     fs.cpSync(FIXTURE_SRC, testDir, { recursive: true });
     fs.rmSync(path.join(testDir, '.projectmap'), { recursive: true, force: true });
 
@@ -135,7 +135,7 @@ describe('CG-27 — a factory-closure file delivers the closures inside it', () 
     it('delivers most of the closures, spread across the file', () => {
       const inner = innerClosures();
       const hit = inner.filter((n) => delivered.has(n.startLine));
-      // Measured on the `feature/CG-24` tip: 7 of 11. The bar is half, so ordinary
+      // Measured on the `feature/PM-24` tip: 7 of 11. The bar is half, so ordinary
       // budget movement does not fail the suite, but losing the closures does.
       expect(hit.length).toBeGreaterThanOrEqual(Math.ceil(inner.length / 2));
       // Not one contiguous head window off the top of the factory: the whole

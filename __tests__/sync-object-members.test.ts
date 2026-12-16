@@ -7,7 +7,7 @@
  * itself when it names none. The caller's file is unchanged, and an edit that
  * adds, drops or rebinds a member (`{ foo }` to `{ foo, bar }`, `{ bar }` to
  * `{ bar: baz }`) declares no name, so neither the definition-delta rebind
- * (CG-33) nor any other sync pass re-opened the call: it kept its old target
+ * (PM-33) nor any other sync pass re-opened the call: it kept its old target
  * until the caller changed or the project was indexed again.
  *
  * Each case indexes the first tree, edits it, syncs, and compares the graph

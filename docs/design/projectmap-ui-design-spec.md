@@ -1,6 +1,6 @@
 # projectmap ui — design specification
 
-Authoritative visual + interaction spec for the `projectmap ui` viewer (epics CG-39 → CG-48 → CG-56).
+Authoritative visual + interaction spec for the `projectmap ui` viewer (epics PM-39 → PM-48 → PM-56).
 Companion to the design proposal ("Reading the graph") and the
 interactive prototype; the prototype's stylesheet is appended verbatim at the end and is the source of truth
 for every measurement below. Screenshots: `ProjectMap/projectmap-web-prototype/screenshots/`.
@@ -64,7 +64,7 @@ media/`[data-theme]` block. `body { background: var(--paper); color: var(--ink) 
   name on its own line weight 600; **call-site link** = `--accent`, underline `--accent-line`, offset 3px, hover/hot fill
   `--accent-soft`; uncertain link = `--ink-2`, dotted underline `--ink-4`; link to a symbol outside the index = `--ink-2`,
   underline `--rule-soft`, not clickable.
-  - *As built (CG-43) — comments are `--code-comment`, not `--ink-3`.* `--ink-3` measures 3.46:1 on `--paper` and 3.00:1 on
+  - *As built (PM-43) — comments are `--code-comment`, not `--ink-3`.* `--ink-3` measures 3.46:1 on `--paper` and 3.00:1 on
     the hot-line tint `--accent-soft`, both under the 4.5:1 that 12.5px body text needs. `--code-comment` is the smallest
     step along the same warm-grey ramp that clears 4.5:1 on every background a code line can have (`#6a675d` light —
     paper 5.23, paper-2 4.92, accent-soft 4.53; `#8e8b81` dark — 5.36 / 5.10 / 4.51) while staying quieter than the
@@ -142,7 +142,7 @@ Grid **300px | minmax(480px,1fr) | 300px**: Imported by · outline (source order
 File rows 12px mono, 5px 14px padding, `--rule-faint` separators; files outside the index in `--ink-3`, not clickable.
 Header: file glyph, basename as h1, `lang · KB · N symbols · generated`, full path.
 
-**As built (phase 1, CG-46).** The two rails count **dependencies**, not import statements —
+**As built (phase 1, PM-46).** The two rails count **dependencies**, not import statements —
 `getFileDependencies` / `getFileDependents`, every cross-file edge except `contains`. The prototype
 drew `imports` edges alone, and on this repo that understates the answer: `src/graph/traversal.ts`
 imports two files and depends on four (it reaches `src/resolution/lru-cache.ts` through a call no
@@ -158,7 +158,7 @@ windowed above 250 rows (this repo's own fixtures hold a 1,681-symbol `.d.ts`); 
 live together in `ui/src/lib/file-model.ts`. Keyboard: ↑/↓ within a pane, ←/→ across the three
 panes, Enter follows; `?hl=<line>` selects the DEEPEST outline row whose range holds the line.
 
-**Whole-file source, as built (phase 2, CG-52).** `?src=1` on the same route. Four columns inside
+**Whole-file source, as built (phase 2, PM-52).** `?src=1` on the same route. Four columns inside
 one scroller: sticky outline rail (240px, only at ≥ 1400px) | arcs 56px | source | callee rail 320px.
 The line grid, the 6x6 ports and the accent call-site links are the Symbol view's, unchanged — what
 differs is that **line positions are arithmetic, not measured**: every line is exactly 20px and sits
@@ -189,7 +189,7 @@ heuristic dasharray `5 3`. End cap: **240px**, dashed `--rule-soft` border, 12px
 (form, key, line) + uncertain continuations. In the real build the strip is a Svelte Flow canvas laid out left→right with the
 same card/link visuals.
 
-**End cap, as built (phase 2, CG-51).** Shown only when a flow does not reach everything the question named —
+**End cap, as built (phase 2, PM-51).** Shown only when a flow does not reach everything the question named —
 a connected answer has no boundary to announce. 240px, 1px dashed `--rule-soft`, padding 12px, 12px/1.45 `--ink-2`,
 joined to the card it hangs off by an 86px `2 4` dotted link labelled "end of static path" with **no arrowhead**
 (an arrow would point at a continuation). Content: "**Where the graph stops.**" then, per dispatch site, the form and
@@ -230,7 +230,7 @@ Results panel under the input: 1px `--ink` border, max-height 420px; group heade
 rows grid `18px | 1fr | auto`, 6px 10px, `--rule-faint` separators, selected/hover `--press`; name 12.5px mono + signature 11.5px mono
 `--ink-3` + location 11px mono. Flow grammar: "how does X reach Y", "X -> Y", "X → Y".
 
-**As built (phase 1, CG-45).** Group headers are the result's KIND — `Methods`, `Functions`,
+**As built (phase 1, PM-45).** Group headers are the result's KIND — `Methods`, `Functions`,
 `Classes`, `Files` — a group appearing where its best result did, so flattening the groups
 reproduces the ranking ↑/↓ walks. The prototype's two-group split (`Flow` / `Symbols & files`)
 waits for the Flow view: a flow question is recognised now, but until there is a path to draw it
@@ -244,7 +244,7 @@ worker entry, a script — ranked by calls × the number of other files they rea
 how many other files each reaches), and the most depended-on symbols. Each section says what it is
 derived from, never that a file IS the entry point.
 
-**Entry points as a screen (CG-54, `#/entry`).** The same payload at full length, drawn with the
+**Entry points as a screen (PM-54, `#/entry`).** The same payload at full length, drawn with the
 caller rail's file-group + row shapes (`.filegroup` padding `10px 14px 4px`, path 11px mono
 `--ink-3` with the count in `--ink-2`; rows grid `16px | 1fr`, name 12.5px mono, meta 11px
 `--ink-3`), section headings 600 15px sentence-case with the count — and the detected framework —
@@ -266,7 +266,7 @@ In the search palette, entry points that mention the query appear **last**, unde
 search above may already have found, and a route row here names its HANDLER, which a `/api/search`
 hit on the same URL cannot. Rows whose target is already in the results are dropped.
 
-### 3.8 Drift banner and live refresh (CG-53)
+### 3.8 Drift banner and live refresh (PM-53)
 Drift banner: full-width block above the code, `--paper-2` fill, 1px `--rule-soft` border, padding `8px 12px`, 12.5px `--ink-2`, leading
 "⚠" glyph in `--ink-3`. **Never amber** — amber is the untested badge's colour and nothing else's — and never a modal.
 Toast: `--ink` fill, `--paper` text, 12.5px, `8px 14px`, bottom-centre, 2.6 s, one at a time.
@@ -290,7 +290,7 @@ Three banner variants, because what follows the dash is what the screen actually
 
 Measured: banner 360 ms after a save; toast 440 ms after `projectmap sync` returns; 0 requests in 4 idle seconds.
 
-### 3.9 Export (CG-55)
+### 3.9 Export (PM-55)
 "Copy image" and "Download SVG" on the Flow strip's header and in the Map's side panel. The image renders the **light** theme
 whatever the viewer is set to, at **2x** device pixels for the raster, with **24px** of `--paper` padding around the drawing and a
 "ProjectMap" mark in 11px `--mono` `--ink-3` at the bottom right; a caption in the same type sits at the bottom left, naming the path
@@ -322,7 +322,7 @@ Measured on this repository: `execute -> rowToFileRecord` (8 hops) exports 3690x
 16-module map exports 566x1077 and reproduces the on-screen picture exactly (16 boxes, 52 links, 9 layer rules, both band labels;
 with `src/index.ts` selected, 15 links and 4 dimmed boxes, matching the canvas).
 
-### 3.10 Type hierarchy (CG-58)
+### 3.10 Type hierarchy (PM-58)
 Sits in the Symbol view between the header and the source block, above the members outline, for classes, interfaces, structs,
 traits, protocols, enums, unions and type aliases — and only when the type has an `extends`/`implements` edge in some direction.
 A vertical tree: **row height 24px**, names 12.5px mono with kind glyphs, ancestors above at **indent 0** (farthest first, so the
@@ -342,7 +342,7 @@ Nothing in the engine emits an `overrides` edge, so this is a NAME match inside 
 says so. It is deliberately blind to signatures — an overload set would need type resolution the graph does not have.
 Layout is arithmetic (row height × index): no `ResizeObserver`, no measurement, same payload → same picture.
 
-### 3.11 Dead code and islands (CG-59)
+### 3.11 Dead code and islands (PM-59)
 A screen (`#/dead`, `?exported=1`) and a mark on the Map.
 
 **The list.** Symbols no import, call or reference in the index reaches, ranked largest first and grouped by file with the
@@ -384,7 +384,7 @@ classes that do write the interface out), names the language calls by itself, ve
 islands — the Map's job, not this list's), names the resolver failed to resolve somewhere, names shared with a symbol that IS
 referenced, and — the only rule that reads a file — names written more than once in a file that can reach them.
 
-### 3.12 Saved trails (CG-60)
+### 3.12 Saved trails (PM-60)
 A **Save trail** button on the trail bar, and a list of what was saved on the empty screen and the entry-points panel.
 The viewer's only write.
 
@@ -805,7 +805,7 @@ its rows), and one `in order` reading per framework in `ui-steps-api-servers.tes
   hidden handles for port spreading, local selection state ); `@dagrejs/dagre` only as a
   fallback if crossing quality demands it (never ELK). Symbol view = DOM + one SVG overlay (`ResizeObserver` re-layout).
 - Syntax classification comes off **the engine's own tree-sitter parse** — no highlighter dependency, no second grammar set.
-  - *As built (CG-43, replaced in CG-57).* The first cut ran Shiki with 56 pruned TextMate grammars in `dist/textmate/`. That is
+  - *As built (PM-43, replaced in PM-57).* The first cut ran Shiki with 56 pruned TextMate grammars in `dist/textmate/`. That is
     gone: `@shikijs/*` is off the dependency list, `scripts/prune-grammars.mjs` and `npm run build:textmate` are deleted, and
     `scripts/check-ui-build.mjs` now asserts the tree-sitter grammars in `dist/extraction/wasm/` instead. A `.ts` file is read by
     exactly the grammar that decided what its symbols are, so the viewer and the graph can never disagree about it.
@@ -829,11 +829,11 @@ its rows), and one `in order` reading per framework in `ui-steps-api-servers.tes
   - Measured on this machine, 3 000 lines cold: **TypeScript 24–41 ms** (it was ~700 ms under Shiki, whose TS grammar cost 5–7×
     every other one), Go ~30 ms, Python 25–29 ms, and Rust/Ruby/PHP/C#/Swift 14–27 ms. Slices are still cached by content hash +
     range, so a re-render (resize, theme flip, stepping back through the trail) is a map lookup. Side-by-side parity screenshots
-    for the eight gate languages: `docs/design/cg57-highlighting-parity/`.
+    for the eight gate languages: `docs/design/pm57-highlighting-parity/`.
 - No native modules; no runtime dependency for the UI itself; the CLI serves **`dist/viewer/`** over `node:http`, loopback only.
   (Not `dist/ui/` — `src/ui/` is the engine's *terminal* ui and tsc already compiles it there; see `ui/README.md`.)
 
-### 4.1 The component library (`@dwaipayan-g-6158/projectmap-ui`, CG-61)
+### 4.1 The component library (`@dwaipayan-g-6158/projectmap-ui`, PM-61)
 The same `ui/src` tree builds a second way — `svelte-package` into `ui/dist` — so a host application renders the Symbol view, the Flow
 strip, the Map and the type-hierarchy tree over its own in-process engine reads without forking a component. One tree, because a fork is a second answer to
 the same question about the same graph.

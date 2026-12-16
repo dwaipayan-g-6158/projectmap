@@ -6,7 +6,7 @@
  * element={<Docs />} />` — binds to the component that module exports, and to
  * the declaration while the module is missing or exports none (#2400). The
  * reference resolved either way, so nothing parked it for the failed-ref
- * retry, and the rebind of the names a sync adds (CG-33) only reaches it when
+ * retry, and the rebind of the names a sync adds (PM-33) only reaches it when
  * the module's component is named like the declaration. So a module added,
  * given its default export, or switched to another component after the router
  * was indexed left the route on its old answer until the router file changed.

@@ -1,5 +1,5 @@
 /**
- * The whole-file view's geometry (CG-52), tested without a browser.
+ * The whole-file view's geometry (PM-52), tested without a browser.
  *
  * Everything on that screen — where a line sits, which lines are rendered,
  * which page has to be fetched, where a rail row lands, what an arc's path is —

@@ -197,7 +197,7 @@ export class MCPSession {
   private explicitProjectPath: string | null;
   /**
    * What `projectmap_explore` has already returned to THIS client, per project
-   * (CG-17). Owned by the session, not the engine: the daemon shares one engine
+   * (PM-17). Owned by the session, not the engine: the daemon shares one engine
    * (and one ToolHandler, and a pool of worker threads) across every connected
    * client, so state kept over there would blend two agents' histories and let
    * one session's calls suppress source the other has never seen. It dies with
@@ -237,7 +237,7 @@ export class MCPSession {
   }
 
   /**
-   * This session's explore call history (CG-17). Exposed so tests can assert
+   * This session's explore call history (PM-17). Exposed so tests can assert
    * that two sessions on one daemon keep separate state; nothing in the server
    * reaches for another session's copy.
    */

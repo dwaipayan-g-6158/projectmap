@@ -1,5 +1,5 @@
 /**
- * `GET /api/filecode` — everything the whole-file view draws (CG-52).
+ * `GET /api/filecode` — everything the whole-file view draws (PM-52).
  *
  * Against a real indexed fixture over a real loopback server, like the rest of
  * the viewer's API suite. The fixture is shaped around the four claims this

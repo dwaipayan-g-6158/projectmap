@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Per-file reservation-vs-delivered sweep for `projectmap_explore` (CG-36).
+ * Per-file reservation-vs-delivered sweep for `projectmap_explore` (PM-36).
  *
  * `probe-suite-envelope.mjs` answers "how much source did the response deliver";
  * this answers the question one level down — "did the bytes go to the files that
- * earned them". The CG-36 defect was invisible to the envelope probe because the
+ * earned them". The PM-36 defect was invisible to the envelope probe because the
  * envelope stayed full: a rank-#3 file spent 24% of its reservation, the slack
  * carried forward exactly as designed, and a far weaker file spent 3.5x its own.
  * The response looked healthy; the ANSWER-bearing file had been starved.
@@ -14,10 +14,10 @@
  * spends well over its own. Either alone is legitimate — a small file simply has
  * less to say, and carry-forward is the mechanism that hands its slack down.
  *
- * Numbers come from the CG-4 diagnostic (`PROJECTMAP_EXPLORE_DEBUG`), so this
+ * Numbers come from the PM-4 diagnostic (`PROJECTMAP_EXPLORE_DEBUG`), so this
  * measures the shipping allocator rather than re-deriving shares from markdown.
  *
- * Usage (needs a current `npm run build`, and full-REBUILT indexes — CG-33):
+ * Usage (needs a current `npm run build`, and full-REBUILT indexes — PM-33):
  *   node scripts/agent-eval/probe-file-spend.mjs
  *   node scripts/agent-eval/probe-file-spend.mjs --json > /tmp/new.json
  *   node scripts/agent-eval/probe-file-spend.mjs --baseline /tmp/base.json
@@ -33,7 +33,7 @@ import { pathToFileURL } from 'node:url';
 
 const CORPUS = process.env.CORPUS ?? '/tmp/projectmap-corpus';
 
-/** Same six repos and queries the CG-30/CG-31/CG-26 envelope tables use. */
+/** Same six repos and queries the PM-30/PM-31/PM-26 envelope tables use. */
 const SUITE = [
   { id: 'django', q: 'How does a QuerySet turn into SQL and fetch rows from the database?' },
   { id: 'excalidraw', q: 'How does updating an element re-render the canvas on screen?' },

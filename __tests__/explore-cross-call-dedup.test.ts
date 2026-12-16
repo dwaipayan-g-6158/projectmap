@@ -1,5 +1,5 @@
 /**
- * Cross-call source dedup (CG-18).
+ * Cross-call source dedup (PM-18).
  *
  * A later `projectmap_explore` call in a session must not re-send source an
  * earlier call already delivered — but every byte it withholds has to be
@@ -241,7 +241,7 @@ describe('a second call against a real index', () => {
   beforeAll(async () => {
     previousDedup = process.env.PROJECTMAP_EXPLORE_DEDUP;
     process.env.PROJECTMAP_EXPLORE_DEDUP = '1';
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cg18-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pm18-'));
     fs.cpSync(FIXTURE_SRC, testDir, { recursive: true });
     fs.rmSync(path.join(testDir, '.projectmap'), { recursive: true, force: true });
     normalizeLineEndings(testDir);
@@ -410,8 +410,8 @@ describe('a second call against a real index', () => {
     }
   }, 120_000);
 
-  it('reports the reclaimed bytes through the CG-4 diagnostic', async () => {
-    const sidecar = path.join(testDir, 'cg18-diagnostic.jsonl');
+  it('reports the reclaimed bytes through the PM-4 diagnostic', async () => {
+    const sidecar = path.join(testDir, 'pm18-diagnostic.jsonl');
     const session = new ExploreSessionState();
     const previous = process.env.PROJECTMAP_EXPLORE_DEBUG;
     process.env.PROJECTMAP_EXPLORE_DEBUG = sidecar;

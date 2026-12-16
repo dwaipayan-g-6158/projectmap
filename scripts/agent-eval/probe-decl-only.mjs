@@ -1,25 +1,25 @@
 #!/usr/bin/env node
 /**
- * CG-28 measurement probe — what a DECLARATION-ONLY file takes from an explore
+ * PM-28 measurement probe — what a DECLARATION-ONLY file takes from an explore
  * envelope, with and without a generated banner.
  *
  * The issue was filed because a Wrangler `worker-configuration.d.ts` scored 49
  * at `pen 1.00` and took 60.7% of an envelope on generic identifier overlap
  * (`ReadableStream`, `Body`, `ImageMetadata`, `Message`, …) with a prose query.
- * CG-25 has since taught `GENERATED_CONTENT_PATTERNS` the Wrangler banner, so
+ * PM-25 has since taught `GENERATED_CONTENT_PATTERNS` the Wrangler banner, so
  * the first thing to measure is whether that alone settles it — it does, and
- * this probe quantifies it. What CG-25 does NOT cover is a declaration-only file
+ * this probe quantifies it. What PM-25 does NOT cover is a declaration-only file
  * that carries no banner at all: a hand-maintained ambient `.d.ts`, vendored
  * typings, module augmentation. This probe puts both shapes in ONE fixture
  * against ONE envelope so the banner is the only difference between them.
  * (`.pyi` is not an indexed extension, so Python stubs never enter the graph.)
  *
  * Findings and the full regression evidence:
- * `docs/benchmarks/explore-declaration-only-cg28.md`.
+ * `docs/benchmarks/explore-declaration-only-pm28.md`.
  *
  * Fixture: `__tests__/fixtures/ambient-decls-ts/` — an upload path (route →
  * stream → metadata → queue) competing with:
- *   types/worker-configuration.d.ts  declaration-only, Wrangler banner (CG-25)
+ *   types/worker-configuration.d.ts  declaration-only, Wrangler banner (PM-25)
  *   types/platform-shims.d.ts        declaration-only, hand-written, NO banner
  *   src/storage/types.ts             declaration-only but IMPORTED — the control
  *                                    that must never be damped
@@ -28,7 +28,7 @@
  *   both          as committed — the controlled comparison
  *   strip-banner  the banner is deleted from worker-configuration.d.ts, so the
  *                 two declaration files differ in NOTHING the ranker can see;
- *                 the delta against `both` is exactly what CG-25 buys
+ *                 the delta against `both` is exactly what PM-25 buys
  *
  * Usage (needs a current `npm run build`):
  *   node scripts/agent-eval/probe-decl-only.mjs

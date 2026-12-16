@@ -1,4 +1,4 @@
-# tail-render-ts — CG-38
+# tail-render-ts — PM-38
 
 An agent-named symbol sitting in the TAIL of a large file must render.
 
@@ -9,7 +9,7 @@ any individual line — that the fixture exists to hold:
 | | line | why it matters |
 |---|---|---|
 | `QueuedMessage` (interface) | 70 | the DECOY. Same stem as the query token, near the top, cheap to render — it is what the broken build returned *instead of* the functions. |
-| `createSessionStore` (function) | 104–1417 | the ENVELOPE. Spans ~92% of the file, and `function` is deliberately **not** in `ENVELOPE_KINDS` (CG-27), so every symbol inside merges into ONE cluster that must then be shrunk and trimmed. |
+| `createSessionStore` (function) | 104–1417 | the ENVELOPE. Spans ~92% of the file, and `function` is deliberately **not** in `ENVELOPE_KINDS` (PM-27), so every symbol inside merges into ONE cluster that must then be shrunk and trimmed. |
 | `handleStreamMessage` | ~554 | a 290-line god-method in the middle, so the head of the file has plenty to spend the budget on. |
 | `queueMessage` | 1088 | TARGET. Past line 1,000. |
 | `removeQueuedMessage` | 1096 | TARGET. |
@@ -36,4 +36,4 @@ lines — the fixture-shape assertions in
 
 Gate: `__tests__/explore-named-symbol-render.test.ts`.
 Probe: `node scripts/agent-eval/probe-named-symbol.mjs`.
-Numbers: `docs/benchmarks/explore-tail-render-cg38.md`.
+Numbers: `docs/benchmarks/explore-tail-render-pm38.md`.

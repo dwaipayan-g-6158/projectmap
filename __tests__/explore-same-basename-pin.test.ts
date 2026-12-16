@@ -172,7 +172,7 @@ function helperSource(): string {
 let dir: string;
 let cg: ProjectMap;
 
-/** One explore call plus the CG-4 diagnostic for it. */
+/** One explore call plus the PM-4 diagnostic for it. */
 async function explore(query: string): Promise<{ text: string; report: ExploreDiagnosticReport }> {
   const sidecar = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-same-basename-diag-')), 'r.jsonl');
   const previous = process.env.PROJECTMAP_EXPLORE_DEBUG;

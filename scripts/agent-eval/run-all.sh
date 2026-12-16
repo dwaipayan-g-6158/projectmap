@@ -9,9 +9,9 @@
 # Each headless arm reports the three feedback metrics (parse-run.mjs prints all
 # three under every run, and compare-arms.mjs puts the arms side by side at the
 # end when both ran):
-#   residual context occupancy (CG-7)  window still held by the arm's retrieval
-#   explore sufficiency        (CG-8)  was the response ENOUGH — the agent's next act
-#   allocation efficiency      (CG-9)  share of returned bytes the answer cited
+#   residual context occupancy (PM-7)  window still held by the arm's retrieval
+#   explore sufficiency        (PM-8)  was the response ENOUGH — the agent's next act
+#   allocation efficiency      (PM-9)  share of returned bytes the answer cited
 # docs/benchmarks/agent-eval-feedback-metrics.md is the entry point; the three
 # per-metric docs it links carry the caveats.
 #

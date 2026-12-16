@@ -1,5 +1,5 @@
 /**
- * The `projectmap ui` read-only JSON API (CG-42).
+ * The `projectmap ui` read-only JSON API (PM-42).
  *
  * Everything runs against a real indexed fixture project over a real loopback
  * server — no mocks — because the properties worth pinning are the ones that
@@ -259,7 +259,7 @@ afterAll(async () => {
 describe('GET /api', () => {
   it('lists the endpoints it answers', async () => {
     const body = await getJson('/api');
-    // Not a blanket claim any more (CG-60): saved trails are the one thing
+    // Not a blanket claim any more (PM-60): saved trails are the one thing
     // this server writes, and it names it rather than implying there is none.
     expect(body.readOnly).toBe(false);
     expect(body.writes).toEqual(['POST /api/trails', 'DELETE /api/trails/<id>']);

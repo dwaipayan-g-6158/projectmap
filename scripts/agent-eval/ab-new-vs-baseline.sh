@@ -7,9 +7,9 @@
 #
 # Each run reports the tool mix AND the three feedback metrics; compare-arms.mjs
 # then puts both arms side by side:
-#   residual context occupancy (CG-7)  window still held by the arm's retrieval
-#   explore sufficiency        (CG-8)  was the response ENOUGH — the agent's next act
-#   allocation efficiency      (CG-9)  share of returned bytes the answer cited
+#   residual context occupancy (PM-7)  window still held by the arm's retrieval
+#   explore sufficiency        (PM-8)  was the response ENOUGH — the agent's next act
+#   allocation efficiency      (PM-9)  share of returned bytes the answer cited
 # This is the harness those metrics were built for: both arms are projectmap-on,
 # so every one of them is measuring the retrieval change rather than adoption.
 # docs/benchmarks/agent-eval-feedback-metrics.md is the entry point; the three

@@ -296,7 +296,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
   // new session starts), these would otherwise hang forever; we re-serve them
   // in-process so the host always gets a reply.
   const inflight = new Map<unknown, string>();
-  // Explore call history for the ONE host connection this proxy serves (CG-17).
+  // Explore call history for the ONE host connection this proxy serves (PM-17).
   // Only the daemon-unavailable fallback below uses it; when the daemon is up,
   // the tracking happens on the daemon's own MCPSession.
   const exploreSession = new ExploreSessionState();

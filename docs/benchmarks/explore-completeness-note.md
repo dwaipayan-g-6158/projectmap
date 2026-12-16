@@ -37,7 +37,7 @@ flag. The last sentence also offered Read, which explore output must never do.
 
   Elided methods are offered as `Owner.member` (django has 110 `as_sql`s). Containers are never
   offered, because a class too big for one section comes back trimmed on a follow-up too.
-- **Fitted like the rest of the epilogue (CG-26), in `fitExploreEpilogue`.** The note comes in
+- **Fitted like the rest of the epilogue (PM-26), in `fitExploreEpilogue`.** The note comes in
   three sizes: with names, with files, and generic. The generic one (≈340 chars) is shorter than
   the line it replaced (401). A complete-source note keeps its old precedence. A trimmed note
   yields to the pointer list, which names files the response does not show at all, while a

@@ -123,13 +123,13 @@ overwrites `/tmp/ab-readme` on every campaign, so the logs sitting there are not
 the ones swept above. Pooling the 14 with-arm sessions on disk as of 2026-08-05
 gives `explore again 47 (76%) · Read a file we returned 1 (2%) · Read a file we
 did not return 1 (2%) · Grep/Glob 0 (0%) · moved on 13 (21%)` over the same 62
-calls — checked against both the CG-8-era classifier and the current one, which
-agree exactly, so the classifier did not move under it. **CG-13 re-establishes
+calls — checked against both the PM-8-era classifier and the current one, which
+agree exactly, so the classifier did not move under it. **PM-13 re-establishes
 the 7-repo baseline from a single campaign with all three metrics wired**; treat
 that as the number to compare against, and archive a campaign's logs elsewhere
 if you want a distribution to stay reproducible.
 
-**`cg22/ab-express/run-baseline-1` — the allocation bucket, by hand.** Sequence:
+**`pm22/ab-express/run-baseline-1` — the allocation bucket, by hand.** Sequence:
 explore *"res.send Content-Type ETag generation"* → explore *"response.js
 res.send function body"* → `Read /…/t-base/lib/response.js`. The second explore
 returned `lib/response.js`, and the agent read it anyway → `explore again`, then
@@ -137,7 +137,7 @@ returned `lib/response.js`, and the agent read it anyway → `explore again`, th
 showing up as a bucket instead of as a hunch. The new-build arm of the same
 question: one explore, `moved on / answered`, 100% sufficient.
 
-**`cg15/ab-express/run-new-2` — the same verdict on a longer run.** Four
+**`pm15/ab-express/run-new-2` — the same verdict on a longer run.** Four
 explores; the fourth returned `lib/utils.js` and the agent then read
 `/…/t-new/lib/utils.js` at `offset: 195`. Right file, wrong window.
 

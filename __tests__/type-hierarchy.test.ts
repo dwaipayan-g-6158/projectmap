@@ -1,5 +1,5 @@
 /**
- * The type hierarchy (CG-58) — the walk, the fan, and the tree the viewer draws.
+ * The type hierarchy (PM-58) — the walk, the fan, and the tree the viewer draws.
  *
  * The walk half runs against a real indexed fixture rather than a stubbed
  * `ProjectMap`: the properties worth pinning are ones only a real index has —

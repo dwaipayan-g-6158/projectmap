@@ -1,5 +1,5 @@
 /**
- * Regression fixture for CG-30 — a cluster's top member may not overshoot the
+ * Regression fixture for PM-30 — a cluster's top member may not overshoot the
  * file's budget without bound.
  *
  * `shrinkCluster` keeps the highest-importance member of an oversize cluster
@@ -8,7 +8,7 @@
  * originating repo one file emitted 22,376 chars against a 9,181-char
  * reservation — 2.44x — past both the per-file budget and the spine ceiling,
  * because its top member alone was that big. The overshoot is what collapses
- * `headroom` for every file ranked below it (CG-31), and it has a second face:
+ * `headroom` for every file ranked below it (PM-31), and it has a second face:
  * a member too big for the whole response ceiling makes the file drop out
  * entirely rather than render short.
  *
@@ -18,7 +18,7 @@
  * the pre-fix build, this fixture produced:
  *
  *   monthly.ts    12,391 chars emitted on a 3,334 budget  (3.7x)
- *   quarterly.ts  dropped entirely — no headroom left     (the CG-31 half)
+ *   quarterly.ts  dropped entirely — no headroom left     (the PM-31 half)
  *
  * The gate below is that both are now bounded AND delivered: the bound cuts the
  * overshoot, and cutting the overshoot is what buys back the starved file.
@@ -49,7 +49,7 @@ const STARVED = 'src/report/quarterly.ts';
 /** The bound: 1.5x, the same multiple the spine ceiling already draws. */
 const OVERSHOOT_FACTOR = 1.5;
 
-describe('CG-30 — an oversize cluster member is bounded, not unbounded', () => {
+describe('PM-30 — an oversize cluster member is bounded, not unbounded', () => {
   let testDir: string;
   let cg: ProjectMap;
   let response: string;
@@ -65,7 +65,7 @@ describe('CG-30 — an oversize cluster member is bounded, not unbounded', () =>
   const budgetOf = (rec: ExploreDiagnosticFile): number => rec.spendable ?? rec.allowance ?? 0;
 
   beforeAll(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cg30-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pm30-'));
     fs.cpSync(FIXTURE_SRC, testDir, { recursive: true });
     fs.rmSync(path.join(testDir, '.projectmap'), { recursive: true, force: true });
 
@@ -125,14 +125,14 @@ describe('CG-30 — an oversize cluster member is bounded, not unbounded', () =>
   // ── The gate ──────────────────────────────────────────────────────────────
 
   describe('bounded overshoot', () => {
-    it('CG-30 GATE: the giant no longer emits a multiple of its budget', () => {
+    it('PM-30 GATE: the giant no longer emits a multiple of its budget', () => {
       const rec = fileOf(GIANT);
       // Pre-fix this file emitted 12,391 on a 3,334 budget (3.7x).
       expect(rec.emittedChars).toBeLessThanOrEqual(
         Math.round(budgetOf(rec) * OVERSHOOT_FACTOR) + 1);
     });
 
-    it('CG-30 GATE: no clustered file emits past 1.5x what it may spend', () => {
+    it('PM-30 GATE: no clustered file emits past 1.5x what it may spend', () => {
       const over = report.files
         .filter((f) => f.render === 'clusters' && budgetOf(f) > 0)
         .filter((f) => f.emittedChars > Math.round(budgetOf(f) * OVERSHOOT_FACTOR) + 1)
@@ -140,7 +140,7 @@ describe('CG-30 — an oversize cluster member is bounded, not unbounded', () =>
       expect(over).toEqual([]);
     });
 
-    it('CG-31: the file the overshoot used to starve is delivered', () => {
+    it('PM-31: the file the overshoot used to starve is delivered', () => {
       // Pre-fix: dropped with skip reason `budget-clusters` — the giant above it
       // had already spent the headroom this file needed.
       expect(fileOf(STARVED).skipped).toBeNull();

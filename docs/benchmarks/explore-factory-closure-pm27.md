@@ -1,12 +1,12 @@
-# Deterministic measurement — the factory-closure envelope (task CG-27)
+# Deterministic measurement — the factory-closure envelope (task PM-27)
 
-**Date:** 2026-08-06 · **Baseline:** `feature/CG-24` @ `dc4fd75` ·
+**Date:** 2026-08-06 · **Baseline:** `feature/PM-24` @ `dc4fd75` ·
 **Harness:** `scripts/agent-eval/probe-factory-closure.mjs` against a hermetic fixture
 (`__tests__/fixtures/factory-closure-ts/`, copied to a temp dir and indexed per run, so two runs
 on one build give identical numbers). No agent A/B: the claim under test is which SYMBOLS get
 selected inside one file, and the agent runs are far too noisy to see that.
 
-**Verdict: the premise does not survive measurement. CG-27 is closed as obsolete, CG-30 credited.**
+**Verdict: the premise does not survive measurement. PM-27 is closed as obsolete, PM-30 credited.**
 The literal change the issue proposes is a large REGRESSION, and a more careful mechanism reaching
 the same intent is noise (69 vs 68 inner definitions delivered across nine query shapes).
 
@@ -22,7 +22,7 @@ as a file-spanning range. That shape is common, not a one-repo quirk: Svelte 5 `
 stores, React custom-hook modules, IIFE/module-pattern JS, and Zustand's
 `create((set, get) => ({ … }))`.
 
-CG-30 already bounds the BYTES such a member may spend, so what remained was a ranking claim:
+PM-30 already bounds the BYTES such a member may spend, so what remained was a ranking claim:
 a file-spanning range merges every inner symbol into one cluster, so selection cannot rank and
 pick the relevant closures independently. The issue required that claim be measured before any fix.
 
@@ -93,11 +93,11 @@ shapes, same fixture, same indexes — inner closure definitions delivered:
 One better, one worse, seven unchanged — on a fixture built specifically to make this pattern
 maximally visible. That is not a measurable selection improvement, so nothing shipped.
 
-## Where the envelope DOES get selected, and why CG-30 already covers it
+## Where the envelope DOES get selected, and why PM-30 already covers it
 
 The adverse row above is the one configuration the ordering cannot neutralise: `createAlertsStore`
 was the sole importance-10 member, so it was kept first at 3,939 chars against a 2,468 cap and
-every closure was skipped. CG-30 then **windowed it on whole lines** rather than emitting it whole
+every closure was skipped. PM-30 then **windowed it on whole lines** rather than emitting it whole
 or dropping the file — the response carried lines 16–108, a contiguous, readable head of the
 factory carrying 6 of its 9 closure definitions. Bounded, sufficient, never empty. That is the
 symptom this issue was filed against, already absorbed.

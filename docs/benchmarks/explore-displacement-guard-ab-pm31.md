@@ -1,16 +1,16 @@
-# Agent A/B — cluster-path displacement guard (task CG-31)
+# Agent A/B — cluster-path displacement guard (task PM-31)
 
-**Date:** 2026-08-06 · **New:** `bugfix/CG-31` · **Baseline:** `bugfix/CG-30` @ `0d014a6` ·
+**Date:** 2026-08-06 · **New:** `bugfix/PM-31` · **Baseline:** `bugfix/PM-30` @ `0d014a6` ·
 **Harness:** `scripts/agent-eval/ab-new-vs-baseline.sh`, `--model sonnet --effort high`,
 **both arms projectmap-on**, CLI blocked (0 contamination in every run),
 `PROJECTMAP_NO_PROMPT_HOOK=1`. Every index measured on was **fully rebuilt**, never
-incrementally synced (CG-33).
+incrementally synced (PM-33).
 
-Baseline is the CG-30 tip, not `main`, so every number here isolates CG-31. CG-30's own A/B
-against `main` is `explore-oversize-member-ab-cg30.md`; read them in sequence for the combined
+Baseline is the PM-30 tip, not `main`, so every number here isolates PM-31. PM-30's own A/B
+against `main` is `explore-oversize-member-ab-pm30.md`; read them in sequence for the combined
 picture the two issues asked for.
 
-CG-31 stops a clustered render from spending a reservation still owed to a file the render loop
+PM-31 stops a clustered render from spending a reservation still owed to a file the render loop
 has not reached. The whole-file BUY arm has always refused that trade (`owedBelow`); the cluster
 path read what was left before the hard ceiling instead of what was still promised.
 
@@ -37,7 +37,7 @@ still pay, in rank order.
 which drops that whole section *and* the trailing notes. Dropping the notes alone is almost
 always enough. The epilogue is a pointer list and two reminders; a section is source the agent
 otherwise has to Read. Cutting the epilogue first is what turned the remaining deficits into
-gains — and it is the same starvation CG-31 is about, arriving one layer below the guard.
+gains — and it is the same starvation PM-31 is about, arriving one layer below the guard.
 
 A third, smaller fix: `flow.text` is prepended to `lines` to make the final output but was never
 counted in `totalChars`, so the render loop spent against a ceiling it was ~2K under on
@@ -85,9 +85,9 @@ saturate the render ceiling.
 Pinned by `__tests__/explore-displacement-guard.test.ts` (11 tests; 3 fail on the baseline).
 
 **Allocation fixtures** — `scripts/agent-eval/allocation-fixtures.json` flips back to
-**BOTH PASS**. Its `afterCG30` verdict blamed an over-RESERVED incidental file; the reservation
+**BOTH PASS**. Its `afterPM30` verdict blamed an over-RESERVED incidental file; the reservation
 is identical in both arms — the file was over-SPENDING, which is exactly this defect. Recorded
-honestly in `afterCG31`.
+honestly in `afterPM31`.
 
 ## Agent runs
 
@@ -120,7 +120,7 @@ did NOT return, or a Grep) on any repo.
 - *django, 1 allocation miss in 6 answered calls against 0 in 7.* One run, n=3, and django is the
   repo whose duration range overlaps most (33–51 vs 35–49).
 
-## Residual carried forward — for CG-26
+## Residual carried forward — for PM-26
 
 Four repos stopped truncating; **okhttp, django, excalidraw and tokio now land at 24,758–24,998
 chars against a 25,000 hard ceiling.** That is deliberate (the ceiling exists so the host never
@@ -131,7 +131,7 @@ honest fix is for the loop to budget for the epilogue in the first place.
 
 A margin sweep was run and deliberately **not** shipped: at 1,200 django stops truncating on its
 own but tokio loses 286 chars; at 2,400 django loses 1,895. Tuning one constant against the suite
-is the trap CG-30's own record warns about. Sizing the margin from the epilogue the response is
+is the trap PM-30's own record warns about. Sizing the margin from the epilogue the response is
 actually going to emit is the real fix and belongs with the end-to-end reservation invariant.
 
 Second residual: the whole-file BUY arm's fit test (`totalChars + fileContent.length +

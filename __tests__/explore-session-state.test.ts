@@ -1,8 +1,8 @@
 /**
- * Session-scoped explore call state (CG-17).
+ * Session-scoped explore call state (PM-17).
  *
- * The tracker is the foundation for cross-call dedup (CG-18) and budget decay
- * (CG-19), so what it must get right is what those two will trust: the count of
+ * The tracker is the foundation for cross-call dedup (PM-18) and budget decay
+ * (PM-19), so what it must get right is what those two will trust: the count of
  * calls, the line ranges already served, and — above all — WHOSE they are. Two
  * agents on one daemon share a ToolHandler and a worker pool; if their histories
  * blend, a dedup built on this would withhold source from an agent that never
@@ -241,7 +241,7 @@ describe('explore records what it actually served', () => {
   let handler: ToolHandler;
 
   beforeAll(async () => {
-    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cg17-'));
+    testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pm17-'));
     fs.cpSync(FIXTURE_SRC, testDir, { recursive: true });
     fs.rmSync(path.join(testDir, '.projectmap'), { recursive: true, force: true });
     cg = ProjectMap.initSync(testDir);
@@ -342,8 +342,8 @@ describe('explore records what it actually served', () => {
     expect(result.content[0]!.text.length).toBeGreaterThan(0);
   }, 60_000);
 
-  it('reports the session state through the CG-4 diagnostic', async () => {
-    const sidecar = path.join(testDir, 'cg17-diagnostic.jsonl');
+  it('reports the session state through the PM-4 diagnostic', async () => {
+    const sidecar = path.join(testDir, 'pm17-diagnostic.jsonl');
     const session = new ExploreSessionState();
     const previous = process.env.PROJECTMAP_EXPLORE_DEBUG;
     process.env.PROJECTMAP_EXPLORE_DEBUG = sidecar;
@@ -370,7 +370,7 @@ describe('explore records what it actually served', () => {
   }, 90_000);
 
   it('omits the session block entirely when the caller tracks no state', async () => {
-    const sidecar = path.join(testDir, 'cg17-untracked.jsonl');
+    const sidecar = path.join(testDir, 'pm17-untracked.jsonl');
     const previous = process.env.PROJECTMAP_EXPLORE_DEBUG;
     process.env.PROJECTMAP_EXPLORE_DEBUG = sidecar;
     try {

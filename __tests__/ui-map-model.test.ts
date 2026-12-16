@@ -1,5 +1,5 @@
 /**
- * The Map's layout, without a browser (CG-49).
+ * The Map's layout, without a browser (PM-49).
  *
  * The properties under test are the ones that make the picture mean something.
  * A map is only worth reading if the vertical position of a box is a claim

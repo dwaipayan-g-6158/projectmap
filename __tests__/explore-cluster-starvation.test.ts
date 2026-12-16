@@ -1,5 +1,5 @@
 /**
- * Regression gate for CLUSTER-LEVEL STARVATION inside one file (task CG-36).
+ * Regression gate for CLUSTER-LEVEL STARVATION inside one file (task PM-36).
  *
  * A file's ranked clusters used to be all-or-nothing past the first one: the
  * top-ranked cluster was taken (shrunk to fit if it had to be), and every
@@ -41,7 +41,7 @@ interface Run {
 
 /** Copy a fixture tree to a temp dir, index it, and run one explore call. */
 async function runFixture(fixture: string, query: string): Promise<Run> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-cg36-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projectmap-pm36-'));
   fs.cpSync(path.join(__dirname, 'fixtures', fixture), dir, { recursive: true });
   fs.rmSync(path.join(dir, '.projectmap'), { recursive: true, force: true });
 
@@ -69,7 +69,7 @@ function teardown(run: Run | undefined): void {
   if (fs.existsSync(run.dir)) fs.rmSync(run.dir, { recursive: true, force: true });
 }
 
-describe('CG-36 — a trivial cluster must not starve the answer-bearing one', () => {
+describe('PM-36 — a trivial cluster must not starve the answer-bearing one', () => {
   const TARGET = 'src/pipeline/chain.ts';
   const QUERY = 'how does a request travel from sendRequest to the socket';
   let run: Run;
@@ -105,7 +105,7 @@ describe('CG-36 — a trivial cluster must not starve the answer-bearing one', (
 
   describe('the gate', () => {
     it('spends most of the reservation it was given', () => {
-      // 28.8% on the CG-24 epic tip, 131% (its reservation plus carry-forward
+      // 28.8% on the PM-24 epic tip, 131% (its reservation plus carry-forward
       // slack it can now actually use) with the fix. The bar is deliberately
       // well below both so ordinary budget movement does not fail the suite.
       expect(target.finalChars / target.allowance!).toBeGreaterThan(0.6);
@@ -123,7 +123,7 @@ describe('CG-36 — a trivial cluster must not starve the answer-bearing one', (
   });
 });
 
-describe('CG-36 — a dense declaration block must not bury the query\'s methods', () => {
+describe('PM-36 — a dense declaration block must not bury the query\'s methods', () => {
   const TARGET = 'src/net/session.ts';
   const QUERY = 'how does perform create a URLRequest and start the task';
   let run: Run;

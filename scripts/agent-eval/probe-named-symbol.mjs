@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * "Did the symbol the agent NAMED actually render?" (CG-38).
+ * "Did the symbol the agent NAMED actually render?" (PM-38).
  *
- * This is the measurement the whole CG-24 epic was missing. Every other probe
+ * This is the measurement the whole PM-24 epic was missing. Every other probe
  * here scores the response in AGGREGATE — `probe-suite-envelope.mjs` measures how
  * much source came back, `probe-file-spend.mjs` measures whether the bytes went
  * to the files that earned them, `probe-allocation.mjs` measures group shares.
  * All three are green on a response that returns 25K of source from the right
  * file and still omits the one function the agent asked for by name. That is
- * exactly what CG-38 was: `queueMessage` at L1087 of a 1,414-line file, whose
+ * exactly what PM-38 was: `queueMessage` at L1087 of a 1,414-line file, whose
  * file won rank #1 with 67% of the envelope, never rendered — the agent got a
  * same-stem `QueuedMessage` INTERFACE at L70 instead and had to Read the file.
  *

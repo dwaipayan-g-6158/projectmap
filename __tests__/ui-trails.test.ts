@@ -1,5 +1,5 @@
 /**
- * Saved trails (CG-60) — the viewer's only write.
+ * Saved trails (PM-60) — the viewer's only write.
  *
  * Two things are worth a real end-to-end fixture rather than a unit test, and
  * they are the two the feature exists for:

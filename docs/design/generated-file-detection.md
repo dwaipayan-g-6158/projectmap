@@ -1,7 +1,7 @@
 # Generated-file detection — path convention plus content banner
 
-CG-5, issue #1500. Companion to `explore-budget-allocation.md` (CG-4's instrument) and a
-prerequisite for the scoring overhaul (CG-10).
+PM-5, issue #1500. Companion to `explore-budget-allocation.md` (PM-4's instrument) and a
+prerequisite for the scoring overhaul (PM-10).
 
 ## The problem
 
@@ -114,7 +114,7 @@ Generated status remains a **stable tiebreak at equal score**, exactly where it 
 (`src/mcp/tools.ts` file sort, `findSymbolMatches`, `findAllSymbols`, search formatting,
 `getDominantFile`/`getTopRouteFile`/`getRoutingManifest`, the context formatter). A
 generated file with a higher raw score still outranks a hand-written one. Turning generated
-status into a **strong negative signal** is CG-10, which this task unblocks by making the
+status into a **strong negative signal** is PM-10, which this task unblocks by making the
 signal correct and available.
 
 Verified end-to-end on a two-file Go package where a generated `payroll.go` and a

@@ -1,5 +1,5 @@
 /**
- * `@dwaipayan-g-6158/projectmap-ui` — the package's own test (task CG-61).
+ * `@dwaipayan-g-6158/projectmap-ui` — the package's own test (task PM-61).
  *
  * A minimal Svelte host mounts the three headline components from the package
  * entry against a MOCK adapter and asserts what lands in the document. That is
@@ -766,7 +766,7 @@ describe('@dwaipayan-g-6158/projectmap-ui — the published shape', () => {
 
   it('is named, scoped and not publishable by accident', () => {
     expect(manifest.name).toBe('@dwaipayan-g-6158/projectmap-ui');
-    // The package is PREPARED, not published (CG-61). `private` is the guard:
+    // The package is PREPARED, not published (PM-61). `private` is the guard:
     // npm refuses to publish it until the maintainer deliberately removes this.
     expect(manifest.private).toBe(true);
   });

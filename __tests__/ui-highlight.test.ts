@@ -1,6 +1,6 @@
 /**
- * The viewer's server-side syntax classification (CG-43, rebuilt on the
- * engine's own tree-sitter parse in CG-57).
+ * The viewer's server-side syntax classification (PM-43, rebuilt on the
+ * engine's own tree-sitter parse in PM-57).
  *
  * Two things are worth pinning here and they are not the colours. The first is
  * that a call-site link lands on the callee's own name — the accent underline
@@ -379,7 +379,7 @@ describe('cost', () => {
     const elapsed = Date.now() - started;
 
     expect(result.engine).toBe('tree-sitter');
-    // The whole point of CG-57's swap: the TextMate grammar took ~700 ms here.
+    // The whole point of PM-57's swap: the TextMate grammar took ~700 ms here.
     // Generous against a loaded CI box; the dev Mac measures 24–41 ms.
     expect(elapsed).toBeLessThan(400);
   });

@@ -1,12 +1,12 @@
-# Highlighting parity: Shiki → the engine's own tree-sitter parse (CG-57)
+# Highlighting parity: Shiki → the engine's own tree-sitter parse (PM-57)
 
 The viewer's code block used to be classified by a second highlighter — Shiki with 56 pruned
 TextMate grammars shipped in `dist/textmate/` — over source the engine had already parsed with a
-real grammar. CG-57 takes the classification off that tree instead. This file records what the swap
+real grammar. PM-57 takes the classification off that tree instead. This file records what the swap
 changed, measured rather than asserted, so nobody has to re-derive it from a diff.
 
 Screenshots, one per language, before on the left and after on the right, same stylesheet:
-[`cg57-highlighting-parity/`](./cg57-highlighting-parity/) — `typescript.png`, `go.png`,
+[`pm57-highlighting-parity/`](./pm57-highlighting-parity/) — `typescript.png`, `go.png`,
 `python.png`, `rust.png`, `swift.png`, `csharp.png`, `ruby.png`, `php.png`.
 
 ## What it costs
@@ -85,9 +85,9 @@ There is no committed harness: the "before" side needs the deleted Shiki module.
 the last commit that had it —
 
 ```
-git worktree add /tmp/cg48-baseline <ref-with-shiki>
-ln -s "$PWD/node_modules" /tmp/cg48-baseline/node_modules   # @shikijs/* must still be installed
-( cd /tmp/cg48-baseline && npx tsc && node scripts/prune-grammars.mjs )
+git worktree add /tmp/pm48-baseline <ref-with-shiki>
+ln -s "$PWD/node_modules" /tmp/pm48-baseline/node_modules   # @shikijs/* must still be installed
+( cd /tmp/pm48-baseline && npx tsc && node scripts/prune-grammars.mjs )
 ```
 
 — then run both `dist/ui-server/highlight/index.js` modules over the same lines and compare

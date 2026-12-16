@@ -7,7 +7,7 @@
  * stays declared, a sync moved the edges other files made into `x` onto the
  * node that replaces each old target. That is still `A`, so `new Y()` kept
  * linking `A` where a full index links `B` (or nothing). An `export default`
- * statement is no node, so neither the definition delta (CG-33) nor the
+ * statement is no node, so neither the definition delta (PM-33) nor the
  * failed-reference retry (#1240, #2450) saw it change.
  *
  * Each case indexes the first tree, edits it, syncs, and compares the graph

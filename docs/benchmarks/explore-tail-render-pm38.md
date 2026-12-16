@@ -1,6 +1,6 @@
-# CG-38 — an agent-named symbol in the tail of a large file never rendered
+# PM-38 — an agent-named symbol in the tail of a large file never rendered
 
-**Status: fixed.** Two independent causes, both longstanding. Not a CG-24 regression —
+**Status: fixed.** Two independent causes, both longstanding. Not a PM-24 regression —
 the controlled bisect (index held fixed, engine varied across every epic merge point)
 found the symptom at every build including pre-epic.
 
@@ -66,7 +66,7 @@ windowed: 101-107, 197-226, ..., 648-839                 (16,532)   ← tail gon
 A trim that cuts in source order will always take the END of a large file first —
 which is precisely where an agent-named symbol is most likely to be, and least
 likely to be reachable any other way. `windowToCeiling` already had the concept it
-needed (`focusLine`, for the spine's next-hop call site, CG-30); it just wasn't told
+needed (`focusLine`, for the spine's next-hop call site, PM-30); it just wasn't told
 about named defs. It now takes a `focusLines` list — spine call site plus every
 member at importance ≥ 9, capped at 6 — and:
 
@@ -115,7 +115,7 @@ fixed. The comment on `shrinkCluster` now says so, so the next reader does not
 
 The issue's sharpest lead was that flagging the ambient `.d.ts` as `generated` seemed
 to make an unrelated file's render *worse*. Flipping `files.generated` on that one row
-(the CG-25 method — holds the index constant, attributes the delta to the ranker
+(the PM-25 method — holds the index constant, attributes the delta to the ranker
 alone) confirms the mechanism is real:
 
 | | `generated=1` | `generated=0` |
