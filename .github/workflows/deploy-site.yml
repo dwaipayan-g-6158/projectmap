@@ -1,11 +1,8 @@
 name: Deploy site to GitHub Pages
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - 'site/**'
-      - '.github/workflows/deploy-site.yml'
+  # Manual until GitHub Pages is enabled (Settings > Pages > Source: GitHub Actions).
+  # Then add back: push: { branches: [master], paths: ['site/**', '.github/workflows/deploy-site.yml'] }
   workflow_dispatch:
 
 # Allow GITHUB_TOKEN to deploy to Pages and verify the deployment origin.
