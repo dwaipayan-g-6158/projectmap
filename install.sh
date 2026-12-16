@@ -6,7 +6,7 @@
 # GitHub Releases. No Node.js, no build tools, no npm required — ideal for a
 # fresh Linux VPS over SSH.
 #
-#   curl -fsSL https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/install.sh | sh
 #
 # Upgrade:   run `projectmap upgrade` (or just re-run the same command).
 # Uninstall: curl -fsSL .../install.sh | sh -s -- --uninstall
@@ -36,7 +36,7 @@ case "$os" in
   Linux)  os="linux" ;;
   MINGW*|MSYS*|CYGWIN*)
     echo "projectmap: on Windows, open PowerShell and run:" >&2
-    echo "  irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.ps1 | iex" >&2
+    echo "  irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/install.ps1 | iex" >&2
     exit 1
     ;;
   *) echo "projectmap: unsupported OS '$os'." >&2; exit 1 ;;

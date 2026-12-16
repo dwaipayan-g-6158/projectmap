@@ -55,7 +55,7 @@ Run the focused tests while you work, then `npm test` and `npm run gate` before 
 
 ## Prepare a pull request
 
-- Branch from the latest `main`, and keep to one concern. Unrelated formatting, CI or feature work belongs in its own pull request.
+- Branch from the latest `master`, and keep to one concern. Unrelated formatting, CI or feature work belongs in its own pull request.
 - Name commits `type(scope): what now works`, such as `fix(go): a constant in a const ( … ) group keeps its own doc comment`. Types in use are `feat`, `fix`, `docs`, `test`, `perf`, `chore` and `ci`.
 - In the description, explain the problem, the resulting behavior, and what you ran, including any failures and any platform you couldn't test.
 - Keep existing CLI commands and the default MCP tools working, unless the pull request exists to change them and says why.
@@ -65,7 +65,7 @@ Run the focused tests while you work, then `npm test` and `npm run gate` before 
 
 ## What happens next
 
-A maintainer reads every change closely before anything lands, and may ask for changes. Keep your branch up to date by rebasing on `main`.
+A maintainer reads every change closely before anything lands, and may ask for changes. Keep your branch up to date by rebasing on `master`.
 
 A maintainer may also land your contribution as their own commit, rewritten where needed, instead of merging your branch. You're credited in the changelog either way.
 

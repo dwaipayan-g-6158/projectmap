@@ -202,7 +202,7 @@ Behavior that differs by platform (path resolution, drive letters, `SENSITIVE_PA
 
 - **Use the lookups, not a pass over the file:** `lineAt` / `linesOf` / `firstIndexOfEach` (`resolution/synth-utils.ts`), `nodesAroundLine` / `nodesNamed` (`resolution/nodes-around.ts`), `importsBoundTo` and its siblings (`resolution/import-lookup.ts`), `childrenOf` / `namedChildrenOf` or `node.namedChildren` in place of `node.child(i)` in a loop, `pushAll` / `maxOf` in place of spreading a file-sized list.
 - **Measure** with `scripts/benchmarks/large-files/` at 0.3, 1.2 and 3.9 MB, with the kernel and with `PROJECTMAP_KERNEL=0`: four times the size must cost about four times the time. Start from the README's language, framework and bridge tables, not from the list of parsers; a new one gets a case.
-- **A speed fix leaves the graph identical:** `scripts/benchmarks/large-files/compare-graphs.mjs <dist of main> <dist of the branch> <projects…>`, with both parsers. A change in what is read goes in its own pull request.
+- **A speed fix leaves the graph identical:** `scripts/benchmarks/large-files/compare-graphs.mjs <dist of master> <dist of the branch> <projects…>`, with both parsers. A change in what is read goes in its own pull request.
 - **Tests:** `__tests__/large-file-{indexing,frameworks,lookups}.test.ts` and `kernel-large-file-parity.test.ts`. Each case bounds the time and asserts something the faster path could get wrong.
 
 ## Cross-platform validation
@@ -231,7 +231,7 @@ For any Windows-specific PR, bug, or implementation, validate it on the real Win
 - Clone fresh into a **Windows-local** path (`C:\dev\projectmap`) and `npm ci` there — never run npm against the shared Mac repo, since `esbuild`/`rollup` ship platform-specific binaries.
 - Guest toolchain (winget): Node LTS, Git, and the **VC++ ARM64 redistributable** (required by `@rollup/rollup-win32-arm64-msvc`, which vitest pulls in).
 - Fetch a contributor PR head straight from their fork to dodge `pull/<n>/head` lag: `git fetch <fork-url> <branch>` then `git checkout -f FETCH_HEAD`.
-- Windows baseline: as of #2053 the full suite passes on the Windows 11 (ARM64) VM. The only expected exception is `security.test.ts > Session marker symlink resistance > does not follow a pre-planted symlink`, which needs symlink privileges (Developer Mode) — confirm any other failure against `origin/main` before blaming your PR. The former `mcp-initialize.test.ts` / `mcp-roots.test.ts` `EPERM` teardown failures came from tests spawning `serve --mcp` without the runtime flags (its `--liftoff-only` re-exec grandchild kept the cwd / SQLite file open); spawn it with `WASM_RUNTIME_FLAGS` and await the child's exit before removing the temp dir. Windows checkouts may be CRLF — split source lines on `/\r?\n/` in tests.
+- Windows baseline: as of #2053 the full suite passes on the Windows 11 (ARM64) VM. The only expected exception is `security.test.ts > Session marker symlink resistance > does not follow a pre-planted symlink`, which needs symlink privileges (Developer Mode) — confirm any other failure against `origin/master` before blaming your PR. The former `mcp-initialize.test.ts` / `mcp-roots.test.ts` `EPERM` teardown failures came from tests spawning `serve --mcp` without the runtime flags (its `--liftoff-only` re-exec grandchild kept the cwd / SQLite file open); spawn it with `WASM_RUNTIME_FLAGS` and await the child's exit before removing the temp dir. Windows checkouts may be CRLF — split source lines on `/\r?\n/` in tests.
 - Windows worker crashes: a worker thread that ends (`terminate()`, its own `process.exit()`, or the process exiting) while V8's concurrent marker is marking its heap kills the process with exit 3221225477 (0xC0000005) and leaves no error or dump. It's worst while the worker is still loading its modules. Owners must not terminate a worker before its first message (`workerStarted` / `terminateOnceStarted`, or the pool's own handshake), and a worker that exits itself calls `collectBeforeExit()` first — both in `src/worker-teardown.ts`. `--no-concurrent-marking` also stops it, but measured about a third slower indexing on the Windows VM, so it is not used.
 
 ## Releases
@@ -259,7 +259,7 @@ Multi-word headings like `### New Features` are safe on the normal release path:
 Releases are built and published by the **GitHub Actions "Release" workflow**
 (`.github/workflows/release.yml`). It runs `scripts/prepare-release.mjs` to
 promote `[Unreleased]` into `[<version>]` (and auto-commit + push that
-CHANGELOG change back to `main` so on-disk truth matches the published
+CHANGELOG change back to `master` so on-disk truth matches the published
 notes), then bundles a Node runtime per platform (`scripts/build-bundle.sh`)
 and publishes both the GitHub Release and the npm thin-installer
 (`scripts/pack-npm.sh`: a shim package + per-platform packages).
@@ -276,15 +276,15 @@ to `package.json` — the workflow's "Sync package-lock.json" step detects a
 mismatch between `package.json` and `package-lock.json`, runs
 `npm install --package-lock-only --ignore-scripts` to rewrite the lock file's
 version fields (top-level + `packages.""`), and auto-commits + pushes the
-result back to `main` with `[skip ci]`. So a GitHub-web-UI single-file edit to
+result back to `master` with `[skip ci]`. So a GitHub-web-UI single-file edit to
 `package.json` is enough to kick off a clean release. (If they edit both files
 locally, that's fine too — the sync step no-ops.) Bump `ui/package.json` to the
 same version in that change: the component library is versioned with the
 engine, `ui-package.test.ts` pins it, and the workflow does not sync it — the
-1.6.1 bump left `main` red on exactly that.
+1.6.1 bump left `master` red on exactly that.
 
-Once `package.json` is at the target version on `main`, trigger
-**Actions → Release → Run workflow** (on `main`). The workflow:
+Once `package.json` is at the target version on `master`, trigger
+**Actions → Release → Run workflow** (on `master`). The workflow:
 
 1. Syncs `package-lock.json` to `package.json`'s version if they've drifted; commits + pushes that change.
 2. Runs `prepare-release.mjs <X.Y.Z>` → promotes `[Unreleased]` → `[X.Y.Z] - <today>` in `CHANGELOG.md`, appends the link reference, commits + pushes the move with `[skip ci]`.
@@ -302,8 +302,8 @@ publish actions on shared state. Write the files, hand the user the commands.
 - **Before adding or extending a router, a web framework, or a language's `WHEN` rules, read `docs/design/framework-coverage.md`.** It is the standing answer to "what is supported and what is left" across the three axes (route nodes → Entry points, `navigates` edges → Screens, branch-guard rules → the `WHEN` labels), with what each remaining item needs, the traps that have already cost debugging time, and the queries to re-verify it. Update it in the same change that moves a row.
 - ProjectMap provides **code context**, not product requirements. For new features, ask the user about UX, edge cases, and acceptance criteria — the graph won't tell you.
 - **When the user references issues, PR comments, or external reports, anchor them to a date and version before drawing conclusions.** Check the comment's `createdAt` against:
-  - The **last released version** — `grep -m1 '^## \[' CHANGELOG.md` shows the top-of-file version (older releases follow). A comment dated before the latest `## [X.Y.Z] - YYYY-MM-DD` is reacting to *released* state — work that's only on `main` or on an unmerged branch doesn't apply.
-  - The **last main commit** — `git log --first-parent main -1 --format='%ai %h %s'`. A comment after the last release but before a fix on main may already be addressed there but unreleased.
+  - The **last released version** — `grep -m1 '^## \[' CHANGELOG.md` shows the top-of-file version (older releases follow). A comment dated before the latest `## [X.Y.Z] - YYYY-MM-DD` is reacting to *released* state — work that's only on `master` or on an unmerged branch doesn't apply.
+  - The **last master commit** — `git log --first-parent master -1 --format='%ai %h %s'`. A comment after the last release but before a fix on master may already be addressed there but unreleased.
   - The **current branch's tip** — your own unmerged work obviously can't be what the comment is reacting to.
   Always disambiguate "released," "merged-but-unreleased," and "in-progress" before agreeing that a user-reported problem is unfixed (or that a fix is incomplete). **And before saying a report is fixed, run what it reports.** A release that fixed the same kind of fault has not fixed this one until the reporter's own file, command or query says so: #3501 (a minified bundle that hung indexing) was answered "patched in 1.6.5" from that release's notes, and the bundle took 36 seconds on 1.6.5 where it had taken 39. A user saying "your fix only covers X" about a recent PR is usually pointing at the *released* shortcomings — your in-flight branch may already address them but they have no way to know that.
 - **Run the regression gate (`npm run gate`, `scripts/regression/`) before you open a pull request, before you say someone else's is safe to merge, and before a release. Nothing runs it for you:** the maintainer chose not to have it run on every pull request (2026-11-29), so it is run by hand, by him or by the agent doing the work, and the pull request says that it was run and what it said. It exists because a suite someone runs by hand passed two regressions in a month: #3362 was a fix to which event reaches which listener, validated for accuracy on six real projects and for speed on two, all hand-written, and it made a minified bundle take 37 seconds (#3501, shipped in 1.6.4); #3514 sized an answer to the symbols a query names and lost them in 173 of 1,033 questions (caught before release, by hand). Neither was a careless change. Each was validated on the inputs its author thought of, and the fault was in an input nobody thought of. So: (1) a change is checked against a fixed set of projects it did not choose, every time, with one command; (2) every report that names a public file adds that file to the gate's `REAL_FILES`, because a reported file has the shape nobody generated; (3) `expected.json` is updated only when the new result is the one wanted and the pull request says why, never to make a failure go away; (4) a change described as a speed fix or a refactor that moves the GRAPH check is wrong until shown otherwise. The gate says a graph changed, not that it is right: `npm test` holds what is right, and the explore-answer sweep and the agent comparison are still run by hand before a release.

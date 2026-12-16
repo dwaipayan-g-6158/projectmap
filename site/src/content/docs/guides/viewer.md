@@ -14,7 +14,7 @@ projectmap init          # once per project, if you haven't already
 projectmap ui            # opens http://127.0.0.1:4747 in your browser
 ```
 
-![The ProjectMap viewer: callers on the left, the symbol's source in the middle with a marker on every calling line, and the symbols it calls on the right, each level with its call site](https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/assets/projectmap-ui-symbol-view.png?v=1)
+![The ProjectMap viewer: callers on the left, the symbol's source in the middle with a marker on every calling line, and the symbols it calls on the right, each level with its call site](https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/projectmap-ui-symbol-view.png?v=1)
 
 ## The symbol screen
 
@@ -155,6 +155,6 @@ The viewer listens on `127.0.0.1` only, so nothing on your network can reach it,
 
 The one thing it writes is a trail you asked it to save, as JSON under `.projectmap/ui/trails/`. Nothing else it serves has a side effect, no other endpoint accepts a write, and `projectmap ui --read-only` refuses that one too.
 
-It sends nothing anywhere — no code, no paths, no analytics. The page in your browser talks only to the server on your own machine, and that server makes no outbound connections at all. See [Telemetry](https://github.com/dwaipayan-g-6158/projectmap/blob/main/TELEMETRY.md) for the complete picture.
+It sends nothing anywhere — no code, no paths, no analytics. The page in your browser talks only to the server on your own machine, and that server makes no outbound connections at all. See [Telemetry](https://github.com/dwaipayan-g-6158/projectmap/blob/master/TELEMETRY.md) for the complete picture.
 
 The viewer reads an index that already exists, so run [`projectmap init`](/projectmap/guides/indexing/) in the project first.

@@ -71,7 +71,7 @@ fails SETUP with `not run:` and the reason (for a single file, its URL and then 
 **GRAPH.** Your change altered what the engine indexes or links in those projects.
 
 - *You meant to* (a fix to resolution, a new kind of edge): look at what changed before you
-  accept it. `node scripts/benchmarks/large-files/compare-graphs.mjs <dist of main> dist <project>`
+  accept it. `node scripts/benchmarks/large-files/compare-graphs.mjs <dist of master> dist <project>`
   prints the lines only one build has. Then `npm run gate -- --update`, commit `expected.json`,
   and say in the pull request which projects changed and why. The file has one project a
   line, so the reviewer sees them.

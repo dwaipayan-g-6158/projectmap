@@ -34,7 +34,7 @@ const randomUUID = (): string => (require('crypto') as typeof import('crypto')).
  * PROJECTMAP_TELEMETRY_ENDPOINT names one.
  */
 export const TELEMETRY_ENDPOINT = '';
-export const TELEMETRY_DOCS = 'https://github.com/dwaipayan-g-6158/projectmap/blob/main/TELEMETRY.md';
+export const TELEMETRY_DOCS = 'https://github.com/dwaipayan-g-6158/projectmap/blob/master/TELEMETRY.md';
 
 /**
  * The version of what is sent, bumped when TELEMETRY.md's list of fields changes.

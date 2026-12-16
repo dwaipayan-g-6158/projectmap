@@ -3,7 +3,7 @@
 # Downloads a self-contained bundle (a vendored Node runtime + the app) from
 # GitHub Releases. No Node.js, no build tools required.
 #
-#   irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/install.ps1 | iex
 #
 # Upgrade with `projectmap upgrade` (or just re-run this -- safe even while agent
 # sessions are running ProjectMap). To uninstall: remove
@@ -69,7 +69,7 @@ function Install-ProjectMapFiles([string]$Stage, [string]$Dest) {
     $lost = Undo-Logged
     $msg = "Could not replace $at ($($x.Message))."
     if ($lost) {
-      $msg += " $lost file(s) could not be put back, so the install may not start. Close your agent sessions and any running projectmap commands, then reinstall: irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.ps1 | iex"
+      $msg += " $lost file(s) could not be put back, so the install may not start. Close your agent sessions and any running projectmap commands, then reinstall: irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/install.ps1 | iex"
     } else {
       $msg += " Nothing was changed: the existing install still works. If another program has ProjectMap's files open, close your agent sessions (they run the ProjectMap MCP server) and any running projectmap commands, then try again."
     }

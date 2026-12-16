@@ -11,10 +11,10 @@ No Node.js required — one command grabs the right build for your OS:
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/install.sh | sh
 
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/install.ps1 | iex
 ```
 
 Already have Node? `npm i -g @dwaipayan-g-6158/projectmap` works on any version. ProjectMap bundles its own runtime — nothing to compile, no native build, works the same everywhere. The installer puts `projectmap` on your `PATH` but doesn't change your current shell — open a new terminal before the next step.

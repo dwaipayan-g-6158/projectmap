@@ -35,7 +35,7 @@ import { IMPORT_OWN_ARCHIVE_MODULE, windowsPowerShellEnv } from '../windows-powe
 
 export const REPO = 'dwaipayan-g-6158/projectmap';
 export const NPM_PACKAGE = '@dwaipayan-g-6158/projectmap';
-const RAW_BASE = `https://raw.githubusercontent.com/${REPO}/main`;
+const RAW_BASE = `https://raw.githubusercontent.com/${REPO}/master`;
 export const INSTALL_SH_URL = `${RAW_BASE}/install.sh`;
 export const INSTALL_PS1_URL = `${RAW_BASE}/install.ps1`;
 
@@ -731,7 +731,7 @@ export const WINDOWS_SWAP_FUNCTION = String.raw`function Install-ProjectMapFiles
     $lost = Undo-Logged
     $msg = "Could not replace $at ($($x.Message))."
     if ($lost) {
-      $msg += " $lost file(s) could not be put back, so the install may not start. Close your agent sessions and any running projectmap commands, then reinstall: irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/install.ps1 | iex"
+      $msg += " $lost file(s) could not be put back, so the install may not start. Close your agent sessions and any running projectmap commands, then reinstall: irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/install.ps1 | iex"
     } else {
       $msg += " Nothing was changed: the existing install still works. If another program has ProjectMap's files open, close your agent sessions (they run the ProjectMap MCP server) and any running projectmap commands, then try again."
     }
