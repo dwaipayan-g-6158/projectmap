@@ -43,7 +43,7 @@ walker skeleton: file node, hook, one cursor for the walk).
   - `scanner.c` as the patch leaves it: sha256
     `04a7feb8eaee7381f14dde24fd45ee798ad79f2ecc0807328897bc17d7df311b` (LF);
     as vendored, with the two native-only edits below:
-    `bb59d0e86f9dabf862495d8860cc29654e0ee28e5131878ad133dc950811f373`.
+    `1343eec02d578ccb5f0d50ebee9120d9dc58948464d5fa99c8ab77f353f31bec`.
   - `cg_wctype.h` (new, generated, native only) sha256 `3e3b1083…`.
   - `tree_sitter/{alloc,array,parser}.h` sha256 `b29c1c9f…` / `5bdf6ed1…` /
     `180b893c…` (cli 0.25.10's, the same files VB.NET vendors).

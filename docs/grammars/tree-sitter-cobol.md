@@ -138,7 +138,7 @@ wasm is unchanged and is not built from the changed file.
    `start_with_word`'s two arrays get a fixed bound of 9, the word count its
    one caller passes.
 
-The edited `scanner.c` is sha256 `bb59d0e8…`.
+The edited `scanner.c` is sha256 `1343eec0…`.
 
 ## Upstreaming
 

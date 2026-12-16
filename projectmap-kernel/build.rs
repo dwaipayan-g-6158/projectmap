@@ -331,7 +331,7 @@ fn main() {
     // 112 fields (cobol checklist §Grammar provenance):
     //   parser.c  b36ffd31113eb1092e55f4997da493ad471680ad7cfb28825b20a98798df1776
     //   scanner.c 04a7feb8eaee7381f14dde24fd45ee798ad79f2ecc0807328897bc17d7df311b (the patch's)
-    //   scanner.c bb59d0e86f9dabf862495d8860cc29654e0ee28e5131878ad133dc950811f373 (as vendored)
+    //   scanner.c 1343eec02d578ccb5f0d50ebee9120d9dc58948464d5fa99c8ab77f353f31bec (as vendored)
     // The vendored scanner.c differs from the patch's in two native-only ways
     // (docs/grammars/tree-sitter-cobol.md, "Native build"): its iswspace /
     // towlower / towupper answer from cg_wctype.h, tables taken from the
