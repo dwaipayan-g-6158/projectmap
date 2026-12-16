@@ -1,5 +1,7 @@
 # Release-to-main correctness repairs (September 2026)
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 Compared the installed `@dwaipayan-g-6158/projectmap@1.6.0` npm bundle (release
 `dfccdf62547fcd76d343344d823a0e1998d3a89f`) with main
 `3ed73bc127323e63153bf6ec8354afa82ce36aaf`. Both ran with the bundle's Node

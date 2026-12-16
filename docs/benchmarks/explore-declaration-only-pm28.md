@@ -1,5 +1,7 @@
 # Deterministic measurement — declaration-only files in the explore envelope (task PM-28)
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 **Date:** 2026-08-06 · **Baseline:** `feature/PM-24` @ `463f6e7` ·
 **Harness:** `scripts/agent-eval/probe-decl-only.mjs` against a hermetic fixture
 (`__tests__/fixtures/ambient-decls-ts/`, copied to a temp dir and indexed per run, so two runs on

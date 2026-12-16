@@ -1,5 +1,7 @@
 # Index drift: incremental sync vs. full rebuild (PM-33)
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 Measured 2026-08-06. A live, auto-sync-maintained index **does not converge** to
 a clean full rebuild of the identical working tree. On projectmap's own repo,
 **4.3% of distinct edges were wrong**, in both directions, overwhelmingly

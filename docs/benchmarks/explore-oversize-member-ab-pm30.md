@@ -1,5 +1,7 @@
 # Agent A/B — bounded oversize cluster member (task PM-30)
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 **Date:** 2026-08-06 · **New:** `bugfix/PM-30` · **Baseline:** `main` @ `d6d1728` ·
 **Harness:** `scripts/agent-eval/ab-new-vs-baseline.sh`, `--model sonnet --effort high`,
 **both arms projectmap-on**, CLI blocked (0 contamination in every run),

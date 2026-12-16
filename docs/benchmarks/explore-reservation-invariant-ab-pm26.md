@@ -1,5 +1,7 @@
 # Agent A/B — the end-to-end reservation invariant (task PM-26)
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 **Date:** 2026-08-06 · **New:** `bugfix/PM-26` @ `7cbde95` · **Baseline:** `bugfix/PM-31` @ `c54e008` ·
 **Harness:** `scripts/agent-eval/ab-new-vs-baseline.sh`, `--model sonnet --effort high`,
 **both arms projectmap-on**, CLI blocked (0 contamination in every run),

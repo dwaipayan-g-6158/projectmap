@@ -1,5 +1,7 @@
 # Deterministic measurement — the factory-closure envelope (task PM-27)
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 **Date:** 2026-08-06 · **Baseline:** `feature/PM-24` @ `dc4fd75` ·
 **Harness:** `scripts/agent-eval/probe-factory-closure.mjs` against a hermetic fixture
 (`__tests__/fixtures/factory-closure-ts/`, copied to a temp dir and indexed per run, so two runs

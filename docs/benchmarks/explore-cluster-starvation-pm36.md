@@ -1,5 +1,7 @@
 # Deterministic measurement — cluster starvation inside one file (task PM-36)
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 **Date:** 2026-08-06 · **Baseline:** `feature/PM-24` @ `76ab1fe` (the PM-24 epic tip) ·
 **Harness:** `scripts/agent-eval/probe-file-spend.mjs` and `probe-suite-envelope.mjs` over the
 deterministic 6-repo corpus at `/tmp/projectmap-corpus`, clean full-rebuilt indexes (PM-33), plus

@@ -1,5 +1,7 @@
 # PM-38 — an agent-named symbol in the tail of a large file never rendered
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 **Status: fixed.** Two independent causes, both longstanding. Not a PM-24 regression —
 the controlled bisect (index held fixed, engine varied across every epic merge point)
 found the symptom at every build including pre-epic.

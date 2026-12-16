@@ -21,7 +21,7 @@ To install and use ProjectMap, start with the [project README](../README.md). To
 ## Supporting material
 
 - [Design](design/): architecture notes and feature proposals. Some describe planned work rather than what has shipped.
-- [Benchmarks](benchmarks/): measurements and how they were taken. Read each against the revision and setup it records.
+- [Benchmarks](benchmarks/): measurements and how they were taken. They predate this repository, so none were run on ProjectMap; read each against the revision and setup it records, and see [benchmarks/README.md](benchmarks/README.md).
 - [Grammars](grammars/): notes and patches for the parser grammars ProjectMap builds itself.
 - [Plans](plans/): implementation plans.
 - [Discussion notes](from-chat/): supporting notes from design discussions.

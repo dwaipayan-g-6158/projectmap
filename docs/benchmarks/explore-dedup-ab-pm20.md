@@ -1,5 +1,7 @@
 # Agent A/B — cross-call explore dedup (epic PM-2 / task PM-20)
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 **Date:** 2026-08-05 · **New:** `feature/PM-2` @ `7a7ea30` (PM-17 session state + PM-18 dedup)
 · **Baseline:** `c65d56c` **by SHA** (main's tip when the epic branched) · **Harness:**
 `scripts/agent-eval/ab-new-vs-baseline.sh`, `--model sonnet --effort high`, **both arms

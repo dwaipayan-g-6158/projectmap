@@ -1,5 +1,7 @@
 # Agent A/B — score-proportional explore allocation (#1500 / epic PM-1)
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 Three measurements, in order. **The epic's gate is the last one** ([§PM-22](#pm-22--the-gate-re-run-at-pm-15s-exact-setup)):
 
 | § | Task | Build | Verdict |

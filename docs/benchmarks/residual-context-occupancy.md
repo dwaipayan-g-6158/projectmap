@@ -1,5 +1,7 @@
 # Residual context occupancy
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 > One of three feedback metrics the agent-eval harness reports on every run.
 > [`agent-eval-feedback-metrics.md`](agent-eval-feedback-metrics.md) is the entry
 > point: which metric answers which question, which harness to run, and how to

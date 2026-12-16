@@ -1,5 +1,7 @@
 # Epic resolution — explore response noise (PM-24)
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 Worked 2026-08-05 → 2026-08-06. Started from one bad `projectmap_explore` response
 in a real session and ended with four shipped fixes, one open defect, and five
 issues closed because measurement contradicted them.

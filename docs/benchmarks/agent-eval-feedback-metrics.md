@@ -1,5 +1,7 @@
 # The three explore feedback metrics — start here
 
+> **Provenance:** this file predates this repository (first commit 2026-12-11). It records work on an earlier codebase, before ProjectMap existed; names, versions and task ids in it were changed to ProjectMap's afterwards. It is not a measurement of ProjectMap. See [this folder's README](README.md).
+
 The agent-eval harness reports three metrics on every run. They are not three
 views of one number; each answers a different question, and a retrieval change
 can move one without moving the others. This page says which is which, which
