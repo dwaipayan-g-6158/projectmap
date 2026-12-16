@@ -23,8 +23,8 @@ Token and dollar savings are real too, but they're the **scale-dependent bonus**
 
 Extraction is **deterministic** — derived from the AST, never LLM-summarized.
 
-## 100% local
+## Local-first
 
-No data leaves your machine. No API keys, no external services — just a SQLite database in `.projectmap/`. And the MCP server never uses a sensitive folder such as `~/.ssh` as a project, however the path reaches it ([Sensitive folders](/projectmap/reference/mcp-server/#sensitive-folders)).
+The graph is a SQLite database in `.projectmap/`. Indexing and queries send nothing anywhere and need no account or API key. The one command that sends file text to a model is the optional `projectmap summarize`: it is off until you set `PROJECTMAP_SUMMARIES=1`, and `projectmap summarize --dry-run` shows what would be sent first. The MCP server never uses a sensitive folder such as `~/.ssh` as a project, however the path reaches it ([Sensitive folders](/projectmap/reference/mcp-server/#sensitive-folders)).
 
 Ready to try it? Head to the [Quickstart](/projectmap/getting-started/quickstart/).
