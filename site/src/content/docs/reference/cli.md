@@ -27,7 +27,7 @@ projectmap affected [files...]     # Find test files affected by changes (see be
 projectmap cycles [path]           # List circular imports between files (--json); exits 1 when there are any
 projectmap daemon                  # Manage background daemons — pick one to stop (alias: daemons)
 projectmap telemetry [on|off]      # Show or change anonymous usage telemetry
-projectmap upgrade [version]       # Update to the latest release (--check, --force)
+projectmap upgrade [version]       # Update from the latest GitHub release (none published yet; update from source with git pull, npm ci, npm run build)
 projectmap version                 # Print the installed version (also -v, --version)
 projectmap help [command]          # Show help, optionally for one command
 ```

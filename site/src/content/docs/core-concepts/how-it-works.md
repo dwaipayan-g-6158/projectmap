@@ -21,7 +21,7 @@ files → Extraction (tree-sitter) → DB (nodes/edges/files)
 
 ## 2. Storage
 
-Everything goes into a local SQLite database (`.projectmap/projectmap.db`) with FTS5 full-text search, using Node's built-in `node:sqlite` in WAL mode from the bundled runtime.
+Everything goes into a local SQLite database (`.projectmap/projectmap.db`) with FTS5 full-text search, using Node's built-in `node:sqlite` in WAL mode.
 
 ## 3. Resolution
 

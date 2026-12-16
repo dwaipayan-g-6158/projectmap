@@ -32,15 +32,11 @@ Each agent's `--target` id is in parentheses, followed by where the installer wr
 
 Claude Code, Codex CLI, Gemini CLI, opencode, Factory Droid, Qwen Code, DeepSeek Harness, Grok Build, Kimi Code and Pi also get the ProjectMap section in an instructions file. A global install writes it in the agent's own folder, such as `~/.claude/CLAUDE.md` or `~/.gemini/GEMINI.md`. A project install writes it at the project root, except Claude Code's, which goes in `.claude/CLAUDE.md`, and Grok Build's, in `.grok/rules/projectmap.md`.
 
-Run `npx @dwaipayan-g-6158/projectmap` and pick your agent(s); see [Installation](/projectmap/getting-started/installation/) for the non-interactive flags.
+Run `projectmap install` and pick your agent(s); see [Installation](/projectmap/getting-started/installation/) for the non-interactive flags.
 
 ## Manual setup
 
-If you'd rather wire it up yourself, install globally:
-
-```bash
-npm install -g @dwaipayan-g-6158/projectmap
-```
+If you'd rather wire it up yourself, first install the `projectmap` command from a checkout of this repository (see [Installation](/projectmap/getting-started/installation/#install-the-cli)).
 
 Add the MCP server to `~/.claude.json`:
 

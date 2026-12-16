@@ -64,6 +64,6 @@ import {
 
 ## Embedding requirements
 
-- **Install from npm** (`npm i @dwaipayan-g-6158/projectmap`) so the matching per-platform package — which carries the compiled library — is fetched alongside the shim.
-- The API runs on **your** runtime, so it needs **Node 22.5+** for the built-in `node:sqlite` module (an Electron main process qualifies when its bundled Node is 22.5+). The CLI and MCP server are unaffected — they ship with a self-contained bundled runtime and need no Node at all.
+- ProjectMap is not on npm yet, so install it from a checkout of this repository: after `npm run build`, run `npm install /path/to/projectmap` in your app.
+- The API runs on **your** runtime, so it needs **Node 22.5+** for the built-in `node:sqlite` module (an Electron main process qualifies when its bundled Node is 22.5+).
 - TypeScript types ship with the package. Keep `@types/node` available and `skipLibCheck: true` (the common default).

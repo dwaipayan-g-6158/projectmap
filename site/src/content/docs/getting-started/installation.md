@@ -3,10 +3,24 @@ title: Installation
 description: Install ProjectMap and configure your AI coding agents.
 ---
 
+## Install the CLI
+
+ProjectMap is not on npm and has no installer downloads yet, so you install it from the repository. You need **Git** and **Node 22.12 or newer**:
+
+```bash
+git clone https://github.com/dwaipayan-g-6158/projectmap.git
+cd projectmap
+npm ci
+npm run build
+npm link        # puts `projectmap` on your PATH
+```
+
+Open a **new terminal** and check it with `projectmap --version`. The repository is private, so Git uses your own sign-in: if the clone is refused, run `gh auth login` and then `gh auth setup-git` once. To update later, run `git pull`, `npm ci` and `npm run build` again.
+
 ## 1. Run the installer
 
 ```bash
-npx @dwaipayan-g-6158/projectmap
+projectmap install
 ```
 
 The installer will:
@@ -53,15 +67,7 @@ projectmap init
 
 ## Supported platforms
 
-Every release ships a self-contained build (bundled Node runtime — nothing to compile) for all three desktop OSes, on both x64 and arm64:
-
-| Platform | Architectures | Install |
-|---|---|---|
-| Windows | x64, arm64 | PowerShell installer or npm |
-| macOS | x64, arm64 | shell installer or npm |
-| Linux | x64, arm64 | shell installer or npm |
-
-As of ProjectMap 1.6.3 the bundled runtime is Node.js 24.22.1, Node's October 2026 security release, which fixes CVE-2026-111497. Every release checks the Node.js it bundles against the checksums nodejs.org publishes.
+ProjectMap runs on Windows, macOS and Linux. For now you install it from source (see [Install the CLI](#install-the-cli)); there are no prebuilt bundles yet.
 
 ## Uninstall
 
