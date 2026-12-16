@@ -1,7 +1,7 @@
 {
   "name": "@dwaipayan-g-6158/projectmap",
   "version": "1.6.7",
-  "description": "Supercharge AI coding agents with semantic code intelligence — surgical context, fewer tool calls, faster answers. 100% local.",
+  "description": "Supercharge AI coding agents with semantic code intelligence — surgical context, fewer tool calls, faster answers. Local-first.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/dwaipayan-g-6158/projectmap.git"
