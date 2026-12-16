@@ -338,7 +338,7 @@ index — don't use it as-is for a flag A/B.** (Memories: `agent-eval-nested-att
 0 Read / 0 Grep — the agent answers impact questions in one call and reaches for
 `projectmap_search`/`callers`, *not* `impact`/`explore`, so it often doesn't query the
 value-ref edges at all. ON was never worse than OFF. **So: value-refs does NOT reduce agent
-reads — the win is blast-radius correctness** (impact API / ProjectMap Pro's verdict engine).
+reads — the win is blast-radius correctness** (impact API).
 
 ---
 

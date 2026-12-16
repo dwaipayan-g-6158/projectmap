@@ -3,8 +3,8 @@
  * through one {@link GraphAdapter} (task CG-61).
  *
  * The viewer shipped by `projectmap ui` uses {@link createHttpAdapter}, which is
- * the JSON API over loopback. A host that already holds the graph — ProjectMap
- * Pro, which opens the index in-process — implements the same thirteen required
+ * the JSON API over loopback. A host that already holds the graph — one that
+ * opens the index in-process — implements the same thirteen required
  * methods against its own reads and never makes an HTTP request. The components
  * cannot tell the difference, which is the whole point: one implementation of
  * the Symbol view, the Flow strip and the Map, drawn from whichever side of the

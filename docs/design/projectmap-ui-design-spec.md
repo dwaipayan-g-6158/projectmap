@@ -1,10 +1,9 @@
 # projectmap ui — design specification
 
-Authoritative visual + interaction spec for the `projectmap ui` viewer (Kommandr epics CG-39 → CG-48 → CG-56;
-Pro layers in docker-app DOCKERAPP-10). Companion to the design proposal ("Reading the graph") and the
+Authoritative visual + interaction spec for the `projectmap ui` viewer (epics CG-39 → CG-48 → CG-56).
+Companion to the design proposal ("Reading the graph") and the
 interactive prototype; the prototype's stylesheet is appended verbatim at the end and is the source of truth
-for every measurement below. Screenshots: `ProjectMap/projectmap-web-prototype/screenshots/` (also attached to
-the Kommandr epics).
+for every measurement below. Screenshots: `ProjectMap/projectmap-web-prototype/screenshots/`.
 
 Design proposal: https://claude.ai/code/artifact/58336c87-9780-4018-8c04-37fe53236e96
 Prototype: https://claude.ai/code/artifact/304bffb6-72d6-49c7-8f3a-9e4f244909f8
@@ -803,7 +802,7 @@ its rows), and one `in order` reading per framework in `ui-steps-api-servers.tes
 
 ## 4. Libraries and versions
 - Svelte 5 (≥ 5.25) + Vite (workspace `ui/`), Svelte Flow `@xyflow/svelte` ^1.6 for the Map and Flow canvases only (custom nodes/edges,
-  hidden handles for port spreading, local selection state — the pattern in docker-app's `StackGraph.svelte`); `@dagrejs/dagre` only as a
+  hidden handles for port spreading, local selection state ); `@dagrejs/dagre` only as a
   fallback if crossing quality demands it (never ELK). Symbol view = DOM + one SVG overlay (`ResizeObserver` re-layout).
 - Syntax classification comes off **the engine's own tree-sitter parse** — no highlighter dependency, no second grammar set.
   - *As built (CG-43, replaced in CG-57).* The first cut ran Shiki with 56 pruned TextMate grammars in `dist/textmate/`. That is
@@ -835,7 +834,7 @@ its rows), and one `in order` reading per framework in `ui-steps-api-servers.tes
   (Not `dist/ui/` — `src/ui/` is the engine's *terminal* ui and tsc already compiles it there; see `ui/README.md`.)
 
 ### 4.1 The component library (`@dwaipayan-g-6158/projectmap-ui`, CG-61)
-The same `ui/src` tree builds a second way — `svelte-package` into `ui/dist` — so ProjectMap Pro renders the Symbol view, the Flow
+The same `ui/src` tree builds a second way — `svelte-package` into `ui/dist` — so a host application renders the Symbol view, the Flow
 strip, the Map and the type-hierarchy tree over its own in-process engine reads without forking a component. One tree, because a fork is a second answer to
 the same question about the same graph.
 - **One seam: `GraphAdapter`** (`ui/src/lib/adapter.ts`) — eleven methods answering the `Wire*` shapes verbatim. `createHttpAdapter()`

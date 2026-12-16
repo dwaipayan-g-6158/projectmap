@@ -3,8 +3,8 @@
  *
  * Every function here is one call on the installed {@link GraphAdapter}
  * (`adapter.ts`). Nothing in this file knows about HTTP: the standalone viewer
- * runs on `createHttpAdapter`, and a host that already holds the index — the
- * Pro app — installs its own and these same functions read from it.
+ * runs on `createHttpAdapter`, and a host that already holds the index — an
+ * embedding app — installs its own and these same functions read from it.
  *
  * The wire types live in `./wire` (types only, no runtime) and are re-exported
  * here so that a screen can keep asking one module for both the call and the

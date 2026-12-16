@@ -3,13 +3,13 @@
  *
  * A minimal Svelte host mounts the three headline components from the package
  * entry against a MOCK adapter and asserts what lands in the document. That is
- * the whole promise of the package in one file: ProjectMap Pro renders these
+ * the whole promise of the package in one file: a host app renders these
  * same components over its own in-process engine reads, so if a screen can be
  * drawn from an object literal here, it can be drawn from a graph there.
  *
  * The import is `ui/src/index.ts` — the package entry itself, not the
  * components one by one — so a name dropped from the public surface fails here
- * rather than in the Pro app.
+ * rather than in a host app.
  *
  * Everything below is deliberately about the SEAM, not about the screens:
  * layout, geometry and the rails have their own suites (`ui-symbol-model`,

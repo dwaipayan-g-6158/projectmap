@@ -6,7 +6,7 @@ One source tree, two builds.
   built as static files into `../dist/viewer` and served by the CLI over
   loopback.
 - **The library** — the same components, packaged with `svelte-package` into
-  `dist/` as `@dwaipayan-g-6158/projectmap-ui`, so a host (ProjectMap Pro) renders
+  `dist/` as `@dwaipayan-g-6158/projectmap-ui`, so a host application renders
   the Symbol view, the Flow strip and the Map over its **own** graph reads.
 
 They are one tree on purpose. A forked component is a second answer to the same

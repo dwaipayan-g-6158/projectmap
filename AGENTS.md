@@ -35,7 +35,7 @@ unhighlighted screen as well as an extraction gap.
 
 `npm run build:lib` is separate and does NOT run as part of `npm run build`: it compiles the same
 `ui/src` tree a second way, with `svelte-package`, into `ui/dist` — the `@dwaipayan-g-6158/projectmap-ui`
-component library the Pro app imports (task CG-61). `scripts/check-ui-package.mjs` then prunes the
+component library a host app imports (task CG-61). `scripts/check-ui-package.mjs` then prunes the
 standalone app's shell out of it, resolves the extensionless import specifiers `svelte-package`
 leaves behind, and asserts the seam: nothing outside `lib/adapter.js` may reach the network. The
 package is **prepared, not published** — `ui/package.json` carries `"private": true` deliberately,

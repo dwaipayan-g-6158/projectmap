@@ -31,7 +31,6 @@ Answer, in aggregate and anonymously:
 - No hardware fingerprinting — the machine ID is a random UUID, not derived from anything.
 - No per-keystroke / per-call event stream — usage is aggregated locally into daily rollups
   before anything is sent.
-- No telemetry from the `projectmap-pro` fork (see "projectmap-pro rule" below).
 
 ## Principles
 
@@ -200,14 +199,6 @@ ProjectMap ships no endpoint, so by default nothing is sent. An endpoint you run
 The reference implementation (a Cloudflare Worker over D1 with a nightly rollup, and a
 read-only admin dashboard) was removed from this repository. It is in git history up to
 commit `a1c064de`, under `telemetry-worker/` and `telemetry-dashboard/`.
-
-## projectmap-pro rule (do not lose this in upstream merges)
-
-The private `projectmap-pro` fork ships inside customer containers whose guarantee is
-"nothing leaves the box" — including telemetry. In the fork, telemetry must be **default-off
-and not enableable by the installer** (compile-time constant or stripped module), and the
-container sets `PROJECTMAP_TELEMETRY=0` as belt-and-braces. This rule lives in the fork's
-CLAUDE.md and must survive every upstream merge.
 
 ## Rollout
 

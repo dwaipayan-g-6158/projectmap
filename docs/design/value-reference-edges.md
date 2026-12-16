@@ -448,7 +448,7 @@ dodge this entirely: they're `import`-kind nodes, not `const`/`var`, so never ta
 
 - **Impact API (the win):** `impact` ON vs OFF — `tablerIconProps` 1→170,
   `COLOR_PALETTE` 15→26, `CaptureUpdateAction` 61→86. This is what `projectmap impact`
-  and ProjectMap Pro's verdict engine consume via `getImpactRadius`.
+  and any host built on the API consume via `getImpactRadius`.
 - **Agent read-displacement: none — and that's expected.** On an indexed repo the agent
   answers impact questions in one projectmap call (0 Read / 0 Grep in *both* arms), and it
   reaches for `projectmap_search` / `callers`, **not** `impact`/`explore`, so it often

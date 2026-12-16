@@ -1252,17 +1252,17 @@ arcs (§4d), which is also where the cbm dubbo bar lives.
 Priority order, each gated by the standard A/B + node-explosion probes:
 1. **Test→subject edges** (first-class `tests` edges at index time; we compute covering
    tests at query time today; cbm materializes 14.8k on dubbo). Feeds test-gap detection
-   (Lite headline) + Pro risk signals. Cheapest, do first.
+   and risk signals. Cheapest, do first.
 2. **Per-node code metrics** (complexity, cognitive, `is_test`, `is_entry_point`,
    param counts) — computed during extraction (the kernel makes this nearly free —
-   design the buffer contract with a metrics slot!). Feeds Pro risk-ranking verdicts +
+   design the buffer contract with a metrics slot!). Feeds risk-ranking verdicts +
    explore ranking de-noise.
 3. **Read/write distinction on references** (`USAGE` vs `WRITES`). The measured agent
    frontier ("who mutates this state" — the canvasNonce class). HIGHEST value, HIGHEST
    risk: scope to exported/state-relevant symbols; the tracking-every-local explosion is
    the known failure mode (#999/#1212 class). Full validation methodology.
 4. **Exception-flow edges** (`raises`) — throw→handler; moderate.
-5. **Doc Section nodes** (markdown headings as nodes, linked to code) — maps onto Pro's
+5. **Doc Section nodes** (markdown headings as nodes, linked to code) — maps onto a
    synced-business-docs story.
 6. **IaC nodes** (k8s/docker/kustomize as graph nodes with cross-references).
 NOT worth chasing (verified in their cache schema): per-variable node inflation (85% of
@@ -1271,8 +1271,8 @@ in the core engine.
 
 ### 7c. Deferred/parked (needs explicit approval before starting)
 - Single-file SEA binary (distribution polish; zero speed).
-- Team-shared graph artifact (cbm's `graph.db.zst` idea — good, but design it for the
-  Pro shared-worker story, not as an OSS clone).
+- Team-shared graph artifact (cbm's `graph.db.zst` idea — good, but design it for a
+  shared-worker setup, not as an OSS clone).
 - Full native rewrite: rejected with data — the moat (2,444 tests, byte-identical
   determinism, this week's two caught-by-gate bugs) lives in the TS reference.
 

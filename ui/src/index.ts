@@ -4,7 +4,7 @@
  * The same Symbol view, Flow strip and Map that `projectmap ui` serves, behind
  * one seam: a {@link GraphAdapter}. The CLI's viewer runs them on
  * {@link createHttpAdapter} (the read-only JSON API over loopback); a host that
- * already holds the index — ProjectMap Pro, which opens it in-process — installs
+ * already holds the index — one that opens it in-process — installs
  * its own adapter and renders the identical components over its own reads.
  * Nothing is forked, so the two can never draw different answers from the same
  * graph.

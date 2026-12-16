@@ -17,7 +17,7 @@
  *   - Fail silent: offline / rate-limited / disk-full all degrade to "no
  *     notice", never an error, never a retry loop.
  *   - Off is off: `PROJECTMAP_NO_UPDATE_CHECK` (dedicated) or `DO_NOT_TRACK`
- *     (broad don't-phone-home convention — set by e.g. the Pro container's
+ *     (broad don't-phone-home convention — set by e.g. a container's
  *     data plane) suppresses the network call AND the notice entirely.
  *
  * The check itself reuses `resolveLatestVersion` — the GitHub release-redirect
