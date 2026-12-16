@@ -6,10 +6,7 @@
 
 **Surgical context · built for how agents actually work · local-first**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/rust-logo-dark.svg?v=1">
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/rust-logo.svg?v=1" height="30" alt="Rust" align="center">
-</picture>&nbsp; **Kernel powered by Rust**
+**Kernel powered by Rust**
 
 ### [Get Started guide →](GET-STARTED.md)
 
@@ -134,46 +131,7 @@ Pass `--keep-cli` to remove only the agent configurations and keep the CLI insta
 
 ## Language Support
 
-Every language below gets the same treatment — full structural extraction and cross-file resolution into one graph, no per-language setup:
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/typescript.svg?v=1" width="104" height="104" alt="TypeScript" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/javascript.svg?v=1" width="104" height="104" alt="JavaScript" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/arkts.svg?v=1" width="104" height="104" alt="ArkTS" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/python.svg?v=1" width="104" height="104" alt="Python" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/go.svg?v=1" width="104" height="104" alt="Go" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/rust.svg?v=1" width="104" height="104" alt="Rust" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/java.svg?v=1" width="104" height="104" alt="Java" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/csharp.svg?v=1" width="104" height="104" alt="C#" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/php.svg?v=1" width="104" height="104" alt="PHP" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/ruby.svg?v=1" width="104" height="104" alt="Ruby" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/c.svg?v=1" width="104" height="104" alt="C" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/cpp.svg?v=1" width="104" height="104" alt="C++" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/objective-c.svg?v=1" width="104" height="104" alt="Objective-C" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/metal.svg?v=1" width="104" height="104" alt="Metal" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/cuda.svg?v=1" width="104" height="104" alt="CUDA" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/swift.svg?v=1" width="104" height="104" alt="Swift" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/kotlin.svg?v=1" width="104" height="104" alt="Kotlin" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/scala.svg?v=1" width="104" height="104" alt="Scala" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/dart.svg?v=1" width="104" height="104" alt="Dart" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/svelte.svg?v=1" width="104" height="104" alt="Svelte" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/vue.svg?v=1" width="104" height="104" alt="Vue" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/astro.svg?v=1" width="104" height="104" alt="Astro" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/liquid.svg?v=1" width="104" height="104" alt="Liquid" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/delphi.svg?v=1" width="104" height="104" alt="Pascal / Delphi" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/lua.svg?v=1" width="104" height="104" alt="Lua" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/r.svg?v=1" width="104" height="104" alt="R" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/luau.svg?v=1" width="104" height="104" alt="Luau" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/cfml.svg?v=1" width="104" height="104" alt="CFML" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/cobol.svg?v=1" width="104" height="104" alt="COBOL" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/vbnet.svg?v=1" width="104" height="104" alt="Visual Basic .NET" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/erlang.svg?v=1" width="104" height="104" alt="Erlang" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/solidity.svg?v=1" width="104" height="104" alt="Solidity" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/terraform.svg?v=1" width="104" height="104" alt="Terraform / OpenTofu" />
-  <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/languages/nix.svg?v=1" width="104" height="104" alt="Nix" />
-</p>
-
-<sub>Per-language details — extensions, frameworks, and what exactly gets extracted — in [Supported Languages](#supported-languages).</sub>
+Every language in [Supported Languages](#supported-languages) gets the same treatment — full structural extraction and cross-file resolution into one graph, no per-language setup. The table there lists each language's extensions, frameworks, and what exactly gets extracted.
 
 ---
 
