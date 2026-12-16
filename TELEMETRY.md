@@ -6,8 +6,8 @@ ProjectMap collects a small set of **anonymous usage statistics** — which comm
 tools get used, which languages get indexed, which agents drive usage — so we can tell
 which of the 20+ languages and 8 agent integrations deserve the most work. This page is
 the complete list of what is collected. If a field isn't on this page, it isn't collected;
-the ingest endpoint enforces this list as an allowlist and is itself
-[public, auditable code](telemetry-worker/) in this repository.
+an endpoint you run should enforce this list as an allowlist (see
+[`docs/design/telemetry.md`](docs/design/telemetry.md)).
 
 ## Turning it off
 
@@ -105,8 +105,8 @@ everything else on this page.
 - **No source code.** No file paths, file names, directory names, repository names or
   URLs, symbol names, search queries, or anything else derived from the contents of an
   indexed project.
-- **No IP addresses.** The ingest endpoint never reads, logs, or stores the client IP —
-  and there is no analytics vendor downstream that could. No geolocation.
+- **No IP addresses.** The payload carries none, and ProjectMap ships no server that could
+  log one. No geolocation.
 - **No fingerprinting.** The machine ID is a random UUID stored in
   `~/.projectmap/telemetry.json` — delete that file (or run `projectmap telemetry off`,
   then `on`) and the old ID is gone forever, with no way to reconnect it.
@@ -114,32 +114,16 @@ everything else on this page.
 
 ## How it travels
 
-Events POST to the endpoint named by `PROJECTMAP_TELEMETRY_ENDPOINT` — a first-party endpoint whose complete
-source lives in [`telemetry-worker/`](telemetry-worker/) in this repository. It validates
-every event and property against the allowlist above (anything else is dropped), never
-reads the client IP, and rate-limits per machine ID. Sends are fire-and-forget with a
+Events POST to the endpoint named by `PROJECTMAP_TELEMETRY_ENDPOINT`. ProjectMap ships
+none, so by default nothing is sent. Sends are fire-and-forget with a
 short timeout: offline or air-gapped machines buffer a bounded local file (256 KB cap)
 and never retry-loop, log errors, or slow a command down. Recording refreshes the small local consent file, then increments an in-memory counter;
 MCP tool calls never wait for telemetry network requests or queue writes.
 
 ## Where it is stored
 
-Accepted events are written to **our own database on Cloudflare** (D1) and go nowhere
-else. **No third-party analytics vendor receives any of this data**, because the ingest
-endpoint makes no outbound requests at all — its source is the entire path your events
-take, and there is nothing after it. This is a stronger guarantee than a promise not to
-share: there is no second party to share with.
-
-What is kept is checkable rather than asserted. The storage schema —
-[`telemetry-worker/migrations/`](telemetry-worker/migrations/), checked in beside the
-endpoint that writes it — is the complete list of what a row can hold, with a comment on
-every column.
-
-Individual events are **deleted after 90 days**. What outlives them is anonymous daily
-totals: counts per day of things like operating system, version, and language, plus which
-days each machine ID was active so returning-user numbers survive. No event details, and
-still nothing that identifies a person or a codebase.
-
-The engineering contract behind all of this — including the rule that schema changes must
-update this page, the client, and the public endpoint in one PR — is in
+ProjectMap ships no telemetry server and stores none of this itself: what is kept, and
+for how long, is up to the endpoint you point `PROJECTMAP_TELEMETRY_ENDPOINT` at. The
+contract such an endpoint should follow, including the rule that a change to what is
+collected must update this page and the client together, is in
 [`docs/design/telemetry.md`](docs/design/telemetry.md).

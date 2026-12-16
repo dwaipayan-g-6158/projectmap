@@ -2,8 +2,7 @@
  * Anonymous usage telemetry — client side.
  *
  * The contract for what may be collected lives in docs/design/telemetry.md
- * (and user-facing TELEMETRY.md); the ingest endpoint that enforces it is
- * public at telemetry-worker/. This module honors four invariants:
+ * (and user-facing TELEMETRY.md). This module honors four invariants:
  *
  * 1. Recording rechecks the small consent file, then increments in memory. Disk writes are
  *    a tiny synchronous append at process exit (works under `process.exit()`,
