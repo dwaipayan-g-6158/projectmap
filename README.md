@@ -2,24 +2,18 @@
 
 # ProjectMap
 
-Already installed? Run `projectmap upgrade`
-
 ### Supercharge Claude Code, Cursor, Codex, OpenCode, Hermes Agent, Gemini, Antigravity, Kiro, GitHub Copilot, and more with Semantic Code Intelligence
 
-**The fastest complete code graph · surgical context · built for how agents actually work · 100% local**
+**Surgical context · built for how agents actually work · local-first**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/rust-logo-dark.svg?v=1">
   <img src="https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/assets/rust-logo.svg?v=1" height="30" alt="Rust" align="center">
 </picture>&nbsp; **Kernel powered by Rust**
 
-### [Documentation & Website →](https://dwaipayan-g-6158.github.io/projectmap/)
+### [Get Started guide →](GET-STARTED.md)
 
-[![npm version](https://img.shields.io/npm/v/@dwaipayan-g-6158/projectmap.svg)](https://www.npmjs.com/package/@dwaipayan-g-6158/projectmap)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Self-contained](https://img.shields.io/badge/Node.js-bundled%20%C2%B7%20none%20required-brightgreen.svg)](https://nodejs.org/)
-[![npm provenance](https://img.shields.io/badge/npm-provenance-brightgreen.svg)](#verified-releases)
-[![Attested builds](https://img.shields.io/badge/releases-signed%20%26%20attested-brightgreen.svg)](#verified-releases)
 
 [![Windows](https://img.shields.io/badge/Windows-supported-blue.svg)](#supported-platforms)
 [![macOS](https://img.shields.io/badge/macOS-supported-blue.svg)](#supported-platforms)
@@ -63,11 +57,9 @@ Already installed? Run `projectmap upgrade`
 - [Library Usage](#library-usage)
 - [Configuration](#configuration)
 - [Telemetry](#telemetry)
-- [Verified releases](#verified-releases)
 - [Supported Platforms](#supported-platforms)
 - [Supported Agents](#supported-agents)
 - [Supported Languages](#supported-languages)
-- [Measured cross-file coverage](#measured-cross-file-coverage)
 - [Troubleshooting](#troubleshooting)
 - [Contributing](#contributing)
 - [License](#license)
@@ -90,6 +82,8 @@ npm link        # puts `projectmap` on your PATH
 
 Open a new terminal, then continue with step 2. To pick up later changes, run `git pull`, `npm ci` and `npm run build` again.
 
+For faster indexing on a large project you can also build the native Rust parser; see [Get Started](GET-STARTED.md#1-install).
+
 **As a Claude Code plugin** (registers the MCP server only, so it still needs the `projectmap` command from above; use it *or* `projectmap install`, not both):
 
 ```
@@ -101,32 +95,6 @@ The plugin also adds slash commands that run the CLI in your current project: `/
 
 <sub>A private repository is cloned with your own Git credentials: run `gh auth login` and `gh auth setup-git` once.</sub>
 
-<sub>The `curl`, `irm` and `npm i -g` commands below need a published release and do not work yet.</sub>
-
-
-**No Node.js required** — one command grabs the right build for your OS:
-
-```bash
-# macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/install.sh | sh
-
-# Windows (PowerShell)
-irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/install.ps1 | iex
-```
-
-<details>
-<summary><b>Already have Node? Use npm instead (works on any version)</b></summary>
-
-```bash
-npm i -g @dwaipayan-g-6158/projectmap
-```
-
-<sub>ProjectMap bundles its own runtime — nothing to compile, no native build, works the same everywhere. The installer puts `projectmap` on your PATH but **doesn't change your current shell** — open a new terminal before the next step so the command resolves.</sub>
-
-<sub>**Upgrade any time** with `projectmap upgrade` — it detects how you installed (bundle, npm, or npx) and updates in place. Add `--check` to see if an update is available, or `projectmap upgrade <version>` to pin one. After an upgrade, `projectmap status` and your agent tell you when a project's index was built by an older version: run `projectmap index` there to rebuild it.</sub>
-
-</details>
-
 ### 2. Wire up your agent(s)
 
 In a **new terminal**, run the installer to connect ProjectMap to the agents you use:
@@ -135,7 +103,7 @@ In a **new terminal**, run the installer to connect ProjectMap to the agents you
 projectmap install
 ```
 
-<sub>Detects and auto-configures Claude Code, Cursor, Codex CLI, opencode, Hermes Agent, Gemini CLI, Antigravity IDE, Kiro, GitHub Copilot (VS Code, Copilot CLI, JetBrains IDEs), IBM Bob, Factory Droid, Windsurf, Qwen Code, DeepSeek Harness, Grok Build, Kimi Code, Qoder CLI, and Pi — wiring the ProjectMap MCP server into each. **This is the step that connects ProjectMap to your agent;** installing the CLI in step 1 does not do it on its own. It only wires up your agent — it does **not** index any code; building each project's graph is the separate `projectmap init` in step 3. (Shortcut: `npx @dwaipayan-g-6158/projectmap` downloads and runs this in one go.)</sub>
+<sub>Detects and auto-configures Claude Code, Cursor, Codex CLI, opencode, Hermes Agent, Gemini CLI, Antigravity IDE, Kiro, GitHub Copilot (VS Code, Copilot CLI, JetBrains IDEs), IBM Bob, Factory Droid, Windsurf, Qwen Code, DeepSeek Harness, Grok Build, Kimi Code, Qoder CLI, and Pi — wiring the ProjectMap MCP server into each. **This is the step that connects ProjectMap to your agent;** installing the CLI in step 1 does not do it on its own. It only wires up your agent — it does **not** index any code; building each project's graph is the separate `projectmap init` in step 3.</sub>
 
 ### 3. Initialize each project
 
@@ -145,12 +113,6 @@ projectmap init
 ```
 
 <sub>`projectmap init` creates the local `.projectmap/` directory and builds the full graph in the same step — one command, done.</sub>
-
-<div align="center">
-
-![1_C_VYnhpys0UHrOuOgpgoyw](https://github.com/user-attachments/assets/f168182f-4d9a-44e0-94d7-08d018cc8a3a)
-
-</div>
 
 ### 4. No more syncing!
 
@@ -223,67 +185,6 @@ When an AI agent needs to understand code — to answer a question or make a cha
 
 <img width="1536" height="1024" alt="token-cost-savings-scale" src="https://github.com/user-attachments/assets/eb74a11a-a3ab-4b01-80a6-19f78352ae8e" />
 
-> **A note on cost:** ProjectMap's win on *every* codebase is precision — the agent stops crawling files and answers from the graph. On current models that precision is also a large direct saving: the 2026-08 re-measurement, on a harness that blocks the CLI in both arms, put it at **44% lower cost and 62% fewer tokens on average** across the seven benchmark repos, because a strong model *without* the graph burns its budget re-deriving structure. Cost tracks how much *discovery* a question demands more than raw repo size: 57–78% on questions the file-reading agent needed 28–43 tool calls to answer, near-even where it got there in 7.
-
-> **A note on context:** the numbers above measure *throughput* — tokens processed, tools called, dollars spent to reach one answer. They don't measure what is still sitting in your context window afterward, and on that axis ProjectMap costs **more**, not less. Across the same seven repos in multi-turn sessions, ProjectMap's responses leave about **80% more retrieval context resident** at the end of a session than a file-reading agent's do — on VS Code, 67k tokens against 18k. The mechanism is the same one that makes it fast: ProjectMap returns one dense, verbatim payload that answers the question and then stays in the window, where a grep-and-read agent churns through many small results that get evicted. Fewer tokens *processed* and a larger persistent *footprint* are both real at once. If you run long sessions in a small window, budget for it. Measured per-repo: [`docs/benchmarks/residual-context-occupancy.md`](docs/benchmarks/residual-context-occupancy.md).
-
-### Benchmark Results
-
-Tested across **7 real-world open-source codebases** spanning 7 languages, comparing an agent (Claude Code, headless) answering one architecture question **with** and **without** ProjectMap, at the **median of 4 runs per arm**. _Re-measured 2026-08-05 on **Claude Opus 4.8** against the current build, on a harness that blocks the `projectmap` CLI in **both** arms — contamination row: 0 of 28 without-arm runs._
-
-> **The universal win — every repo, every size: 88% fewer tool calls · 53% faster · 62% fewer tokens · 44% cheaper · file reads cut to zero on all seven repos.**
-
-With the index available, the agent answers from one to four `projectmap_explore` calls and stops. Without it, the agent burns its budget on discovery — up to **43 tool calls and 19 file reads** re-deriving what the graph already knew. Every repo was faster with ProjectMap in this measurement — by 35% on the narrowest question, by 3.6× on the widest.
-
-| Codebase | Language | Tool calls | Time | File reads | Tokens | Cost |
-|----------|----------|------------|------|------------|--------|------|
-| **VS Code** | TypeScript · ~11k files | **2 vs 28** | **2.2× faster** (58s vs 2m 10s) | **0** vs 12 | 77% fewer | 71% cheaper |
-| **Excalidraw** | TypeScript · ~640 | **2 vs 43** | **3.6× faster** (45s vs 2m 42s) | **0** vs 18 | 84% fewer | 78% cheaper |
-| **Django** | Python · ~3k | 3 vs 14 | 35% faster (54s vs 1m 23s) | **0** vs 8.5 | 41% fewer | 13% cheaper¹ |
-| **Tokio** | Rust · ~790 | 3 vs 29 | **2.6× faster** (1m 3s vs 2m 43s) | **0** vs 19 | 65% fewer | 64% cheaper |
-| **OkHttp** | Java · ~645 | 1 vs 6 | 43% faster (33s vs 58s) | **0** vs 2 | 54% fewer | 21% cheaper |
-| **Gin** | Go · ~110 | 1 vs 7 | 39% faster (28s vs 46s) | **0** vs 4 | 52% fewer | ~even¹ |
-| **Alamofire** | Swift · ~110 | 4 vs 33 | **2.6× faster** (54s vs 2m 22s) | **0** vs 16.5 | 59% fewer | 57% cheaper |
-
-<sub>¹ Cost tracks how much *discovery* the question demanded, which is why it varies far more than the other columns: 57–78% on repos where the file-reading arm needed 28–43 tool calls, but only 13% on Django and even on Gin, where it got there in 14 and 7. The with-arm still answered in 3 and 1 calls with zero file reads. **File reads** = median files opened — the surgical-context win in one column: the agent never reads a file on any of the seven repos when ProjectMap is present.</sub>
-
-<details>
-<summary><strong>Per-repo breakdown — WITH vs WITHOUT (median of 4)</strong></summary>
-
-| Codebase | Metric | WITH cg | WITHOUT cg |
-|---|---|---|---|
-| **VS Code** | Time / Tools / Tokens / Cost | 58s / 2 / 155k / $0.53 | 2m 10s / 28 / 670k / $1.80 |
-| **Excalidraw** | Time / Tools / Tokens / Cost | 45s / 2 / 156k / $0.54 | 2m 42s / 43 / 991k / $2.43 |
-| **Django** | Time / Tools / Tokens / Cost | 54s / 3 / 183k / $0.55 | 1m 23s / 14 / 309k / $0.63 |
-| **Tokio** | Time / Tools / Tokens / Cost | 1m 3s / 3 / 201k / $0.66 | 2m 43s / 29 / 573k / $1.83 |
-| **OkHttp** | Time / Tools / Tokens / Cost | 33s / 1 / 107k / $0.39 | 58s / 6 / 230k / $0.50 |
-| **Gin** | Time / Tools / Tokens / Cost | 28s / 1 / 87k / $0.31 | 46s / 7 / 180k / $0.31 |
-| **Alamofire** | Time / Tools / Tokens / Cost | 54s / 4 / 209k / $0.54 | 2m 22s / 33 / 505k / $1.27 |
-
-</details>
-
-<details>
-<summary><strong>Full benchmark details</strong></summary>
-
-**Methodology.** Each arm is `claude -p` (Claude Opus 4.8, `claude-opus-4-8`) run headlessly against the repo with `--strict-mcp-config`: **WITH** = ProjectMap's MCP server enabled, **WITHOUT** = an empty MCP config. Built-in Read/Grep/Bash stay available to both. Same question per repo, **4 runs per arm, median reported**. Cost = the run's `total_cost_usd`; Tokens = total tokens processed, summed per assistant turn (input incl. cache reads + cache creation + output); Time = wall-clock; Tool calls = every tool invocation, including those inside any sub-agents the model spawns. Repos cloned at `--depth 1` and indexed by the same ProjectMap build that served them. Re-measured 2026-08-05 on the current build.
-
-**The `projectmap` CLI is blocked in both arms.** A sanitized `PATH` plus a `PreToolUse` hook denies any Bash invocation of the CLI, in the WITHOUT arm as well as the WITH arm. This matters: without that block the control arm is not a control. On an unblocked harness we measured the WITHOUT agent finding the CLI on `PATH` and reaching ProjectMap through Bash in **26 of 28 runs** — which distorts the comparison in both directions, since a CLI call is not counted as a tool call and its output still enters the window. Earlier published figures were produced without this block. In the run reported above, all 28 WITHOUT runs attempted the CLI and **all 28 were blocked — 0 contaminated**.
-
-**Queries:**
-| Codebase | Query |
-|----------|-------|
-| VS Code | "How does the extension host communicate with the main process?" |
-| Excalidraw | "How does Excalidraw render and update canvas elements?" |
-| Django | "How does Django's ORM build and execute a query from a QuerySet?" |
-| Tokio | "How does tokio schedule and run async tasks on its runtime?" |
-| OkHttp | "How does OkHttp process a request through its interceptor chain?" |
-| Gin | "How does gin route requests through its middleware chain?" |
-| Alamofire | "How does Alamofire build, send, and validate a request?" |
-
-**Why ProjectMap wins:** with the index available, the agent answers directly — usually one `projectmap_explore` returns the relevant source — and stops, with zero file reads on every benchmark repo. Without it, the agent spends most of its budget on discovery (find/ls/grep) before reading the right code. ProjectMap only helps when queried *directly*, so its instructions steer agents to answer directly rather than delegate exploration to file-reading sub-agents — otherwise a sub-agent reads files regardless and ProjectMap becomes overhead.
-
-</details>
-
 ---
 
 ## Built for speed — the Rust kernel
@@ -292,9 +193,9 @@ ProjectMap's parsing engine is a **native Rust kernel**: 20 languages — TypeSc
 
 **And it scales itself to the machine it's on.** Worker pools, parallel resolution, and analysis caches are sized from what the system actually has — real core counts (container/cgroup-aware, so a VPS that grants 2 cores gets sized for 2, not the host's 64), honestly-measured available RAM on macOS and Linux, and the measured cost of *your* project's resolution work:
 
-- **On a workstation:** the full parallel pipeline — native parse workers, a multi-worker resolver pool that engages the moment it pays for itself, memory-gated analysis caches. The Swift compiler repository (27k files of Swift and C++) fresh-indexes in about 100 seconds; a one-file edit re-syncs in ~4.
-- **On a 2-core / 6GB VPS:** the same graph, from a pipeline tuned to *finish* — the Linux kernel (70k files, 2M symbols, 6.4M relationships) indexes to completion in under 12 minutes where RAM-first designs run out of memory before reaching 1%.
-- **Every day after day one:** saving a file updates the graph in well under a second — the watcher fires 300ms after a lone save and syncs exactly what changed (~0.3s of work on a 4,400-file project, ~0.4s on the 27,000-file Swift compiler repo), never re-scanning the tree. Measured against the fastest competing indexer's re-index-on-change: 2–7× faster on medium and larger repos across a 31-repo, 30-language benchmark — and the gap widens with repo size, because their cost grows with the repository and ours grows with the change.
+- **On a workstation:** the full parallel pipeline — native parse workers, a multi-worker resolver pool that engages the moment it pays for itself, memory-gated analysis caches.
+- **On a small VPS:** the same graph, from a pipeline tuned to *finish* rather than to be fastest, so a large repository indexes to completion instead of running out of memory.
+- **Every day after day one:** saving a file updates only what changed — the watcher syncs the affected files and never re-scans the tree.
 
 ---
 
@@ -312,7 +213,9 @@ ProjectMap's parsing engine is a **native Rust kernel**: 20 languages — TypeSc
 | **Framework-aware Routes** | Recognizes web-framework routing files and links URL patterns to their handlers across more than 20 web frameworks and routers |
 | **Mixed iOS / React Native / Expo** | Closes cross-language flows that static parsing misses: Swift ↔ ObjC bridging, React Native legacy bridge + TurboModules + Fabric view components, native → JS event emitters, Expo Modules |
 | **Tauri** | Follows a desktop app across its web frontend and Rust core: `invoke('save_file')`, tauri-specta's typed `commands.saveFile()`, your own wrappers around `invoke`, and events in both directions |
-| **100% Local** | No data leaves your machine. No API keys. No external services. SQLite database only |
+| **Reads docs and config too** | `projectmap_explore` also reads your project's documentation (Markdown, text, reStructuredText, AsciiDoc), config files by their key names only (never values), and other text files, so "why" questions can be answered from your design notes. Secret files, lockfiles and generated files are never read |
+| **Optional AI summaries** | `projectmap summarize` writes a short "what this is for" description of each file and folder, shown in `explore` answers and labelled as AI-generated. Off until you set `PROJECTMAP_SUMMARIES=1`; `--dry-run` previews what would be sent and the estimated cost |
+| **Local** | The graph is a SQLite database in `.projectmap/`. Indexing and queries send nothing anywhere and need no account or API key. The one command that sends file text to a model is the optional `summarize` above |
 
 <details>
 <summary><strong>How auto-syncing works — and why you don't need to run <code>projectmap sync</code> manually</strong></summary>
@@ -337,7 +240,7 @@ agent writes src/Widget.ts
 
 The handful of cases where manual `projectmap sync` makes sense: the watcher is disabled (sandboxed environments, or `PROJECTMAP_NO_DAEMON=1`), or you're scripting against the index outside an agent session and want a pre-flight sync at the start of your script.
 
-→ Full deep-dive in [Guides → Indexing a Project](https://dwaipayan-g-6158.github.io/projectmap/guides/indexing/#stay-fresh-automatically).
+→ Full deep-dive in [Guides → Indexing a Project](site/src/content/docs/guides/indexing.md#stay-fresh-automatically).
 
 </details>
 
@@ -419,7 +322,7 @@ Every bridge hop says how it got into the graph. A hop matched by a bridge resol
 ### 1. Run the Installer
 
 ```bash
-npx @dwaipayan-g-6158/projectmap
+projectmap install
 ```
 
 The installer will:
@@ -471,10 +374,7 @@ That's it — your agent will use ProjectMap tools automatically when a `.projec
 <details>
 <summary><strong>Manual Setup (Alternative)</strong></summary>
 
-**Install globally:**
-```bash
-npm install -g @dwaipayan-g-6158/projectmap
-```
+**Install the CLI** from a checkout of this repository (see [Get Started](#1-install-the-cli), step 1).
 
 **Add to `~/.claude.json`:**
 ```json
@@ -582,7 +482,7 @@ projectmap cycles [path]           # List circular imports between files (--json
 projectmap summarize [path]        # Optional AI summaries of files and folders (PROJECTMAP_SUMMARIES=1; --dry-run shows what is sent and the est. cost; --via claude-code uses your Claude plan)
 projectmap daemon                  # Manage background daemons — pick one to stop (alias: daemons)
 projectmap telemetry [on|off]      # Show or change anonymous usage telemetry
-projectmap upgrade [version]       # Update to the latest release (--check, --force)
+projectmap upgrade [version]       # Update from the latest GitHub release (none published yet; see Get Started)
 projectmap version                 # Print the installed version (also -v, --version)
 projectmap help [command]          # Show help, optionally for one command
 ```
@@ -645,21 +545,21 @@ import ProjectMap from '@dwaipayan-g-6158/projectmap';
 // CommonJS works too:
 //   const { ProjectMap } = require('@dwaipayan-g-6158/projectmap');
 
-const cg = await ProjectMap.init('/path/to/project');
-// Or: const cg = await ProjectMap.open('/path/to/project');
+const pm = await ProjectMap.init('/path/to/project');
+// Or: const pm = await ProjectMap.open('/path/to/project');
 
-await cg.indexAll({
+await pm.indexAll({
   onProgress: (p) => console.log(`${p.phase}: ${p.current}/${p.total}`)
 });
 
-const results = cg.searchNodes('UserService');
-const callers = cg.getCallers(results[0].node.id);
-const context = await cg.buildContext('fix login bug', { maxNodes: 20, includeCode: true, format: 'markdown' });
-const impact = cg.getImpactRadius(results[0].node.id, 2);
+const results = pm.searchNodes('UserService');
+const callers = pm.getCallers(results[0].node.id);
+const context = await pm.buildContext('fix login bug', { maxNodes: 20, includeCode: true, format: 'markdown' });
+const impact = pm.getImpactRadius(results[0].node.id, 2);
 
-cg.watch();   // auto-sync on file changes
-cg.unwatch(); // stop watching
-cg.close();
+pm.watch();   // auto-sync on file changes
+pm.unwatch(); // stop watching
+pm.close();
 ```
 
 Lower-level building blocks are exported from the same entry point for callers
@@ -668,12 +568,10 @@ that drive the graph directly: `DatabaseConnection`, `QueryBuilder`,
 
 **Embedding requirements**
 
-- Install from npm (`npm i @dwaipayan-g-6158/projectmap`) so the matching
-  per-platform package — which carries the compiled library and its
-  dependencies — is fetched alongside the shim.
+- ProjectMap is not on npm yet, so install it from a checkout of this repository: after `npm run build`, run
+  `npm install /path/to/projectmap` in your app.
 - The API runs on **your** runtime, so it needs **Node 22.5+** for the built-in
-  `node:sqlite` (Electron qualifies when its bundled Node is 22.5+). The CLI and
-  MCP server are unaffected — they run on the self-contained bundled runtime.
+  `node:sqlite` (Electron qualifies when its bundled Node is 22.5+).
 - TypeScript types ship with the package. As with any Node-targeting library,
   keep `@types/node` available and `skipLibCheck: true` (the common default).
 
@@ -809,12 +707,10 @@ Includes built from the including file's own folder, like
 
 ## Telemetry
 
-ProjectMap collects **anonymous usage statistics** — which tools and commands get
-used, which languages get indexed — to guide where language and agent support
-work goes. **Never** any code, paths, file or symbol names, queries, or IP
-addresses; usage is aggregated locally into daily totals before anything is
-sent. ProjectMap ships no endpoint, so by default nothing is sent. The installer
-asks up front; turn it off any time:
+ProjectMap sends **no telemetry**: it ships no endpoint, so nothing leaves your machine. The code can aggregate
+**anonymous usage statistics** — which tools and commands get used, which languages get indexed — but it only runs
+if you point `PROJECTMAP_TELEMETRY_ENDPOINT` at a server of your own. **Never** any code, paths, file or symbol
+names, queries, or IP addresses. Turn it off any time, whichever way you prefer:
 
 ```bash
 projectmap telemetry off    # or: PROJECTMAP_TELEMETRY=0, or DO_NOT_TRACK=1
@@ -828,48 +724,9 @@ starts too.
 [`TELEMETRY.md`](TELEMETRY.md) lists every field, with the off-switches and the
 full data-handling story.
 
-## Verified releases
-
-Every artifact is built and published by the public
-[Release workflow](.github/workflows/release.yml) — never from a laptop — and
-carries cryptographic proof of it:
-
-- **npm packages** are published via [trusted publishing](https://docs.npmjs.com/trusted-publishers)
-  (OIDC — no long-lived npm tokens exist that could be stolen) with
-  [provenance attestations](https://docs.npmjs.com/generating-provenance-statements)
-  linking every version to the exact commit and workflow run that built it.
-  Verify what's installed:
-
-  ```bash
-  npm audit signatures
-  ```
-
-- **GitHub Release bundles** (and `SHA256SUMS`) carry signed
-  [build attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations)
-  (SLSA v1.0 Build Level 2). Verify any downloaded bundle:
-
-  ```bash
-  gh attestation verify projectmap-darwin-arm64.tar.gz -R dwaipayan-g-6158/projectmap
-  ```
-
-- **The bundled Node.js runtime** is checked against the SHA-256 checksums
-  nodejs.org publishes before it goes into a bundle.
-
-Releases published before July 2026 predate this pipeline and don't carry
-attestations.
-
 ## Supported Platforms
 
-Every release ships a self-contained build (bundled Node runtime — nothing to
-compile) for all three desktop OSes, on both Intel/AMD (x64) and ARM (arm64):
-
-| Platform | Architectures | Install |
-|----------|---------------|---------|
-| Windows | x64, arm64 | PowerShell installer or npm |
-| macOS | x64, arm64 | shell installer or npm |
-| Linux | x64, arm64 | shell installer or npm |
-
-See [Get Started](#get-started) for the one-line install commands.
+ProjectMap runs on Windows, macOS and Linux. For now you install it from source (see [Get Started](#get-started)); there are no prebuilt bundles yet.
 
 ## Supported Agents
 
@@ -961,37 +818,6 @@ Say yes to the installer's front-load question with Codex CLI chosen, and it add
 | Terraform / OpenTofu | `.tf`, `.tfvars`, `.tofu` | Full support (resources, data sources, modules, variables, outputs, providers incl. aliases, `locals`; `var.`/`local.`/`module.`/resource references with Terraform's per-directory scoping enforced; module calls bridged across the boundary — inputs to the child module's variables, `module.M.out` to the child's output, `source` to the module's files; cloudposse/atmos `remote-state` cross-component wiring when the component is statically named; `provider = aws.east` selections resolved up the module tree; `moved`/`import`/`removed`/`check` block references; `.tfvars` assignments linked to the variables they set) |
 | Nix | `.nix` | Full support (functions with simple/destructured/curried params, `let`/attrset bindings, `inherit`, `import ./path` file edges — `./dir` resolving through `default.nix` — plus NixOS module `imports = [ ./x.nix ]` lists and `callPackage ./pkg.nix` file edges; call edges; module-system option wiring — a config write like `launchd.user.agents.x = { ... }` links to the module declaring `options.launchd.user.agents`, so option flows trace across modules) |
 
-## Measured cross-file coverage
-
-Impact and blast-radius queries are only as good as the dependency graph behind them, so coverage is measured rather than asserted. **Fair coverage** = the share of symbol-bearing source files that have at least one *resolved cross-file dependent* — something that imports, calls, references, or (through a framework convention) routes to them — on a real-world benchmark repo per language. The residual is always a genuine static-analysis frontier (runtime dynamic dispatch, reflection / DI containers, framework-convention entry points, vendored third-party code), never hidden by gaming the denominator.
-
-| Language | Benchmark repo | Coverage |
-|---|---|---|
-| TypeScript / JavaScript | this repo | 95.8% |
-| Python | psf/requests | 100% |
-| Go | gin-gonic/gin | 96.6% |
-| Rust | BurntSushi/ripgrep | 86.7% |
-| Java | google/gson | 93.3% |
-| C# | jbogard/MediatR | 85.2% |
-| PHP | guzzle/guzzle | 100% |
-| Ruby | sidekiq/sidekiq | 100% |
-| C | redis/redis | 92.2% |
-| C++ | google/leveldb | 94.8% |
-| Objective-C | SDWebImage | 91.6% |
-| Swift | Alamofire | 95.3% |
-| Kotlin | square/okhttp | 96.2% |
-| Scala | gatling/gatling | 91.2% |
-| Dart | flutter/packages | 92.4% |
-| Svelte / SvelteKit | sveltejs/realworld | 100% |
-| Vue / Nuxt | nuxt/movies | 93.5% |
-| Astro | xingwangzhe/stalux | 93.0% |
-| Lua | nvim-telescope/telescope.nvim | 84.2% |
-| Luau | dphfox/Fusion | 92.2% |
-| Liquid | Shopify/dawn | 73.8% |
-| Pascal / Delphi | PascalCoin | 77.4% |
-
-Framework routing is validated the same way, on a canonical app per framework: Express 100%, FastAPI 98%, Flask 100%, NestJS 96.8%, Gin 96.5%, Axum 100%, Rocket 93.8%, Vapor 100%, Laravel 92%, Rails 89.6%, React Router 100% — and the convention/reflection-heavy ones at their honest static-analysis ceiling: ASP.NET 83.9%, Spring 83.3%, Drupal 78.9%, Play 76.3%, Django 74.1%. SvelteKit, Vue/Nuxt, and Astro use file-based routing, so their page/endpoint coverage is the Svelte/SvelteKit (100%), Vue/Nuxt (93.5%), and Astro (93.0% — every `src/pages/` file maps to a route node on the two validation repos) figures in the table above.
-
 ## Troubleshooting
 
 **"ProjectMap not initialized"** — Run `projectmap init` in your project directory first.
@@ -1002,9 +828,7 @@ Framework routing is validated the same way, on a canonical app per framework: E
 
 **Indexing is slow** — Check that `node_modules` and other large directories are excluded. Use `--quiet` to reduce output overhead.
 
-**MCP hits `database is locked`** — current builds shouldn't: ProjectMap bundles its own Node runtime and uses Node's built-in `node:sqlite` in WAL mode, where concurrent reads never block on a writer. If you still see it:
-
-- **You're on an old (pre-0.9) install.** Reinstall to get the bundled runtime — `curl -fsSL https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/install.sh | sh` (macOS/Linux), `irm https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/master/install.ps1 | iex` (Windows), or `npm i -g @dwaipayan-g-6158/projectmap@latest`.
+**MCP hits `database is locked`** — current builds shouldn't: ProjectMap uses Node's built-in `node:sqlite` in WAL mode, where concurrent reads never block on a writer. If you still see it:
 - **`projectmap status` shows `Journal:` other than `wal`** — WAL couldn't be enabled on this filesystem (common on network shares and WSL2 `/mnt`), so reads can block on writes. Move the project (with its `.projectmap/` folder) onto a local disk.
 
 **MCP server not connecting** — Your agent starts the server itself, so you don't launch it by hand. Make sure the project is initialized and indexed (`projectmap status`) and that the path in your MCP config is correct. If it still won't connect, re-run `projectmap install` to rewrite the config.
@@ -1030,8 +854,6 @@ MIT
 ---
 
 <div align="center">
-
-**Made for AI coding agents — Claude Code, Cursor, Codex CLI, opencode, Hermes Agent, Gemini CLI, Antigravity IDE, Kiro, GitHub Copilot, IBM Bob, Factory Droid, Windsurf, Qwen Code, DeepSeek Harness, Grok Build, Kimi Code, Qoder CLI, and Pi**
 
 [Report Bug](https://github.com/dwaipayan-g-6158/projectmap/issues) · [Request Feature](https://github.com/dwaipayan-g-6158/projectmap/issues)
 
