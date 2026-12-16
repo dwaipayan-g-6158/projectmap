@@ -137,9 +137,9 @@ $version = Resolve-ProjectMapVersion $env:PROJECTMAP_VERSION $repo
 # which can't be deleted -- Install-ProjectMapFiles renames them aside instead.
 $url = "https://github.com/$repo/releases/download/$version/projectmap-$target.zip"
 Write-Host "Installing ProjectMap $version ($target)..."
-$tmp = Join-Path $env:TEMP ("cg-" + [guid]::NewGuid().ToString())
+$tmp = Join-Path $env:TEMP ("pm-" + [guid]::NewGuid().ToString())
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-$zip = Join-Path $tmp 'cg.zip'
+$zip = Join-Path $tmp 'pm.zip'
 $dest = Join-Path $installDir 'current'
 $stage = Join-Path $installDir ('.staging-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 try {

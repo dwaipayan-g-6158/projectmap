@@ -73,13 +73,13 @@ url="https://github.com/$REPO/releases/download/$version/projectmap-${target}.ta
 echo "Installing ProjectMap $version ($target)..."
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-curl -fsSL "$url" -o "$tmp/cg.tar.gz" || { echo "projectmap: download failed: $url" >&2; exit 1; }
+curl -fsSL "$url" -o "$tmp/pm.tar.gz" || { echo "projectmap: download failed: $url" >&2; exit 1; }
 
 dest="$INSTALL_DIR/versions/$version"
 rm -rf "$dest"
 mkdir -p "$dest"
 # Archives contain a top-level projectmap-<target>/ dir; strip it.
-tar -xzf "$tmp/cg.tar.gz" -C "$dest" --strip-components=1
+tar -xzf "$tmp/pm.tar.gz" -C "$dest" --strip-components=1
 
 # 4. Symlink the launcher onto PATH and mark the current version.
 mkdir -p "$BIN_DIR"

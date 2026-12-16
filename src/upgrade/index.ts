@@ -786,7 +786,7 @@ export function buildWindowsUpgradeScript(bundleRoot: string, version: string, a
     // Not Write-Host: with no console its text also goes to stderr as a CLIXML record.
     `  [Console]::Out.WriteLine("Downloading $url")`,
     `  New-Item -ItemType Directory -Force -Path $tmp | Out-Null`,
-    `  $zip=Join-Path $tmp 'cg.zip'`,
+    `  $zip=Join-Path $tmp 'pm.zip'`,
     `  Invoke-WebRequest -Uri $url -OutFile $zip`,
     ...IMPORT_OWN_ARCHIVE_MODULE.map((line) => `  ${line}`),
     `  Expand-Archive -Path $zip -DestinationPath $stage -Force`,

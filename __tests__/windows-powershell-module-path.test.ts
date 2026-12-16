@@ -184,7 +184,7 @@ describe.runIf(process.platform === 'win32')('Windows PowerShell under a module 
     const src = path.join(dir, 'src');
     fs.mkdirSync(path.join(src, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(src, 'bin', 'projectmap.cmd'), '@echo off\r\n');
-    zip = path.join(dir, 'cg.zip');
+    zip = path.join(dir, 'pm.zip');
     const made = await powershell(`Compress-Archive -Path ${psq(path.join(src, '*'))} -DestinationPath ${psq(zip)}`, windowsPowerShellEnv());
     expect(made.stderr).toBe('');
     expect(fs.existsSync(zip)).toBe(true);
