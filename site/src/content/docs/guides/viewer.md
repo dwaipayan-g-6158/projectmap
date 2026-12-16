@@ -14,7 +14,7 @@ projectmap init          # once per project, if you haven't already
 projectmap ui            # opens http://127.0.0.1:4747 in your browser
 ```
 
-![The ProjectMap viewer: callers on the left, the symbol's source in the middle with a marker on every calling line, and the symbols it calls on the right, each level with its call site](https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/assets/codegraph-ui-symbol-view.png?v=1)
+![The ProjectMap viewer: callers on the left, the symbol's source in the middle with a marker on every calling line, and the symbols it calls on the right, each level with its call site](https://raw.githubusercontent.com/dwaipayan-g-6158/projectmap/main/assets/projectmap-ui-symbol-view.png?v=1)
 
 ## The symbol screen
 

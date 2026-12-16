@@ -1,6 +1,6 @@
 # Telemetry
 
-> **ProjectMap sends no telemetry.** It ships with no endpoint, so telemetry is off and nothing leaves your machine. The machinery below is kept from CodeGraph and only runs if you point `PROJECTMAP_TELEMETRY_ENDPOINT` at a server of your own.
+> **ProjectMap sends no telemetry.** It ships with no endpoint, so telemetry is off and nothing leaves your machine. The machinery below only runs if you point `PROJECTMAP_TELEMETRY_ENDPOINT` at a server of your own.
 
 ProjectMap collects a small set of **anonymous usage statistics** — which commands and
 tools get used, which languages get indexed, which agents drive usage — so we can tell
@@ -114,7 +114,7 @@ everything else on this page.
 
 ## How it travels
 
-Events POST to `telemetry.getcodegraph.com` — a first-party endpoint whose complete
+Events POST to the endpoint named by `PROJECTMAP_TELEMETRY_ENDPOINT` — a first-party endpoint whose complete
 source lives in [`telemetry-worker/`](telemetry-worker/) in this repository. It validates
 every event and property against the allowlist above (anything else is dropped), never
 reads the client IP, and rate-limits per machine ID. Sends are fire-and-forget with a

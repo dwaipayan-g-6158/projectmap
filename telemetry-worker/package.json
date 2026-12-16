@@ -1,7 +1,7 @@
 {
   "name": "projectmap-telemetry-worker",
   "private": true,
-  "description": "First-party ingest endpoint for projectmap's anonymous usage telemetry (telemetry.getcodegraph.com)",
+  "description": "First-party ingest endpoint for projectmap's anonymous usage telemetry (telemetry.example.com)",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",

@@ -1,5 +1,5 @@
 /**
- * projectmap telemetry ingest — telemetry.getcodegraph.com
+ * projectmap telemetry ingest — telemetry.example.com
  *
  * This file is public on purpose: it is the exact code that receives projectmap's
  * anonymous usage telemetry, so anyone can audit what is (and is not) stored.
@@ -40,16 +40,16 @@ const LABEL_RE = /^[A-Za-z0-9_.:+/ @()-]+$/;
 const infoText = (keepDays: number): string => `projectmap anonymous-telemetry ingest.
 
 What gets collected (and what never does) is documented field-by-field:
-https://github.com/colbymchenry/codegraph/blob/main/docs/design/telemetry.md
+https://github.com/dwaipayan-g-6158/projectmap/blob/main/docs/design/telemetry.md
 This endpoint's full source:
-https://github.com/colbymchenry/codegraph/tree/main/telemetry-worker
+https://github.com/dwaipayan-g-6158/projectmap/tree/main/telemetry-worker
 
 Guarantees: no code, file paths, repo/file/symbol names, or query strings are ever
 sent; the client IP is never read or stored; the machine ID is a random UUID the
 client mints locally and can delete at any time. Accepted events are stored in our
 own database on Cloudflare (D1) and are never forwarded to any third-party analytics
 vendor. The stored schema is the complete list of what is kept:
-https://github.com/colbymchenry/codegraph/tree/main/telemetry-worker/migrations
+https://github.com/dwaipayan-g-6158/projectmap/tree/main/telemetry-worker/migrations
 
 Individual events are deleted after ${keepDays} days. What outlives them: anonymous
 daily totals (counts per day of things like operating system, version and language),

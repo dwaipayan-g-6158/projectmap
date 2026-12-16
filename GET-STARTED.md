@@ -16,7 +16,7 @@ Nothing here needs an account, and indexing sends no code anywhere. The one opti
 
 ## 1. Install
 
-This fork is not on npm and has no installer download yet. You install it from this repository. You need **Git** and **Node 22.12 or newer**.
+ProjectMap is not on npm and has no installer download yet. You install it from this repository. You need **Git** and **Node 22.12 or newer**.
 
 ### The command line tool
 
@@ -189,8 +189,8 @@ Other options: `--via claude-code` uses your Claude plan instead of an API key, 
 | `projectmap install` | Adds the ProjectMap server to your agents. `-t cursor,codex` picks agents (ids: `claude`, `cursor`, `codex`, `opencode`, `hermes`, `gemini`, `antigravity`, `kiro`, `copilot-vscode`, `copilot-cli`, `copilot-jetbrains`, `bob`, `droid`, `windsurf`, `qwen`, `dsh`, `grok`, `kimi`, `qoder`, `pi`), `-l global\|local` picks where, `-y` asks nothing, `-i` also runs `init` here, `--print-config <id>` only prints the settings for one agent. |
 | `projectmap uninstall` | Removes it from your agents. `--keep-cli` leaves the program installed. Your `.projectmap/` folders are not touched. |
 | `projectmap daemon` | Lists the background servers that are running, so you can stop one. |
-| `projectmap telemetry [status\|on\|off]` | Shows or changes usage statistics. A source checkout like this fork sends nothing. |
-| `projectmap upgrade` | Updates from the latest GitHub release. **This fork publishes no releases**, so see [section 6](#6-update-move-and-remove) instead. |
+| `projectmap telemetry [status\|on\|off]` | Shows or changes usage statistics. A source checkout like this one sends nothing. |
+| `projectmap upgrade` | Updates from the latest GitHub release. **ProjectMap publishes no releases yet**, so see [section 6](#6-update-move-and-remove) instead. |
 | `projectmap version` | Prints the version. `-V` does the same. |
 | `projectmap serve --mcp` | Runs the MCP server for an agent. You do not run this yourself: the agent starts it. `--no-watch` turns off live updates. |
 
@@ -254,7 +254,7 @@ These last for that terminal window. To keep one, add it to your shell profile, 
 
 ## 6. Update, move and remove
 
-**Update this fork** (`projectmap upgrade` cannot, because there is no release to fetch):
+**Update from source** (`projectmap upgrade` cannot, because there is no release to fetch):
 
 ```bash
 cd projectmap

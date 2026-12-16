@@ -1,6 +1,6 @@
 # projectmap telemetry ingest worker
 
-The first-party endpoint behind `telemetry.getcodegraph.com`. This directory is in the
+The first-party endpoint behind `telemetry.example.com`. This directory is in the
 public repo **on purpose**: it is the exact code that receives projectmap's anonymous usage
 telemetry, so anyone can audit what is stored. The schema contract (every event, every
 field, and everything that is never collected) is in
@@ -211,9 +211,9 @@ Backfill or repair without a redeploy, guarded by the `ADMIN_TOKEN` secret:
 
 ```bash
 curl -X POST -H "x-admin-token: $ADMIN_TOKEN" \
-  'https://telemetry.getcodegraph.com/admin/rollup?day=2026-07-27'          # one day
+  'https://telemetry.example.com/admin/rollup?day=2026-07-27'          # one day
 curl -X POST -H "x-admin-token: $ADMIN_TOKEN" \
-  'https://telemetry.getcodegraph.com/admin/rollup?day=2026-07-27&days=14'  # the 14 days ending there
+  'https://telemetry.example.com/admin/rollup?day=2026-07-27&days=14'  # the 14 days ending there
 ```
 
 `&reset=1` drops the day's rollup rows before recomputing, for when the dimension list itself
@@ -247,7 +247,7 @@ minutes, so go a day at a time:
 for day in $(node -e 'for (let t = Date.parse("2026-07-04"); t < Date.now() - 864e5; t += 864e5)
                         console.log(new Date(t).toISOString().slice(0, 10))'); do
   curl -sS -X POST -H "x-admin-token: $ADMIN_TOKEN" \
-    "https://telemetry.getcodegraph.com/admin/rollup?day=$day"; echo
+    "https://telemetry.example.com/admin/rollup?day=$day"; echo
 done
 ```
 
@@ -276,7 +276,7 @@ moment. Ask it a day, or a slice of the machine ids, at a time.
 
 ## Deploy
 
-Prereqs: the `getcodegraph.com` zone on the deploying Cloudflare account (the custom
+Prereqs: a zone for your own domain (replace `example.com`) on the deploying Cloudflare account (the custom
 domain route auto-provisions DNS + cert), wrangler ≥ 4.36 (the `ratelimits` binding).
 
 ```bash
@@ -297,7 +297,7 @@ effect on the next request.
 
 The replacement of PostHog by this worker's own D1 storage. It is a **hard cutover with no
 backfill** — PostHog history is disposable, and the new charts start from an empty database.
-**Clients are unaffected at every step:** they keep POSTing to `telemetry.getcodegraph.com`
+**Clients are unaffected at every step:** they keep POSTing to `telemetry.example.com`
 and every response shape is unchanged, so no client can tell which storage backend is live.
 
 The one-way door is step 6. Everything before it is reversible with `npx wrangler rollback`,
@@ -362,7 +362,7 @@ that reads zero forever.
    npm run db:sql "select day, event, count from daily_event_counts order by day desc limit 10"
    ```
 
-   Then open the dashboard (`stats.getcodegraph.com`, see
+   Then open the dashboard (`stats.example.com`, see
    [`../telemetry-dashboard/README.md`](../telemetry-dashboard/README.md)) and confirm the
    panels render live numbers rather than empty states. If the cron did not fire, roll the day
    up by hand with `POST /admin/rollup?day=…` above rather than waiting another 24 hours.

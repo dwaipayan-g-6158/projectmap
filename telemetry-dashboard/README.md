@@ -1,6 +1,6 @@
 # projectmap telemetry dashboard
 
-The private admin view behind `stats.getcodegraph.com`. Its sibling
+The private admin view behind `stats.example.com`. Its sibling
 [`telemetry-worker/`](../telemetry-worker/) writes anonymous usage events into a D1 database;
 this worker reads them back and draws the charts. Two people use it, so the auth is
 deliberately the simplest thing that is actually safe: one shared password in a secret, and
@@ -142,7 +142,7 @@ Both are labelled honestly in the UI rather than rounded off into something frie
 
 ## Deploy
 
-Prereqs: the `getcodegraph.com` zone on the deploying Cloudflare account (the custom domain
+Prereqs: a zone for your own domain (replace `example.com`) on the deploying Cloudflare account (the custom domain
 auto-provisions DNS + cert), and the D1 database from `telemetry-worker/` already created.
 
 ```bash

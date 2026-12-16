@@ -410,7 +410,7 @@ function drawDataWarning() {
     lines.push([
       // The last day anything was stored, lifecycle event or usage counter.
       `No new events since ${shortDay(meta.latest_ingest_day ?? meta.latest_raw_day)}.`,
-      ' The ingest worker at telemetry.getcodegraph.com is not storing anything; its logs and the D1 database are where to look.',
+      ' The ingest worker at telemetry.example.com is not storing anything; its logs and the D1 database are where to look.',
     ]);
   }
   if (meta?.rollup_behind) {
@@ -418,7 +418,7 @@ function drawDataWarning() {
     // sentence here, not a search through the worker's logs.
     const why = meta.rollup_error
       ? ` Its last run failed on ${shortDay(meta.rollup_error.at.slice(0, 10))}: ${meta.rollup_error.message}`
-      : ' Its last run reported no error, so look for runs that never started: the cron trigger and the logs of the worker at telemetry.getcodegraph.com.';
+      : ' Its last run reported no error, so look for runs that never started: the cron trigger and the logs of the worker at telemetry.example.com.';
     lines.push([
       meta.latest_rollup_day
         ? `Nothing has been counted since ${shortDay(meta.latest_rollup_day)}.`

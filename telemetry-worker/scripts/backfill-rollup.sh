@@ -14,7 +14,7 @@ FROM=${1:?usage: backfill-rollup.sh FROM_DAY TO_DAY [TOKEN_FILE]}
 TO=${2:?usage: backfill-rollup.sh FROM_DAY TO_DAY [TOKEN_FILE]}
 if [ -n "${3:-}" ]; then ADMIN_TOKEN=$(tr -d '\n' < "$3"); fi
 : "${ADMIN_TOKEN:?set ADMIN_TOKEN or pass a token file}"
-BASE="${ROLLUP_BASE:-https://telemetry.getcodegraph.com}"
+BASE="${ROLLUP_BASE:-https://telemetry.example.com}"
 
 days=$(node -e '
 const [from, to] = process.argv.slice(1);

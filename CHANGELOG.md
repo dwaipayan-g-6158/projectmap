@@ -75,6 +75,7 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixes
 
+- ProjectMap no longer contains the unused beta-waitlist sign-up code, which pointed at an outside website, so nothing in install or upgrade contacts a site other than this repository's own GitHub releases.
 - In a JavaScript or JSX file, the value shown for a constant that holds a JSX element no longer has a `$` in place of a reserved attribute name (`for`, `class`) where the value is cut short; re-index such projects to correct it.
 - Indexing no longer runs out of memory on a file with an extremely long chain of nested calls.
 - A doc comment that begins or ends with an invisible character such as a byte-order mark is now indexed without it.
@@ -1540,7 +1541,7 @@ Full details in the entries below.
 - On large projects, indexing writes its relationship data noticeably faster: secondary database indexes are set aside during the bulk of reference resolution and rebuilt once at the end, instead of being maintained row by row. Graphs remain byte-for-byte identical, and small projects are unaffected.
 - Very-large-codebase reliability: on multi-million-symbol projects, an analysis pass that fails on a worker thread is now skipped with a clear message instead of being retried in a way that could take down the whole index, and the end-of-indexing index rebuild no longer risks tripping the liveness watchdog on huge graphs. Validated end-to-end on the Linux kernel (70k files, 2M symbols, 6.4M relationships) — it now indexes to completion even on a 2-core machine.
 - Indexing is significantly faster — a fresh `projectmap init` on a medium TypeScript project takes about a third less wall-clock time, with the same graph produced byte-for-byte. The gains come from batching database writes, storing files on a dedicated writer thread, memoizing repeated import-resolution lookups, skipping per-row search-index maintenance during the bulk build (rebuilt once at the end), and — on completely fresh databases only — deferring disk durability until the index completes, since an interrupted first index is simply re-run. Set `PROJECTMAP_NO_FAST_INIT=1` to keep full crash-durability during the initial build, or `PROJECTMAP_NO_STORE_WORKER=1` to store on the main thread.
-- `projectmap install` and `projectmap upgrade` now offer ProjectMap Pro beta access after finishing — answer yes, type your email, and you join the same waitlist as the getcodegraph.com homepage form. Strictly opt-in and asked at most once per machine total: nothing is sent unless you say yes and enter an email, either answer is remembered so no later install or upgrade ever re-asks, and non-interactive runs (`--yes`, scripts, CI) never see the question.
+- `projectmap install` and `projectmap upgrade` now offer ProjectMap Pro beta access after finishing — answer yes, type your email, and you join the beta waitlist. Strictly opt-in and asked at most once per machine total: nothing is sent unless you say yes and enter an email, either answer is remembered so no later install or upgrade ever re-asks, and non-interactive runs (`--yes`, scripts, CI) never see the question.
 - Every release is now cryptographically verifiable: npm packages publish with npm provenance (the "Provenance" badge on npmjs.com, proving each version was built by this repository's release workflow from a specific commit), and the GitHub Release bundles carry signed build attestations you can check with `gh attestation verify <file> -R dwaipayan-g-6158/projectmap`.
 - Indexing inside CPU- or memory-limited containers (Docker, CI runners) now sizes its worker pools from the container's actual allowance instead of the host machine's, and giant codebases no longer balloon temporary database files during indexing (previously tens of GB of transient disk on Linux-kernel-scale projects). Together these prevent out-of-memory and out-of-disk failures on constrained machines; set `PROJECTMAP_RESOLVE_WORKERS` to override the resolution worker count explicitly.
 - Indexing very large projects on multi-core machines got faster again: the parallel-resolution workers now periodically refresh their read-only database connections, which lets database housekeeping advance instead of silently building up a backlog behind long-lived readers — a backlog that was taxing the indexer's own writes. Graphs remain byte-for-byte identical; the win is largest at Linux-kernel scale on many-core machines.
@@ -2190,41 +2191,41 @@ Thanks @andreinknv for the substantive draft this release was based on.
 
 - Fixed the `projectmap` command failing with `permission denied` right after a fresh global install — the 0.7.5 package shipped the CLI without its executable bit, so your shell refused to run it. New installs work out of the box. If you're stuck on 0.7.5, upgrade to 0.7.6 or unblock yourself in place by making the installed binary executable with `chmod +x`.
 
-[0.9.7]: https://github.com/colbymchenry/codegraph/releases/tag/v0.9.7
-[0.9.6]: https://github.com/colbymchenry/codegraph/releases/tag/v0.9.6
-[0.9.5]: https://github.com/colbymchenry/codegraph/releases/tag/v0.9.5
-[0.9.4]: https://github.com/colbymchenry/codegraph/releases/tag/v0.9.4
-[0.9.3]: https://github.com/colbymchenry/codegraph/releases/tag/v0.9.3
-[0.9.2]: https://github.com/colbymchenry/codegraph/releases/tag/v0.9.2
-[0.9.1]: https://github.com/colbymchenry/codegraph/releases/tag/v0.9.1
-[0.9.0]: https://github.com/colbymchenry/codegraph/releases/tag/v0.9.0
-[0.8.0]: https://github.com/colbymchenry/codegraph/releases/tag/v0.8.0
-[0.7.10]: https://github.com/colbymchenry/codegraph/releases/tag/v0.7.10
-[0.7.9]: https://github.com/colbymchenry/codegraph/releases/tag/v0.7.9
-[0.7.7]: https://github.com/colbymchenry/codegraph/releases/tag/v0.7.7
-[0.7.6]: https://github.com/colbymchenry/codegraph/releases/tag/v0.7.6
-[0.9.8]: https://github.com/colbymchenry/codegraph/releases/tag/v0.9.8
-[0.9.9]: https://github.com/colbymchenry/codegraph/releases/tag/v0.9.9
-[1.0.0]: https://github.com/colbymchenry/codegraph/releases/tag/v1.0.0
-[1.0.1]: https://github.com/colbymchenry/codegraph/releases/tag/v1.0.1
-[1.1.0]: https://github.com/colbymchenry/codegraph/releases/tag/v1.1.0
-[1.1.1]: https://github.com/colbymchenry/codegraph/releases/tag/v1.1.1
-[1.1.2]: https://github.com/colbymchenry/codegraph/releases/tag/v1.1.2
-[1.1.3]: https://github.com/colbymchenry/codegraph/releases/tag/v1.1.3
-[1.1.4]: https://github.com/colbymchenry/codegraph/releases/tag/v1.1.4
-[1.1.5]: https://github.com/colbymchenry/codegraph/releases/tag/v1.1.5
-[1.1.6]: https://github.com/colbymchenry/codegraph/releases/tag/v1.1.6
-[1.2.0]: https://github.com/colbymchenry/codegraph/releases/tag/v1.2.0
-[1.3.0]: https://github.com/colbymchenry/codegraph/releases/tag/v1.3.0
-[1.3.1]: https://github.com/colbymchenry/codegraph/releases/tag/v1.3.1
-[1.4.0]: https://github.com/colbymchenry/codegraph/releases/tag/v1.4.0
-[1.4.1]: https://github.com/colbymchenry/codegraph/releases/tag/v1.4.1
-[1.5.0]: https://github.com/colbymchenry/codegraph/releases/tag/v1.5.0
-[1.6.0]: https://github.com/colbymchenry/codegraph/releases/tag/v1.6.0
-[1.6.1]: https://github.com/colbymchenry/codegraph/releases/tag/v1.6.1
-[1.6.2]: https://github.com/colbymchenry/codegraph/releases/tag/v1.6.2
-[1.6.3]: https://github.com/colbymchenry/codegraph/releases/tag/v1.6.3
-[1.6.4]: https://github.com/colbymchenry/codegraph/releases/tag/v1.6.4
-[1.6.5]: https://github.com/colbymchenry/codegraph/releases/tag/v1.6.5
-[1.6.6]: https://github.com/colbymchenry/codegraph/releases/tag/v1.6.6
-[1.6.7]: https://github.com/colbymchenry/codegraph/releases/tag/v1.6.7
+[0.9.7]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.9.7
+[0.9.6]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.9.6
+[0.9.5]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.9.5
+[0.9.4]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.9.4
+[0.9.3]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.9.3
+[0.9.2]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.9.2
+[0.9.1]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.9.1
+[0.9.0]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.9.0
+[0.8.0]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.8.0
+[0.7.10]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.7.10
+[0.7.9]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.7.9
+[0.7.7]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.7.7
+[0.7.6]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.7.6
+[0.9.8]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.9.8
+[0.9.9]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v0.9.9
+[1.0.0]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.0.0
+[1.0.1]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.0.1
+[1.1.0]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.1.0
+[1.1.1]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.1.1
+[1.1.2]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.1.2
+[1.1.3]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.1.3
+[1.1.4]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.1.4
+[1.1.5]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.1.5
+[1.1.6]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.1.6
+[1.2.0]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.2.0
+[1.3.0]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.3.0
+[1.3.1]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.3.1
+[1.4.0]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.4.0
+[1.4.1]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.4.1
+[1.5.0]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.5.0
+[1.6.0]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.6.0
+[1.6.1]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.6.1
+[1.6.2]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.6.2
+[1.6.3]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.6.3
+[1.6.4]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.6.4
+[1.6.5]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.6.5
+[1.6.6]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.6.6
+[1.6.7]: https://github.com/dwaipayan-g-6158/projectmap/releases/tag/v1.6.7

@@ -146,7 +146,7 @@ parameter types, and the state-count reductions of 0.26.37, 0.26.38 and 0.26.46.
 **Route B, vendored C (fix round, 2026-12-01; v0.26.29, history).** The port first took route A
 (the crate `tree-sitter-cfml =0.26.30`, history below). The review found two
 faults in the grammar's scanners, one of them fatal natively, and they were
-fixed in the sources (colbymchenry/codegraph#3576,
+fixed in the sources (#3576,
 `docs/grammars/tree-sitter-cfml.md` and `.patch`): the shipped
 `tree-sitter-cfscript.wasm` (`7f1201dd…`) and `tree-sitter-cfquery.wasm`
 (`e1877795…`) are now built from tag v0.26.29 plus that patch. A crate cannot

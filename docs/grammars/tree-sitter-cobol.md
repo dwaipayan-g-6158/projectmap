@@ -143,7 +143,7 @@ The edited `scanner.c` is sha256 `bb59d0e8…`.
 ## Upstreaming
 
 Sent as [yutaro-sakamoto/tree-sitter-cobol#41](https://github.com/yutaro-sakamoto/tree-sitter-cobol/pull/41)
-(branch `real-world-cobol-sources` on the colbymchenry fork). If upstream
+(branch `real-world-cobol-sources` on a fork of that repository). If upstream
 merges it, the vendored wasm can track upstream releases instead of this
 patch. Until then, `git apply tree-sitter-cobol.patch` on upstream commit
 `e99dbdc3` reproduces the vendored grammar exactly. Item 11 (the

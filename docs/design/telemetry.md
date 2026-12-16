@@ -47,7 +47,7 @@ Answer, in aggregate and anonymously:
    Every failure mode is silence.
 3. **Off is off.** When disabled, no process opens a socket to the telemetry endpoint — not
    even an "opted out" ping.
-4. **First-party endpoint.** Clients only ever talk to `telemetry.getcodegraph.com`. The URL
+4. **First-party endpoint.** Clients only ever talk to `telemetry.example.com`. The URL
    baked into a published npm version POSTs there forever, so the domain must be ours; the
    backend behind it can change without a client release.
 
@@ -179,7 +179,7 @@ New module `src/telemetry/` (single small module, no deps):
   `uninit`/`upgrade`), on an unref'd interval in the long-lived MCP server/daemon, and
   awaited-with-cap at the end of `install`/`init`/`index`/`uninit` where a second is
   invisible. Sends POST completed-day rollups + lifecycle events to
-  `https://telemetry.getcodegraph.com/v1/events` with `AbortSignal.timeout(1500)`,
+  `https://telemetry.example.com/v1/events` with `AbortSignal.timeout(1500)`,
   fire-and-forget: any response (or none) is final — no retry, no error surfaced. The
   queue is claimed by atomic rename so concurrent processes can't double-send (a crashed
   sender's claim merges back after an hour). `PROJECTMAP_TELEMETRY_DEBUG=1` echoes
@@ -189,7 +189,7 @@ New module `src/telemetry/` (single small module, no deps):
 
 ## Ingest endpoint (Cloudflare Worker)
 
-`telemetry.getcodegraph.com` → small Worker living at `telemetry-worker/` in this repo —
+`telemetry.example.com` → small Worker living at `telemetry-worker/` in this repo —
 public on purpose, so anyone can audit exactly what the endpoint stores. It ships nowhere
 with the npm package (excluded by the `files` allowlist):
 
@@ -234,7 +234,7 @@ and the D1 quota arithmetic — lives in
 
 ## Admin dashboard (Cloudflare Worker)
 
-`stats.getcodegraph.com` → a second Worker at
+`stats.example.com` → a second Worker at
 [`telemetry-dashboard/`](../../telemetry-dashboard/) — the read side, and the reason
 self-hosting the data costs us no analysis capability. Also public source, for the same
 reason: the code that touches telemetry should be readable by the people it collects from.

@@ -9,7 +9,7 @@
 still occupy once the question has been answered — and therefore how much
 headroom every following turn has to work in.
 
-This is the metric issue [#1500](https://github.com/colbymchenry/codegraph/issues/1500)
+This is the metric issue #1500
 was actually about. The reporter was looking at a live Cursor session: explore's
 output was still resident after the answer, so it was charged against everything
 that came next. Our A/B harness ran one headless question to completion and
@@ -228,7 +228,7 @@ quantities and they point opposite ways here:
 - Read/Grep/Bash churn **many small results** (gin: ~6 reads + ~5 bash per run),
   most of which are re-derivation the agent then discards, and which evict.
 
-**This corroborates issue [#1500](https://github.com/colbymchenry/codegraph/issues/1500)
+**This corroborates issue #1500
 on our own harness.** The reporter's complaint was exactly this axis, and until
 this campaign we had no measurement that could see it. Note for anyone reading
 git history: the aggregator originally printed this as "-82% *lower* with

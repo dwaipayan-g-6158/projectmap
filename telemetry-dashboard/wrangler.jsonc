@@ -8,9 +8,10 @@
   "compatibility_date": "2026-07-28",
 
   // Private admin surface. Same pattern as the ingest worker: a custom domain
-  // that auto-provisions DNS + cert from the getcodegraph.com zone, with
+  // that auto-provisions DNS + cert from your own domain's zone (replace
+  // example.com), with
   // workers.dev off so there is no second, undocumented way in.
-  "routes": [{ "pattern": "stats.getcodegraph.com", "custom_domain": true }],
+  "routes": [{ "pattern": "stats.example.com", "custom_domain": true }],
   "workers_dev": false,
 
   "observability": { "enabled": true, "head_sampling_rate": 1 },

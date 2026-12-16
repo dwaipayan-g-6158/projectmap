@@ -78,7 +78,7 @@ New here? **[GET-STARTED.md](GET-STARTED.md)** walks through install, your first
 
 ### 1. Install the CLI
 
-**From this repository** (this fork is not published to npm or as release installers yet; you need Git and Node 22.12 or newer):
+**From this repository** (ProjectMap is not published to npm or as release installers yet; you need Git and Node 22.12 or newer):
 
 ```bash
 git clone https://github.com/dwaipayan-g-6158/projectmap.git
@@ -101,7 +101,7 @@ The plugin also adds slash commands that run the CLI in your current project: `/
 
 <sub>A private repository is cloned with your own Git credentials: run `gh auth login` and `gh auth setup-git` once.</sub>
 
-<sub>The `curl`, `irm` and `npm i -g` commands below need a published release and do not work for this fork yet.</sub>
+<sub>The `curl`, `irm` and `npm i -g` commands below need a published release and do not work yet.</sub>
 
 
 **No Node.js required** — one command grabs the right build for your OS:

@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <wctype.h>
 
-// codegraph-kernel native build (the only two changes to this file; the wasm
+// projectmap-kernel native build (the only two changes to this file; the wasm
 // is built from it without them — docs/grammars/tree-sitter-cobol.md):
 // 1. iswspace / towlower / towupper answer as web-tree-sitter's runtime does
 //    for the shipped wasm (cg_wctype.h), not as this platform's C library.

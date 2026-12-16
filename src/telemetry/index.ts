@@ -31,8 +31,7 @@ const randomUUID = (): string => (require('crypto') as typeof import('crypto')).
 
 /**
  * ProjectMap ships with no endpoint: telemetry is off and nothing is sent unless
- * PROJECTMAP_TELEMETRY_ENDPOINT names one. (The upstream CodeGraph endpoint is
- * not ProjectMap's to send to.)
+ * PROJECTMAP_TELEMETRY_ENDPOINT names one.
  */
 export const TELEMETRY_ENDPOINT = '';
 export const TELEMETRY_DOCS = 'https://github.com/dwaipayan-g-6158/projectmap/blob/main/TELEMETRY.md';
